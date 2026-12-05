@@ -24,6 +24,9 @@ playwright-report
 *.log
 
 docker-compose.yaml
+compose.dev.yaml
+docker/dev
+config/config.dev.neon
 readme.md
 
 .twui/*

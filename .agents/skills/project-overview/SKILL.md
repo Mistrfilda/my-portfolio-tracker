@@ -29,6 +29,7 @@ Use the map to locate the owning code and load only the guidance needed for the 
 ### Choose the likely entry point
 
 - **Infrastructure / Docker / Kubernetes / deployment**
+	- Read [docker-dev-environment](../docker-dev-environment/SKILL.md) to spin up, initialize, reset, or run tests inside the local Docker development stack (`compose.dev.yaml`).
 	- Read [kubernetes-infrastructure](../kubernetes-infrastructure/SKILL.md) for image builds, manifests, storage, networking, scheduled workloads, and rollout diagnostics across this repository and `/Users/filip/Sites/kubedev`.
 	- Read [production-logs-morris](../production-logs-morris/SKILL.md) to inspect production application logs and Tracy exception snapshots through the Morris log viewer HTTP API.
 

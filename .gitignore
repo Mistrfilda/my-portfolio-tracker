@@ -43,3 +43,5 @@ resources/oauth/
 .playwright-mcp
 
 tests/Integration/integration.test.local.neon
+docker/dev/db-init/*
+!docker/dev/db-init/00-test-db.sql

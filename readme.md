@@ -114,7 +114,44 @@ Puppeteer 25 uses Chromium 156, pinned in the PHP Dockerfile. The scraper packag
 - Integration tests: `composer test-integration`
 - Structural checks for `AGENTS.md`, skills and their reference links, and Codex TOML syntax: `composer agent-docs`. This does not assess instruction quality or validate every Codex setting against its runtime schema.
 - Full project verification: `composer build-all`
-- 
+
+### Docker local development
+
+`compose.dev.yaml` provides a lightweight local development stack (`php`, `nginx`, `db`, `valkey`, `rabbitmq`) designed to run alongside a local Apache/Homebrew setup without port conflicts:
+
+- Web UI & API: `http://localhost:8080` (`DEV_HTTP_PORT`)
+- MariaDB: `127.0.0.1:3307` (`DEV_DB_PORT`, database `portfolio`, user `portfolio`, password `dev`)
+- RabbitMQ Management UI: `http://localhost:15673` (`DEV_RABBITMQ_UI_PORT`, user `portfolio`, password `dev`)
+
+Start the stack (runs `npm run watch-dev` on the host as usual; nginx serves the existing `www/build` output):
+
+```bash
+docker compose -f compose.dev.yaml up -d --build
+```
+
+Inside the `php` container, `DOCKER_DEV=1` enables Tracy debug mode and loads `config/config.dev.neon` last to point the application at the Docker services and disable external Discord/monitoring webhooks. Only `/var/www/temp` is stored in a Docker volume so Nette DI cache stays isolated from host paths.
+
+#### Database dumps and initialization
+
+MariaDB runs every `.sql`, `.sql.gz`, `.sql.xz`, or `.sql.zst` file in `docker/dev/db-init/` alphabetically when the `dev-db-data` volume is created for the first time (`00-test-db.sql` is committed to provision the integration-test database; all other files in that folder are ignored by Git and Docker builds).
+
+- **With a dump**: place your dump (for example `01-dump.sql.gz`) in `docker/dev/db-init/` before the first start, or reload it later by resetting volumes:
+  ```bash
+  docker compose -f compose.dev.yaml down -v
+  docker compose -f compose.dev.yaml up -d
+  ```
+- **Without a dump (empty database)**: run migrations and create a local admin user:
+  ```bash
+  docker compose -f compose.dev.yaml exec php composer migm
+  docker compose -f compose.dev.yaml exec php bin/console user:create "Admin" admin admin@example.com secret
+  ```
+- **Common container commands**:
+  ```bash
+  docker compose -f compose.dev.yaml exec php composer declare-queues
+  docker compose -f compose.dev.yaml exec php composer test-integration
+  docker compose -f compose.dev.yaml logs -f php
+  ```
+
 ### Desktop development and build
 
 The desktop starts independently of a local PHP application or Docker. Account login connects to the server configured in `clients/desktop/src/main/auth/connection.json`:

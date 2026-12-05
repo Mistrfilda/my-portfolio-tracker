@@ -1,0 +1,60 @@
+parameters:
+	console:
+		url: http://localhost:8080/
+
+	database!:
+		host: db
+		port: 3306
+		user: portfolio
+		password: dev
+		dbname: portfolio
+
+	rabbitmq:
+		host: rabbitmq
+		port: 5672
+		user: portfolio
+		password: dev
+
+	notifications:
+		discord:
+			userWebhooks!: []
+			webhooks!:
+				new_dividend: null
+				trend_alert_default: null
+				trend_alert_1_days: null
+				trend_alert_7_days: null
+				trend_alert_30_days: null
+				goals_update: null
+				default: null
+
+	monitoring:
+		monitoringUptimeMonitorMapping!:
+			updated_stock_dividends_count: null
+			updated_stock_prices_count: null
+			updated_stock_valuation_count: null
+			cnb_currency_downloaded_count: null
+			ecb_currency_downloaded_count: null
+
+	logger:
+		discordWebhookUrl: https://example.com
+
+redis:
+	connections:
+		default:
+			host: valkey
+			port: 6379
+			database: 0
+		session:
+			host: valkey
+			port: 6379
+			database: 1
+
+session:
+	name: PortfolioDockerDev
+
+monolog:
+	channel:
+		default:
+			handlers!:
+				- Monolog\Handler\RotatingFileHandler(%appDir%/../log/app-log.log, 30)
+				- Monolog\Handler\StreamHandler('php://stderr')

@@ -15,6 +15,7 @@ use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Nette\Bootstrap\Configurator;
 use Nette\DI\Container;
 use PHPUnit\Framework\TestCase;
+use function getenv;
 use const PHP_EOL;
 
 #[AllowMockObjectsWithoutExpectations]
@@ -31,7 +32,7 @@ abstract class IntegrationTestCase extends TestCase
 
 		$configurator = Bootstrap::boot(true, false);
 		$configurator->addConfig(__DIR__ . '/integration.test.neon');
-		if (is_file(__DIR__ . '/integration.test.local.neon')) {
+		if (getenv('DOCKER_DEV') !== '1' && is_file(__DIR__ . '/integration.test.local.neon')) {
 			$configurator->addConfig(__DIR__ . '/integration.test.local.neon');
 		}
 

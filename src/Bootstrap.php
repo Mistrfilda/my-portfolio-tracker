@@ -20,9 +20,10 @@ class Bootstrap
 	{
 		$configurator = new Configurator();
 		$appDir = dirname(__DIR__);
+		$isDockerDev = getenv('DOCKER_DEV') === '1';
 
-		if ($forceDebugMode) {
-			$configurator->setDebugMode($forceDebugMode);
+		if ($forceDebugMode || $isDockerDev) {
+			$configurator->setDebugMode(true);
 		}
 
 		if ($enableTracy) {
@@ -45,6 +46,10 @@ class Bootstrap
 
 		if (is_file($appDir . '/config/config-docker.local.neon')) {
 			$configurator->addConfig($appDir . '/config/config-docker.local.neon');
+		}
+
+		if ($isDockerDev && is_file($appDir . '/config/config.dev.neon')) {
+			$configurator->addConfig($appDir . '/config/config.dev.neon');
 		}
 
 		$integrationTestLocalConfig = $appDir . '/tests/Integration/integration.test.local.neon';

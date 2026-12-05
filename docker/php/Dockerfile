@@ -1,4 +1,4 @@
-FROM php:8.6-fpm AS php-build
+FROM php:8.6-fpm AS php-base
 
 RUN apt-get update && apt-get install -y \
     curl \
@@ -21,6 +21,30 @@ RUN docker-php-ext-install simplexml pdo_mysql intl sockets zip calendar mbstrin
 
 COPY --from=ghcr.io/php/pie:1.5.5-bin /pie /usr/local/bin/pie
 RUN pie install --no-interaction --no-cache phpredis/phpredis:6.4.0RC1
+
+FROM php-base AS dev
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY docker/php/custom-php.ini /usr/local/etc/php/conf.d/
+
+ENV COMPOSER_HOME=/tmp/composer
+
+WORKDIR /var/www
+RUN mkdir -p /var/www/temp \
+    && chown -R www-data:www-data /var/www/temp
+
+USER www-data
+
+EXPOSE 9000
+
+CMD ["php-fpm"]
+
+FROM php-base AS php-build
 
 WORKDIR /var
 
