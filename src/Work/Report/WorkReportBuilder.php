@@ -9,6 +9,7 @@ use App\Work\GitLab\GitLabReferenceExtractor;
 use App\Work\GitLab\GitLabReportClient;
 use App\Work\Harvest\HarvestReportClient;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
+use Nette\Utils\Strings;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -47,6 +48,11 @@ class WorkReportBuilder
 		private readonly LoggerInterface $logger,
 	)
 	{
+	}
+
+	public static function isInternalProjectName(string $name): bool
+	{
+		return Strings::match($name, '~\b(?:intern[íi]|internal)\b~iu') !== null;
 	}
 
 	/** @return WorkReportData */

@@ -43,51 +43,193 @@
 					</tr>
 				</thead>
 				<tbody class="block divide-y divide-blue-200 md:table-row-group">
-					<tr n:foreach="$view->projects as $project" class="block md:table-row">
-						<th scope="row" class="block bg-blue-50 px-6 py-4 text-left align-top font-normal md:table-cell">
-							<p class="break-words font-semibold text-blue-900">{$project['name']}</p>
+					<tr n:foreach="$view->projects as $project" n:class="'block md:table-row', $project['isInternal'] ? 'bg-gray-50/70'">
+						<th scope="row" n:class="'block px-6 py-4 text-left align-top font-normal md:table-cell', $project['isInternal'] ? 'bg-gray-100/80' : 'bg-blue-50'">
+							<div class="flex flex-wrap items-center gap-2">
+								<p n:class="'break-words font-semibold', $project['isInternal'] ? 'text-gray-700' : 'text-blue-900'">{$project['name']}</p>
+								<span n:if="$project['isInternal']" class="inline-flex items-center rounded-md bg-gray-200 px-1.5 py-0.5 text-xs font-medium text-gray-700">Interní</span>
+							</div>
 							<p class="mt-1 break-words text-gray-500">{$project['clientName']}</p>
-							<p class="mt-2 text-xs text-blue-700">Položky: {count($project['tasks'])} · záznamy: {count($project['entries'])}</p>
+							<p n:class="'mt-2 text-xs', $project['isInternal'] ? 'text-gray-500' : 'text-blue-700'">Položky: {count($project['tasks'])} · záznamy: {count($project['entries'])}</p>
 						</th>
 						<td class="block px-6 py-4 align-top md:table-cell">
-							<ul class="divide-y divide-blue-100">
+							<ul n:class="'divide-y', $project['isInternal'] ? 'divide-gray-200' : 'divide-blue-100'">
 								<li n:foreach="$project['tasks'] as $task" class="flex items-start gap-4 py-2 first:pt-0 last:pb-0">
 									<div class="min-w-0 flex-1">
 										{if $task['references'] !== []}
-											<a n:foreach="$task['references'] as $reference" href="{$reference['url']}" target="_blank" rel="noopener noreferrer" class="block break-words text-gray-900 hover:text-blue-700 hover:underline">
-												<span n:class="'mr-1 inline-flex items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-semibold', str_starts_with($reference['label'], 'MR ') ? 'bg-blue-800 text-white' : 'bg-blue-100 text-blue-800 ring-1 ring-inset ring-blue-200'">{$reference['label']}</span>{$reference['title']}
-											</a>
+											<div n:foreach="$task['references'] as $reference" class="mb-1 last:mb-0">
+												<a href="{$reference['url']}" target="_blank" rel="noopener noreferrer" class="inline break-words text-gray-900 hover:text-blue-700 hover:underline">
+													<span n:class="'mr-1 inline-flex items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-semibold', str_starts_with($reference['label'], 'MR ') ? 'bg-blue-800 text-white' : 'bg-blue-100 text-blue-800 ring-1 ring-inset ring-blue-200'">{$reference['label']}</span>{$reference['title']}
+												</a>
+												<span n:class="
+													'ml-1.5 inline-flex items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset',
+													$reference['stateKey'] === 'merged' ? 'bg-purple-50 text-purple-700 ring-purple-200' : ($reference['stateKey'] === 'closed' ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : ($reference['stateKey'] === 'opened' ? 'bg-gray-100 text-gray-700 ring-gray-200' : 'bg-amber-50 text-amber-800 ring-amber-200'))
+												">{$reference['state']}</span>
+											</div>
+											<p n:foreach="$task['notes'] as $taskNote" class="mt-1 whitespace-pre-wrap break-words text-xs text-gray-600">{$taskNote}</p>
 										{else}
-											<p class="whitespace-pre-wrap break-words text-gray-900"><span class="mr-1 inline-flex items-center whitespace-nowrap rounded-md bg-blue-100 px-1.5 py-0.5 text-xs font-semibold text-blue-800 ring-1 ring-inset ring-blue-200">Harvest</span>{$task['title']}</p>
+											<p n:class="'whitespace-pre-wrap break-words', $project['isInternal'] ? 'text-gray-700' : 'text-gray-900'"><span n:class="'mr-1 inline-flex items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-semibold ring-1 ring-inset', $project['isInternal'] ? 'bg-gray-200 text-gray-700 ring-gray-300' : 'bg-blue-100 text-blue-800 ring-blue-200'">Harvest</span>{$task['title']}</p>
 										{/if}
 										<p n:if="$task['entryCount'] > 1" class="mt-1 text-xs text-gray-500">Záznamy: {$task['entryCount']}</p>
 										<p n:if="count($task['references']) > 1" class="mt-1 text-xs text-gray-500">Společný čas uvedených odkazů</p>
 									</div>
-									<p class="shrink-0 whitespace-nowrap font-semibold tabular-nums text-blue-800">{$task['hours']|number:2, ',', ' '} h</p>
+									<p n:class="'shrink-0 whitespace-nowrap font-semibold tabular-nums', $project['isInternal'] ? 'text-gray-600' : 'text-blue-800'">{$task['hours']|number:2, ',', ' '} h</p>
 								</li>
 							</ul>
 						</td>
-						<td class="block px-6 pb-4 text-right align-top font-semibold whitespace-nowrap tabular-nums text-blue-700 md:table-cell md:py-4"><span class="mr-2 font-normal md:sr-only">Celkem</span>{$project['hours']|number:2, ',', ' '} h</td>
+						<td n:class="'block px-6 pb-4 text-right align-top font-semibold whitespace-nowrap tabular-nums md:table-cell md:py-4', $project['isInternal'] ? 'text-gray-600' : 'text-blue-700'"><span class="mr-2 font-normal md:sr-only">Celkem</span>{$project['hours']|number:2, ',', ' '} h</td>
 					</tr>
 				</tbody>
 			</table>
 			<p n:if="$view->projects === []" class="px-6 py-5 text-sm text-gray-500">V tomto období nejsou vykázané žádné hodiny.</p>
 		</section>
 
-		<section n:if="$view->aiSummary !== null && $view->aiSummary['status'] === 'complete'" class="overflow-hidden rounded-2xl border border-blue-200 bg-blue-50 shadow-sm">
-			<div class="border-b border-blue-200 px-6 py-5">
-				<h2 class="text-lg font-semibold text-blue-900">AI návrh pro standup</h2>
-				<p class="mt-1 text-sm text-blue-700">Krátká osnova k přečtení. Ověř ji podle podkladových záznamů.</p>
-				<p class="mt-2 text-xs text-blue-600">{$view->aiSummary['model']} · {$view->aiSummary['generatedAt']|datetimeFormat:'d. m. Y H:i'}</p>
+		{if $view->aiSummary !== null && $view->aiSummary['status'] === 'complete'}
+			<section class="overflow-hidden rounded-2xl border border-blue-200 bg-blue-50 shadow-sm" aria-labelledby="work-report-ai-heading">
+				<div class="flex flex-wrap items-start justify-between gap-4 border-b border-blue-200 px-6 py-5">
+					<div>
+						<h2 id="work-report-ai-heading" class="text-lg font-semibold text-blue-900">AI návrh pro standup</h2>
+						<p class="mt-1 text-sm text-blue-700">Strukturovaná osnova k přečtení. Ověř ji podle podkladových záznamů.</p>
+						<p class="mt-2 text-xs text-blue-600">{$view->aiSummary['model']} · {$view->aiSummary['generatedAt']|datetimeFormat:'d. m. Y H:i'}</p>
+					</div>
+					<div class="flex flex-wrap items-center gap-2">
+						<button
+							id="copy-work-report-ai-btn"
+							type="button"
+							class="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-2 text-xs font-semibold text-blue-900 shadow-sm ring-1 ring-blue-300 hover:bg-blue-100/60"
+						>
+							{renderSvg App\UI\Icon\SvgIcon::CLIPBOARD_LIST->value, ['class' => 'size-4']}
+							<span data-copy-label>Zkopírovat</span>
+						</button>
+						{form regenerateAiSummaryForm, class => 'inline-flex', 'x-data' => '{ submitting: false }', '@submit' => 'submitting = true'}
+							<button
+								n:name="submit"
+								type="submit"
+								:class="submitting ? 'pointer-events-none opacity-60' : ''"
+								class="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-2 text-xs font-semibold text-blue-900 shadow-sm ring-1 ring-blue-300 hover:bg-blue-100/60"
+							>
+								<span x-show="!submitting">Přegenerovat AI návrh</span>
+								<span x-show="submitting" x-cloak>Generuji…</span>
+							</button>
+						{/form}
+					</div>
+				</div>
+				<pre id="work-report-ai-copy-text" class="hidden">{$view->aiSummary['copyText']}</pre>
+
+				<div class="space-y-5 px-6 py-5 text-sm text-gray-900">
+					{if $view->aiSummary['highlights'] !== []}
+						<p n:if="$view->aiSummary['intro'] !== null && $view->aiSummary['intro'] !== ''" class="text-base font-medium leading-relaxed text-blue-950">{$view->aiSummary['intro']}</p>
+						<div>
+							<h3 class="text-xs font-semibold uppercase tracking-wide text-blue-700">Hlavní věci</h3>
+							<ul class="mt-2.5 space-y-3">
+								<li n:foreach="$view->aiSummary['highlights'] as $highlight" class="rounded-xl bg-white/80 px-4 py-3 ring-1 ring-blue-200/70">
+									<p class="leading-relaxed whitespace-pre-wrap break-words"><strong class="font-semibold text-blue-950">{$highlight['project']}:</strong> {$highlight['text']}</p>
+								</li>
+							</ul>
+						</div>
+						<div n:if="$view->aiSummary['minorWork'] !== null" class="rounded-xl border border-blue-200/80 bg-white/60 px-4 py-3">
+							<h3 class="text-xs font-semibold uppercase tracking-wide text-blue-700">Menší zásahy</h3>
+							<p class="mt-1.5 leading-relaxed whitespace-pre-wrap break-words text-gray-800">{$view->aiSummary['minorWork']['text']}</p>
+						</div>
+					{else}
+						<ol class="list-decimal space-y-3 pl-6">
+							<li n:foreach="$view->aiSummary['bullets'] as $bullet" class="pl-1">
+								<p class="leading-relaxed whitespace-pre-wrap break-words">{$bullet['text']}</p>
+							</li>
+						</ol>
+					{/if}
+				</div>
+
+				<details n:if="$view->aiSummary['sourceGroups'] !== []" class="border-t border-blue-200 bg-blue-100/40 px-6 py-3.5">
+					<summary class="cursor-pointer text-xs font-medium text-blue-800 hover:text-blue-950">Ověřit podklady ({$view->aiSummary['sourceCount']})</summary>
+					<dl class="mt-3 space-y-2 text-xs">
+						<div n:foreach="$view->aiSummary['sourceGroups'] as $group" class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+							<dt class="font-semibold text-blue-900">{$group['label']}:</dt>
+							<dd class="flex flex-wrap gap-1.5">
+								<a n:foreach="$group['sources'] as $source" href="#work-entry-{$source['entryId']}" title="{$source['title']}" class="inline-flex items-center rounded-md bg-white px-2 py-0.5 font-medium text-blue-800 ring-1 ring-blue-200 hover:bg-blue-50 hover:underline">{$source['label']}</a>
+							</dd>
+						</div>
+					</dl>
+				</details>
+			</section>
+			<script>
+				document.addEventListener('DOMContentLoaded', function () {
+					var button = document.getElementById('copy-work-report-ai-btn');
+					var source = document.getElementById('work-report-ai-copy-text');
+					if (!button || !source) {
+						return;
+					}
+					var label = button.querySelector('[data-copy-label]');
+					var showFeedback = function (message) {
+						if (!label) {
+							return;
+						}
+						var original = 'Zkopírovat';
+						label.textContent = message;
+						setTimeout(function () {
+							label.textContent = original;
+						}, 2000);
+					};
+					var fallbackCopy = function (text) {
+						var textarea = document.createElement('textarea');
+						textarea.value = text;
+						textarea.style.position = 'fixed';
+						textarea.style.opacity = '0';
+						document.body.appendChild(textarea);
+						textarea.select();
+						try {
+							document.execCommand('copy');
+							showFeedback('Zkopírováno!');
+						} catch (e) {
+							showFeedback('Nepodařilo se zkopírovat');
+						}
+						document.body.removeChild(textarea);
+					};
+					button.addEventListener('click', function () {
+						var text = source.textContent || '';
+						if (navigator.clipboard && navigator.clipboard.writeText) {
+							navigator.clipboard.writeText(text).then(function () {
+								showFeedback('Zkopírováno!');
+							}).catch(function () {
+								fallbackCopy(text);
+							});
+						} else {
+							fallbackCopy(text);
+						}
+					});
+				});
+			</script>
+		{elseif $view->aiSummary !== null && $view->aiSummary['status'] === 'failed'}
+			<div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="status">
+				<p>AI návrh se nepodařilo vytvořit. Přehled z Harvestu a GitLabu je dostupný včetně všech uložených záznamů.</p>
+				{form regenerateAiSummaryForm, class => 'inline-flex shrink-0', 'x-data' => '{ submitting: false }', '@submit' => 'submitting = true'}
+					<button
+						n:name="submit"
+						type="submit"
+						:class="submitting ? 'pointer-events-none opacity-60' : ''"
+						class="inline-flex items-center rounded-md bg-white px-3 py-2 text-xs font-semibold text-amber-900 shadow-sm ring-1 ring-amber-300 hover:bg-amber-100/60"
+					>
+						<span x-show="!submitting">Zkusit přegenerovat AI návrh</span>
+						<span x-show="submitting" x-cloak>Generuji…</span>
+					</button>
+				{/form}
 			</div>
-			<ol class="list-decimal space-y-4 py-5 pr-6 pl-12 text-sm text-gray-900">
-				<li n:foreach="$view->aiSummary['bullets'] as $bullet" class="pl-1">
-					<p class="whitespace-pre-wrap break-words">{$bullet['text']}</p>
-					<p class="mt-1 text-xs text-blue-700">Podklady: <a n:foreach="$bullet['entryIds'] as $sourceId" href="#work-entry-{$sourceId}" class="mr-2 underline hover:text-blue-900">Harvest #{$sourceId}</a></p>
-				</li>
-			</ol>
-		</section>
-		<p n:if="$view->aiSummary !== null && $view->aiSummary['status'] === 'failed'" class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="status">AI návrh se nepodařilo vytvořit. Přehled z Harvestu a GitLabu je dostupný včetně všech uložených záznamů.</p>
+		{elseif $view->aiSummary === null && $view->entryCount > 0}
+			<div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-blue-200 bg-blue-50/70 p-5 text-sm text-blue-900">
+				<p>Pro tento přehled zatím není vygenerovaný AI návrh pro standup.</p>
+				{form regenerateAiSummaryForm, class => 'inline-flex shrink-0', 'x-data' => '{ submitting: false }', '@submit' => 'submitting = true'}
+					<button
+						n:name="submit"
+						type="submit"
+						:class="submitting ? 'pointer-events-none opacity-60' : ''"
+						class="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-500"
+					>
+						<span x-show="!submitting">Vygenerovat AI návrh</span>
+						<span x-show="submitting" x-cloak>Generuji…</span>
+					</button>
+				{/form}
+			</div>
+		{/if}
 
 		<section n:foreach="$view->projects as $project" class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-900/5">
 			<div class="flex justify-between gap-4 border-b border-gray-100 bg-gray-50 px-6 py-4"><div><h2 class="font-semibold text-gray-900">{$project['name']}</h2><p class="mt-1 text-sm text-gray-500">{$project['clientName']}</p></div><p class="shrink-0 font-semibold text-gray-900">{$project['hours']|number:2, ',', ' '} h</p></div>

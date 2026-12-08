@@ -9,6 +9,7 @@ use App\Gotenberg\GotenbergPdfService;
 use App\Work\Report\UI\WorkReportGridFactory;
 use App\Work\Report\UI\WorkReportPresenter;
 use App\Work\Report\UI\WorkReportViewFactory;
+use App\Work\Report\WorkReportFacade;
 use App\Work\Report\WorkReportRepository;
 use Nette\Application\BadRequestException;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -33,6 +34,7 @@ class WorkReportPresenterTest extends TestCase
 			$this->createStub(WorkReportGridFactory::class),
 			$this->createStub(GotenbergPdfDocumentRenderer::class),
 			$pdfService,
+			$this->createStub(WorkReportFacade::class),
 		);
 		$this->expectException(BadRequestException::class);
 		$this->expectExceptionCode(404);
@@ -41,6 +43,23 @@ class WorkReportPresenterTest extends TestCase
 		} else {
 			$presenter->renderDetail($id);
 		}
+	}
+
+	public function testActionDetailRejectsUnknownReport(): void
+	{
+		$repository = $this->createStub(WorkReportRepository::class);
+		$repository->method('findForCurrentAppAdmin')->willReturn(null);
+		$presenter = new WorkReportPresenter(
+			$repository,
+			$this->createStub(WorkReportViewFactory::class),
+			$this->createStub(WorkReportGridFactory::class),
+			$this->createStub(GotenbergPdfDocumentRenderer::class),
+			$this->createStub(GotenbergPdfService::class),
+			$this->createStub(WorkReportFacade::class),
+		);
+		$this->expectException(BadRequestException::class);
+		$this->expectExceptionCode(404);
+		$presenter->actionDetail('00000000-0000-4000-8000-000000000001');
 	}
 
 }

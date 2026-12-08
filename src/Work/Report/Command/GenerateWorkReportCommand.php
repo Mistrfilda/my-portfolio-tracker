@@ -112,12 +112,21 @@ class GenerateWorkReportCommand extends Command
 			count($data['warnings']),
 		));
 		if (isset($data['aiSummary'])) {
-			$output->writeln(match ($data['aiSummary']['status']) {
-				'complete' => sprintf(
-					'AI standup summary saved (%d bullets, %s).',
-					count($data['aiSummary']['bullets']),
-					$data['aiSummary']['model'],
-				),
+			$aiSummary = $data['aiSummary'];
+			$highlights = $aiSummary['highlights'] ?? [];
+			$output->writeln(match ($aiSummary['status']) {
+				'complete' => $highlights !== []
+					? sprintf(
+						'AI standup summary saved (%d highlights%s, %s).',
+						count($highlights),
+						isset($aiSummary['minorWork']) ? ' + minor work' : '',
+						$aiSummary['model'],
+					)
+					: sprintf(
+						'AI standup summary saved (%d bullets, %s).',
+						count($aiSummary['bullets']),
+						$aiSummary['model'],
+					),
 				'skipped' => 'AI standup summary skipped: no Harvest entries.',
 				'failed' => '<comment>AI summary failed. The Harvest/GitLab report is saved and remains available.</comment>',
 			});

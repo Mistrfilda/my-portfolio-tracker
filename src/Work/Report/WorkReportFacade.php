@@ -60,6 +60,11 @@ class WorkReportFacade
 			throw new WorkReportException('No saved work report exists for this date. Generate its source data first.');
 		}
 
+		return $this->summarizeReport($report);
+	}
+
+	public function summarizeReport(WorkReport $report): WorkReport
+	{
 		$this->addSummary($report);
 		return $report;
 	}

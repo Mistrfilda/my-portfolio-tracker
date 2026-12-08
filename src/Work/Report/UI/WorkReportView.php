@@ -4,24 +4,41 @@ declare(strict_types = 1);
 
 namespace App\Work\Report\UI;
 
-use App\Work\Report\WorkReportAiSummaryGenerator;
 use App\Work\Report\WorkReportBuilder;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 
 /**
- * @phpstan-type ViewReference array{title: string, label: string, url: string, state: string}
+ * @phpstan-type ViewReference array{title: string, label: string, url: string, state: string, stateKey: string}
  * @phpstan-type ViewEntry array{
  *     id: int, date: ImmutableDateTime, hours: float, taskName: string, notes: string,
  *     sourceNotes: string|null, isRunning: bool, references: list<ViewReference>
  * }
- * @phpstan-type ViewTask array{title: string, hours: float, entryCount: int, references: list<ViewReference>}
- * @phpstan-type ViewProject array{
- *     name: string, clientName: string, hours: float, topics: list<string>, tasks: list<ViewTask>, entries: list<ViewEntry>
+ * @phpstan-type ViewTask array{
+ *     title: string, notes: list<string>, hours: float, entryCount: int, references: list<ViewReference>
  * }
- * @phpstan-type ViewContext array{item: ReportGitLabItem, label: string, title: string, state: string}
- * @phpstan-type ViewAiSummary array{status: string, model: string, generatedAt: ImmutableDateTime, bullets: list<SummaryBullet>}
+ * @phpstan-type ViewProject array{
+ *     name: string, clientName: string, isInternal: bool, hours: float,
+ *     topics: list<string>, tasks: list<ViewTask>, entries: list<ViewEntry>
+ * }
+ * @phpstan-type ViewContext array{item: ReportGitLabItem, label: string, title: string, state: string, stateKey: string}
+ * @phpstan-type ViewAiSource array{entryId: int, label: string, title: string}
+ * @phpstan-type ViewAiHighlight array{project: string, text: string, sources: list<ViewAiSource>}
+ * @phpstan-type ViewAiMinorWork array{text: string, sources: list<ViewAiSource>}
+ * @phpstan-type ViewAiBullet array{text: string, entryIds: list<int>, sources: list<ViewAiSource>}
+ * @phpstan-type ViewAiSourceGroup array{label: string, sources: list<ViewAiSource>}
+ * @phpstan-type ViewAiSummary array{
+ *     status: string,
+ *     model: string,
+ *     generatedAt: ImmutableDateTime,
+ *     intro: string|null,
+ *     highlights: list<ViewAiHighlight>,
+ *     minorWork: ViewAiMinorWork|null,
+ *     bullets: list<ViewAiBullet>,
+ *     sourceGroups: list<ViewAiSourceGroup>,
+ *     sourceCount: int,
+ *     copyText: string
+ * }
  * @phpstan-import-type ReportGitLabItem from WorkReportBuilder
- * @phpstan-import-type SummaryBullet from WorkReportAiSummaryGenerator
  */
 final readonly class WorkReportView
 {

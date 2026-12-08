@@ -167,6 +167,97 @@ class WorkReportViewFactoryTest extends TestCase
 		self::assertSame(['Issue #12', 'MR !20'], array_column($task['references'], 'label'));
 	}
 
+	public function testTaskPreservesOwnHarvestNotesAlongsideGitLabReferencesAndPlacesInternalProjectsLast(): void
+	{
+		$data = $this->data();
+		$data['projects'][0]['name'] = 'Work Project';
+		$data['projects'][0]['hours'] = 1.75;
+		$data['projects'][0]['entries'][0]['notes'] = "Nasazení a kontrola vydání\nhttps://gitlab.com/company/app/-/work_items/12#note_77";
+		$internalProject = $data['projects'][0];
+		$internalProject['id'] = 2;
+		$internalProject['name'] = 'Company - Interní';
+		$internalProject['hours'] = 4.0;
+		$internalProject['entries'][0]['id'] = 20;
+		$internalProject['entries'][0]['notes'] = 'Ranní standup';
+		$internalProject['entries'][0]['gitlabReferences'] = [];
+		$data['projects'] = [$internalProject, $data['projects'][0]];
+
+		$view = (new WorkReportViewFactory(
+			new GitLabReferenceExtractor(),
+			new WorkReportSanitizer('synthetic', null),
+		))->create($data);
+
+		self::assertSame(['Work Project', 'Company - Interní'], array_column($view->projects, 'name'));
+		self::assertSame([false, true], array_column($view->projects, 'isInternal'));
+		$task = $view->projects[0]['tasks'][0];
+		self::assertSame(['Nasazení a kontrola vydání'], $task['notes']);
+		self::assertSame('closed', $task['references'][0]['stateKey']);
+		self::assertSame('Uzavřeno', $task['references'][0]['state']);
+	}
+
+	public function testStructuredAiSummaryResolvesReadableSourcesAndBuildsCopyTextAndPdfHtml(): void
+	{
+		$data = $this->data();
+		$data['projects'][0]['entries'][0]['notes'] = "Nasazení nové verze\nhttps://gitlab.com/company/app/-/work_items/12#note_77";
+		$secondEntry = $data['projects'][0]['entries'][0];
+		$secondEntry['id'] = 11;
+		$secondEntry['notes'] = 'Krátký call k nasazení';
+		$secondEntry['gitlabReferences'] = [];
+		$data['projects'][0]['entries'][] = $secondEntry;
+		$data['aiSummary'] = [
+			'status' => 'complete',
+			'model' => 'gpt-6-luna',
+			'generatedAt' => '2026-10-27T07:00:00+01:00',
+			'intro' => 'Včera šlo nejvíc času na Project.',
+			'highlights' => [[
+				'project' => 'Project',
+				'text' => 'Řešil jsem přihlášení a provedl deploy <script>x</script>.',
+				'entryIds' => [10],
+			]],
+			'minorWork' => [
+				'text' => 'Měl jsem krátký call k nasazení.',
+				'entryIds' => [11],
+			],
+			'bullets' => [],
+			'error' => null,
+		];
+
+		$view = (new WorkReportViewFactory(
+			new GitLabReferenceExtractor(),
+			new WorkReportSanitizer('synthetic', null),
+		))->create($data);
+
+		self::assertNotNull($view->aiSummary);
+		self::assertSame('Včera šlo nejvíc času na Project.', $view->aiSummary['intro']);
+		self::assertCount(1, $view->aiSummary['highlights']);
+		self::assertSame('Issue #12', $view->aiSummary['highlights'][0]['sources'][0]['label']);
+		self::assertSame(10, $view->aiSummary['highlights'][0]['sources'][0]['entryId']);
+		self::assertNotNull($view->aiSummary['minorWork']);
+		self::assertSame('Krátký call k nasazení', $view->aiSummary['minorWork']['sources'][0]['label']);
+		self::assertSame(2, $view->aiSummary['sourceCount']);
+		self::assertStringContainsString('Včera šlo nejvíc času na Project.', $view->aiSummary['copyText']);
+		self::assertStringContainsString('- Project: Řešil jsem přihlášení', $view->aiSummary['copyText']);
+		self::assertStringContainsString('Menší zásahy: Měl jsem krátký call', $view->aiSummary['copyText']);
+
+		$latte = new Engine();
+		$latte->addFilter(
+			'datetimeFormat',
+			static fn (DateTimeImmutable $date, string $format): string => $date->format($format),
+		);
+		$html = $latte->renderToString(
+			dirname(__DIR__, 5) . '/src/Work/Report/UI/templates/WorkReport.pdf.latte',
+			['view' => $view],
+		);
+		self::assertStringNotContainsString('<script>', $html);
+		self::assertStringContainsString('&lt;script&gt;', $html);
+		self::assertStringContainsString('Hlavní věci', $html);
+		self::assertStringContainsString('Menší zásahy', $html);
+		self::assertStringContainsString('Nasazení nové verze', $html);
+		self::assertStringContainsString('Uzavřeno', $html);
+		self::assertStringContainsString('href="#work-entry-10"', $html);
+		self::assertStringContainsString('href="#work-entry-11"', $html);
+	}
+
 	public function testPdfHtmlEscapesSourceTextAndIncludesLinkedCommentsWithoutIssueDescription(): void
 	{
 		$data = $this->data();

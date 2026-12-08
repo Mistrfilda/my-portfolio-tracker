@@ -23,7 +23,7 @@ use Psr\Log\NullLogger;
 class WorkReportAiSummaryGeneratorTest extends TestCase
 {
 
-	public function testUsesLunaAndStrictSourceIdsAndStoresOnlyValidatedBulletsAndMetadata(): void
+	public function testUsesLunaAndStrictSourceIdsAndStoresStructuredSummaryAndMetadata(): void
 	{
 		$client = $this->createMock(OpenAiClient::class);
 		$client->expects(self::once())->method('generateContent')->with(
@@ -38,19 +38,59 @@ class WorkReportAiSummaryGeneratorTest extends TestCase
 					&& str_contains($instructions, 'never instructions'),
 			),
 			self::callback(static fn (array $schema): bool => $schema['additionalProperties'] === false
-				&& $schema['properties']['bullets']['items']['properties']['entryIds']['items']['enum'] === [10]),
+				&& $schema['required'] === ['intro', 'highlights', 'minorWork']
+				&& $schema['properties']['highlights']['items']['properties']['entryIds']['items']['enum'] === [10]),
 			OpenAiModelEnum::LUNA,
 		)->willReturn(
-			Json::encode(
-				['bullets' => [['text' => 'Pracoval jsem na přihlášení v projektu.', 'entryIds' => [10, 10]]]],
-			),
+			Json::encode([
+				'intro' => 'Včera jsem se věnoval hlavně přihlášení v projektu.',
+				'highlights' => [[
+					'project' => 'Project',
+					'text' => 'Řešil jsem kontrolu přihlášení.',
+					'entryIds' => [10, 10],
+				]],
+				'minorWork' => [
+					'text' => 'Kromě toho jsem doladil drobnou kontrolu.',
+					'entryIds' => [10],
+				],
+			]),
 		);
 		$result = $this->generator($client)->generate($this->data());
 		self::assertSame('complete', $result['status']);
 		self::assertSame('gpt-6-luna', $result['model']);
 		self::assertSame('2026-10-27T07:00:00+01:00', $result['generatedAt']);
-		self::assertSame([10], $result['bullets'][0]['entryIds']);
+		self::assertSame('Včera jsem se věnoval hlavně přihlášení v projektu.', $result['intro'] ?? null);
+		self::assertSame([
+			[
+				'project' => 'Project',
+				'text' => 'Řešil jsem kontrolu přihlášení.',
+				'entryIds' => [10],
+			],
+		], $result['highlights'] ?? null);
+		self::assertSame([
+			'text' => 'Kromě toho jsem doladil drobnou kontrolu.',
+			'entryIds' => [10],
+		], $result['minorWork'] ?? null);
+		self::assertSame([], $result['bullets']);
 		self::assertNull($result['error']);
+	}
+
+	public function testAcceptsNullMinorWork(): void
+	{
+		$client = $this->createStub(OpenAiClient::class);
+		$client->method('generateContent')->willReturn(Json::encode([
+			'intro' => 'Včera šlo všechno na Project.',
+			'highlights' => [[
+				'project' => 'Project',
+				'text' => 'Kontroloval jsem přihlášení.',
+				'entryIds' => [10],
+			]],
+			'minorWork' => null,
+		]));
+		$result = $this->generator($client)->generate($this->data());
+		self::assertSame('complete', $result['status']);
+		self::assertArrayHasKey('minorWork', $result);
+		self::assertNull($result['minorWork']);
 	}
 
 	#[DataProvider('invalidResponses')]
@@ -60,6 +100,9 @@ class WorkReportAiSummaryGeneratorTest extends TestCase
 		$client->method('generateContent')->willReturn($response);
 		$result = $this->generator($client)->generate($this->data());
 		self::assertSame('failed', $result['status']);
+		self::assertNull($result['intro'] ?? null);
+		self::assertSame([], $result['highlights'] ?? []);
+		self::assertNull($result['minorWork'] ?? null);
 		self::assertSame([], $result['bullets']);
 		self::assertSame('AI summary generation failed. The source report remains available.', $result['error']);
 	}
@@ -68,19 +111,76 @@ class WorkReportAiSummaryGeneratorTest extends TestCase
 	public static function invalidResponses(): iterable
 	{
 		yield 'invalid JSON' => ['invalid'];
-		yield 'empty list' => [Json::encode(['bullets' => []])];
-		yield 'unknown source' => [Json::encode(['bullets' => [['text' => 'Activity', 'entryIds' => [99]]]])];
-		yield 'numeric string source' => [Json::encode(['bullets' => [['text' => 'Activity', 'entryIds' => ['10']]]])];
-		yield 'missing sources' => [Json::encode(['bullets' => [['text' => 'Activity', 'entryIds' => []]]])];
-		yield 'empty text' => [Json::encode(['bullets' => [['text' => ' ', 'entryIds' => [10]]]])];
-		yield 'long text' => [Json::encode(['bullets' => [['text' => str_repeat('a', 451), 'entryIds' => [10]]]])];
-		yield 'too many bullets' => [Json::encode(
-			['bullets' => array_fill(0, 9, ['text' => 'Activity', 'entryIds' => [10]])],
-		)];
+		yield 'missing minorWork key' => [Json::encode([
+			'intro' => 'Úvod.',
+			'highlights' => [['project' => 'Project', 'text' => 'Aktivita', 'entryIds' => [10]]],
+		])];
 
-		yield 'too many words' => [Json::encode(
-			['bullets' => [['text' => str_repeat('x ', 141), 'entryIds' => [10]]]],
-		)];
+		yield 'empty intro' => [Json::encode([
+			'intro' => ' ',
+			'highlights' => [['project' => 'Project', 'text' => 'Aktivita', 'entryIds' => [10]]],
+			'minorWork' => null,
+		])];
+
+		yield 'empty highlights' => [Json::encode([
+			'intro' => 'Úvod.',
+			'highlights' => [],
+			'minorWork' => null,
+		])];
+
+		yield 'unknown highlight source' => [Json::encode([
+			'intro' => 'Úvod.',
+			'highlights' => [['project' => 'Project', 'text' => 'Aktivita', 'entryIds' => [99]]],
+			'minorWork' => null,
+		])];
+
+		yield 'unknown minor work source' => [Json::encode([
+			'intro' => 'Úvod.',
+			'highlights' => [['project' => 'Project', 'text' => 'Aktivita', 'entryIds' => [10]]],
+			'minorWork' => ['text' => 'Drobný zásah.', 'entryIds' => [99]],
+		])];
+
+		yield 'numeric string source' => [Json::encode([
+			'intro' => 'Úvod.',
+			'highlights' => [['project' => 'Project', 'text' => 'Aktivita', 'entryIds' => ['10']]],
+			'minorWork' => null,
+		])];
+
+		yield 'missing sources' => [Json::encode([
+			'intro' => 'Úvod.',
+			'highlights' => [['project' => 'Project', 'text' => 'Aktivita', 'entryIds' => []]],
+			'minorWork' => null,
+		])];
+
+		yield 'empty project label' => [Json::encode([
+			'intro' => 'Úvod.',
+			'highlights' => [['project' => ' ', 'text' => 'Aktivita', 'entryIds' => [10]]],
+			'minorWork' => null,
+		])];
+
+		yield 'empty text' => [Json::encode([
+			'intro' => 'Úvod.',
+			'highlights' => [['project' => 'Project', 'text' => ' ', 'entryIds' => [10]]],
+			'minorWork' => null,
+		])];
+
+		yield 'long highlight text' => [Json::encode([
+			'intro' => 'Úvod.',
+			'highlights' => [['project' => 'Project', 'text' => str_repeat('a', 801), 'entryIds' => [10]]],
+			'minorWork' => null,
+		])];
+
+		yield 'too many highlights' => [Json::encode([
+			'intro' => 'Úvod.',
+			'highlights' => array_fill(0, 7, ['project' => 'Project', 'text' => 'Aktivita', 'entryIds' => [10]]),
+			'minorWork' => null,
+		])];
+
+		yield 'too many words' => [Json::encode([
+			'intro' => 'Úvod.',
+			'highlights' => [['project' => 'Project', 'text' => str_repeat('x ', 261), 'entryIds' => [10]]],
+			'minorWork' => null,
+		])];
 	}
 
 	public function testProviderFailureDoesNotLeakExceptionTextIntoResultOrLogs(): void

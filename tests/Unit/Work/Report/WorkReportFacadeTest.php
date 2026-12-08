@@ -88,6 +88,38 @@ class WorkReportFacadeTest extends TestCase
 		self::assertSame($data, $after);
 	}
 
+	public function testSummarizeReportUpdatesExistingEntityDirectly(): void
+	{
+		$data = $this->data();
+		$report = new WorkReport(
+			$this->createStub(AppAdmin::class),
+			new ImmutableDateTime('2026-10-27'),
+			$data,
+			new ImmutableDateTime(),
+		);
+		$builder = $this->createMock(WorkReportBuilder::class);
+		$builder->expects(self::never())->method('build');
+		$repository = $this->createMock(WorkReportRepository::class);
+		$repository->expects(self::never())->method('getByReportDateForAppAdmin');
+		$em = $this->createMock(EntityManagerInterface::class);
+		$em->expects(self::once())->method('flush');
+		$summary = $this->createStub(WorkReportAiSummaryGenerator::class);
+		$summary->method('generate')->willReturn([
+			'status' => 'complete',
+			'model' => 'gpt-6-luna',
+			'generatedAt' => '2026-10-27T07:00:00+01:00',
+			'intro' => 'Včera jsem pracoval na projektu.',
+			'highlights' => [],
+			'minorWork' => null,
+			'bullets' => [],
+			'error' => null,
+		]);
+		$saved = $this->facade($builder, $repository, $em, $summary)->summarizeReport($report);
+		self::assertSame($report, $saved);
+		self::assertSame('complete', $saved->getData()['aiSummary']['status'] ?? null);
+		self::assertSame('Včera jsem pracoval na projektu.', $saved->getData()['aiSummary']['intro'] ?? null);
+	}
+
 	private function facade(
 		WorkReportBuilder $builder,
 		WorkReportRepository $repository,
