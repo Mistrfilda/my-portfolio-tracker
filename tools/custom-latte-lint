@@ -4,16 +4,20 @@
 declare(strict_types = 1);
 
 use App\UI\Extension\Svg\SvgLatteExtension;
-use App\UI\Extension\Webpack\WebpackAssetsFactory;
-use App\UI\Extension\Webpack\WebpackLatteExtension;
+use App\UI\Extension\Vite\ViteAssetsFactory;
+use App\UI\Extension\Vite\ViteLatteExtension;
+use App\Utils\PublicDirPathGetter;
 use Nette\Bridges\ApplicationLatte\UIExtension;
 use Nette\Bridges\FormsLatte\FormsExtension;
+use Nette\Http\Request;
+use Nette\Http\UrlScript;
 
 
 require __DIR__ . '/../vendor/autoload.php';
 
 $engine = new Latte\Engine;
-$engine->addExtension(new WebpackLatteExtension(new WebpackAssetsFactory([__DIR__ . '/www/build'])));
+$paths = new PublicDirPathGetter(__DIR__ . '/../www', new Request(new UrlScript()));
+$engine->addExtension(new ViteLatteExtension(new ViteAssetsFactory($paths)));
 $engine->addExtension(new SvgLatteExtension(__DIR__ . '/assets/svg'));
 $engine->addExtension(new FormsExtension());
 $engine->addExtension(new UIExtension(null));

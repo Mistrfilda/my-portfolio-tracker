@@ -44,7 +44,7 @@ use App\Stock\Price\StockAssetPriceRecord;
 use App\Test\Integration\Asset\PositionOwnershipFixture;
 use App\Test\Integration\IntegrationTestCase;
 use App\UI\Base\BaseAdminPresenter;
-use App\UI\Extension\Webpack\WebpackAssetsFactory;
+use App\UI\Extension\Vite\ViteAssetsFactory;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -126,7 +126,7 @@ class StatisticOwnershipTest extends IntegrationTestCase
 			$this->queuedReports[] = $id;
 		});
 		$this->replaceService(JobRequestFacade::class, $queue);
-		$this->replaceService(WebpackAssetsFactory::class, $this->createStub(WebpackAssetsFactory::class));
+		$this->replaceService(ViteAssetsFactory::class, $this->createStub(ViteAssetsFactory::class));
 		$session = $this->createStub(Session::class);
 		$session->method('getSection')->willReturn($this->createStub(SessionSection::class));
 		$this->replaceService(Session::class, $session);

@@ -4,7 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Gotenberg;
 
-use App\UI\Extension\Webpack\WebpackAssetsFactory;
+use App\UI\Extension\Vite\ViteAssetsFactory;
 use Latte\Engine;
 
 class GotenbergPdfDocumentRenderer
@@ -12,7 +12,7 @@ class GotenbergPdfDocumentRenderer
 
 	private Engine $latte;
 
-	public function __construct(private readonly WebpackAssetsFactory $webpackAssetsFactory)
+	public function __construct(private readonly ViteAssetsFactory $viteAssetsFactory)
 	{
 		$this->latte = new Engine();
 	}
@@ -26,7 +26,7 @@ class GotenbergPdfDocumentRenderer
 			__DIR__ . '/pdfDocument.latte',
 			[
 				'title' => $title,
-				'stylesheet' => $this->webpackAssetsFactory->getCssContents('admin'),
+				'stylesheet' => $this->viteAssetsFactory->getCssContents('assets/app.ts'),
 				'trustedHtmlFragment' => $trustedHtmlFragment,
 			],
 		);

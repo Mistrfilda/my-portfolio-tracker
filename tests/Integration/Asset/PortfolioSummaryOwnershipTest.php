@@ -42,7 +42,7 @@ use App\Stock\Price\StockAssetPriceDownloaderEnum;
 use App\Stock\Price\StockAssetPriceRecord;
 use App\Test\Integration\IntegrationTestCase;
 use App\UI\Base\BaseAdminPresenter;
-use App\UI\Extension\Webpack\WebpackAssetsFactory;
+use App\UI\Extension\Vite\ViteAssetsFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Nette\Application\BadRequestException;
@@ -147,7 +147,7 @@ class PortfolioSummaryOwnershipTest extends IntegrationTestCase
 		$conversionRepository->method('findCurrencyPairConversionForClosestDate')->willReturnCallback($conversion);
 		$this->replaceService(CurrencyConversionRepository::class, $conversionRepository);
 		$this->replaceService(JobRequestFacade::class, $this->createStub(JobRequestFacade::class));
-		$this->replaceService(WebpackAssetsFactory::class, $this->createStub(WebpackAssetsFactory::class));
+		$this->replaceService(ViteAssetsFactory::class, $this->createStub(ViteAssetsFactory::class));
 		$session = $this->createStub(Session::class);
 		$session->method('getSection')->willReturn($this->createStub(SessionSection::class));
 		$this->replaceService(Session::class, $session);

@@ -5,7 +5,7 @@ declare(strict_types = 1);
 namespace App\Test\Unit\Gotenberg;
 
 use App\Gotenberg\GotenbergPdfDocumentRenderer;
-use App\UI\Extension\Webpack\WebpackAssetsFactory;
+use App\UI\Extension\Vite\ViteAssetsFactory;
 use PHPUnit\Framework\TestCase;
 
 class GotenbergPdfDocumentRendererTest extends TestCase
@@ -13,14 +13,14 @@ class GotenbergPdfDocumentRendererTest extends TestCase
 
 	public function testRenderCreatesStyledDocumentFromTrustedHtmlFragment(): void
 	{
-		$webpackAssetsFactory = $this->createMock(WebpackAssetsFactory::class);
-		$webpackAssetsFactory
+		$viteAssetsFactory = $this->createMock(ViteAssetsFactory::class);
+		$viteAssetsFactory
 			->expects($this->once())
 			->method('getCssContents')
-			->with('admin')
+			->with('assets/app.ts')
 			->willReturn('.text-blue { color: blue; }');
 
-		$html = (new GotenbergPdfDocumentRenderer($webpackAssetsFactory))->render(
+		$html = (new GotenbergPdfDocumentRenderer($viteAssetsFactory))->render(
 			'Report <2026>',
 			'<section><h2>Trusted content</h2></section>',
 		);

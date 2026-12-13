@@ -15,7 +15,7 @@
         {include #head}
     {/ifset}
 
-    {webpackCss 'admin'}
+    {viteCss 'assets/app.ts'}
 </head>
 
 <body n:class="bg-blue-700, min-h-full">
@@ -24,6 +24,6 @@
         {include #content}
     {/ifset}
 </div>
-{webpackJs 'admin'}
+{viteJs 'assets/app.ts'}
 </body>
 </html>

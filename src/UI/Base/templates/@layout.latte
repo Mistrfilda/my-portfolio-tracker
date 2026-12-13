@@ -23,7 +23,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="{$baseUrl}/favicon-16x16.png">
     <link rel="manifest" href="{$baseUrl}/site.webmanifest">
 
-    {webpackCss 'admin'}
+    {viteCss 'assets/app.ts'}
 </head>
 
 <body class="h-full">
@@ -411,7 +411,7 @@
         </div>
     </div>
 
-    {webpackJs 'admin'}
+    {viteJs 'assets/app.ts'}
     {ifset #customScripts}
         {include #customScripts}
     {/ifset}

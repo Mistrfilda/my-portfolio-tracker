@@ -10,7 +10,7 @@ use App\OAuth2\Client\OAuthClientCredentials;
 use App\OAuth2\Client\OAuthClientFacade;
 use App\OAuth2\Token\OAuthTokenStore;
 use App\Test\Integration\Api\ApiTestCase;
-use App\UI\Extension\Webpack\WebpackAssetsFactory;
+use App\UI\Extension\Vite\ViteAssetsFactory;
 use App\Utils\TypeValidator;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -37,9 +37,9 @@ class OAuthFlowTest extends ApiTestCase
 	{
 		parent::setUp();
 		$this->remoteAddress = bin2hex(random_bytes(12));
-		$assets = $this->createStub(WebpackAssetsFactory::class);
+		$assets = $this->createStub(ViteAssetsFactory::class);
 		$assets->method('getCssAssets')->willReturn('<link rel="stylesheet" href="/build/admin/test.css">');
-		foreach ($this->container->findByType(WebpackAssetsFactory::class) as $name) {
+		foreach ($this->container->findByType(ViteAssetsFactory::class) as $name) {
 			$this->container->removeService($name);
 			$this->container->addService($name, $assets);
 		}

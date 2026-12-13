@@ -134,7 +134,6 @@ extensions:
 	psr11: Contributte\Psr11\DI\Psr11ContainerExtension
 	redis: Mistrfilda\Redis\Bridges\Nette\DI\RedisExtension
 
-	webpackassets: App\UI\Extension\Webpack\DI\WebpackAssetExtension
 	custompresenterfactory: App\UI\Extension\PresenterFactory\DI\CustomPresenterFactoryExtension
 	latteMacros: App\UI\Extension\Latte\LatteMacrosExtension
 
@@ -227,10 +226,6 @@ console:
 	url: %console.url%
 	catchExceptions: false
 
-webpackassets:
-	assetsDirs:
-		- %wwwDir%/build/admin
-
 latteMacros:
 	svgDir: %appDir%/../assets/svg
 
@@ -307,9 +302,14 @@ services:
 	- App\Mcp\McpServerFactory
 	- App\Mcp\Http\McpController(corsAllowedOrigins: %api.corsAllowedOrigins%)
 
+	- App\Utils\PublicDirPathGetter(wwwDir: %wwwDir%)
+	- App\UI\Extension\Vite\ViteAssetsFactory
+	viteLatteExtension: App\UI\Extension\Vite\ViteLatteExtension
+
 	latte.latteFactory:
 		setup:
 			- setStrictTypes(true)
+			- addExtension(@viteLatteExtension)
 			- addFilter(datetimeFormat, [@datetimeFormatFilter, format])
 			- addFilter(dateFormat, [@dateFormatFilter, format])
 			- addFilter(secondsFormat, [@secondsFormatFilter, format])

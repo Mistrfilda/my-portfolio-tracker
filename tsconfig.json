@@ -10,7 +10,7 @@
     "sourceMap": true,
     "outDir": "dist",
     "rootDir": "./assets",
-    "typeRoots": ["./types", "./node_modules/@types"],
+    "types": ["vite/client"]
   },
   "include": ["assets/**/*.ts"],
   "exclude": ["vendor", "node_modules", "clients"]

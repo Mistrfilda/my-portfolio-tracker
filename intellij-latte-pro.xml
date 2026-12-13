@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE latte PUBLIC "-//LATTE//Latte plugin XML V0.0.1//EN" ".idea/intellij-latte-pro/xmlSources/Latte.dtd">
 <latte vendor="my-portfolio-tracker" version="1">
+    <tags>
+        <tag name="viteCss" type="UNPAIRED" allowFilters="true" documentation="Loads the stylesheets of a Vite entry and its static imports.">
+            <arguments>
+                <argument name="entry" types="PHP_EXPRESSION" type="string" required="true"/>
+            </arguments>
+        </tag>
+        <tag name="viteJs" type="UNPAIRED" allowFilters="true" documentation="Loads a Vite entry as a JavaScript module.">
+            <arguments>
+                <argument name="entry" types="PHP_EXPRESSION" type="string" required="true"/>
+            </arguments>
+        </tag>
+    </tags>
     <filters>
         <filter name="datetimeFormat"/>
         <filter name="secondsFormat"/>

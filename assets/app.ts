@@ -17,6 +17,8 @@ declare global {
     }
 }
 
+import 'vite/modulepreload-polyfill';
+
 //styles
 import 'tom-select/dist/css/tom-select.default.css';
 import './css/index.css';

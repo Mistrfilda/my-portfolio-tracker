@@ -103,7 +103,11 @@ The [user data isolation plan](doc/user-data-isolation-plan.md) tracks the agree
 - MariaDB/MySQL and RabbitMQ via Docker or another local setup
 - Redis or Valkey for application cache and sessions
 
-The web build uses Encore 7/Babel 8 through `webpack.config.mjs`. TypeScript stays on 6 because the current Encore and typescript-eslint peer ranges do not support 7; its explicit `strict: false` preserves the web's previous compiler behavior while `noImplicitAny` remains enabled. Naja 3 handles AJAX and snippet history. Chart canvases remain outside AJAX snippets, as enforced by `ChartControl`, so their data refresh can use `complete` independently of snippet update timing. Code that needs updated snippet DOM must use `snippetHandler`'s `afterUpdate` event.
+The web build uses standalone Vite and the Tailwind CSS 4 plugin in `vite.config.mjs`. Run `npm run build-dev` after installing dependencies to create `www/build/admin/.vite/manifest.json`. The Latte tags `{viteCss 'assets/app.ts'}` and `{viteJs 'assets/app.ts'}` resolve versioned files relative to the application base path. PDF reports read the same stylesheets from disk. Production builds write to `www/prod-build/build/admin` for the PHP and nginx images.
+
+Tailwind scans `src/` and `assets/`. Keep class names assembled by PHP in the `@source inline` directives in `assets/css/index.css`. Both finite builds check TypeScript before bundling. Watch mode writes files to disk for the local web server. Refresh the browser to see changes and use `npm run typecheck -- --watch` for continuous type checking.
+
+Naja 3 handles AJAX and snippet history. Chart canvases remain outside AJAX snippets, as enforced by `ChartControl`, so their data refresh can use `complete` independently of snippet update timing. Code that needs updated snippet DOM must use `snippetHandler`'s `afterUpdate` event.
 
 Puppeteer 25 uses Chromium 156, pinned in the PHP Dockerfile. The scraper package approves its version-specific browser download script through npm's `allowScripts`; review and renew that entry when upgrading Puppeteer. Docker still skips the download and uses `/usr/bin/chromium`.
 

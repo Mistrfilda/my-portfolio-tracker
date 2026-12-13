@@ -8,10 +8,10 @@ description: Add or change Tailwind styling, Alpine components, or Naja integrat
 This skill owns the root web assets. The Electron client has independent React/Tailwind configuration; use [desktop-react-ui](../desktop-react-ui/SKILL.md) there. Preserve the client exclusion in the web Tailwind source scan.
 
 - **Alpine.js 3** (`alpinejs` in `package.json`) – bootstrapped in `assets/ts/alpine/AppAlpine.ts` via `Alpine.start()`.
-- **Tailwind CSS 4** (`tailwindcss`, `@tailwindcss/postcss`, `@tailwindcss/forms`, `@tailwindcss/typography`, `@tailwindcss/aspect-ratio`) – config in `tailwind.config.js`, entrypoint `assets/css/index.css`.
+- **Tailwind CSS 4** (`tailwindcss`, `@tailwindcss/vite`, `@tailwindcss/forms`, `@tailwindcss/typography`) – configured in `assets/css/index.css`.
 - **Tailwind Plus Elements** (`@tailwindplus/elements`) – loaded in `assets/app.ts`.
 - **Naja 3** (`naja`) – AJAX layer, integrated with Alpine in `AppAlpine.ts` (refreshes chart data after AJAX `complete`). Import types from `naja`, not private `naja/dist/*` paths.
-- Build: **webpack-encore**, see `webpack.config.mjs`. Watch: `npm run watch-dev`. Production: `npm run build-prod`.
+- **Vite** uses `vite.config.mjs`. Run `npm run watch-dev` to rebuild files on disk or `npm run build-prod` for production.
 
 ## Where things live
 
@@ -20,7 +20,7 @@ This skill owns the root web assets. The Electron client has independent React/T
 - `assets/ts/alpine/*.ts` – per-component files (e.g. `DragScroll.ts`) imported and registered in `AppAlpine.ts`.
 - `assets/ts/<domain>/` – domain-specific TS (chart, expense, naja, select, confirm) – typically exports plain objects/functions that are wired into Alpine components in `AppAlpine.ts`.
 - `assets/css/index.css` – Tailwind entrypoint + custom CSS.
-- `tailwind.config.js` – legacy configuration loaded by `@config` in `assets/css/index.css`. Source detection also uses Tailwind 4's automatic scanning and CSS `@source` directives.
+- `src/UI/Extension/Vite/` – Latte tags `{viteCss 'assets/app.ts'}` and `{viteJs 'assets/app.ts'}` read the Vite manifest. The same factory supplies CSS for PDF reports.
 - `src/UI/Tailwind/TailwindColorConstant.php` – PHP-side mirror of Tailwind palette, use it when a badge/chart color needs to match Tailwind classes.
 
 ## Registering a new Alpine component
@@ -44,8 +44,8 @@ This skill owns the root web assets. The Electron client has independent React/T
 
 ## Tailwind conventions
 
-- **Content paths** – for a new template location, check source detection in `tailwind.config.js` and `assets/css/index.css`; add an explicit `@source` when the location is not detected, then verify the generated CSS.
-- **Colors** – custom palettes (`orange`, `sky`, `emerald`, `teal`, `cyan`, `indigo`, `rose`) are re-exported from `tailwindcss/colors` in `theme.extend.colors`. Don't use arbitrary hex values for brand colors; prefer these scales.
+- **Content paths** – `assets/css/index.css` explicitly scans `src/` and `assets/`. Add an explicit `@source` for a new web template location outside those directories.
+- **Colors** – prefer the built-in Tailwind scales. Keep classes assembled dynamically in PHP covered by `@source inline` and the browser color tests.
 - **PHP ↔ CSS sync** – when a PHP enum/const needs to align with a Tailwind class (e.g. badges in `ColumnBadge`, chart datasets), use constants from `App\UI\Tailwind\TailwindColorConstant` instead of inlining hex strings.
 - **Forms** – `@tailwindcss/forms` is enabled; use the project's `AdminFormRenderer` (see `ui-forms-admin` skill) which already applies matching classes.
 - **Typography / prose** – `@tailwindcss/typography` available via `prose` class.
