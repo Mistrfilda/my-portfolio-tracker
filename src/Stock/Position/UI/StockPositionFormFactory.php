@@ -8,6 +8,7 @@ use App\Asset\Price\AssetPriceEmbeddable;
 use App\Currency\CurrencyEnum;
 use App\Stock\Asset\StockAsset;
 use App\Stock\Asset\StockAssetRepository;
+use App\Stock\Broker\StockBrokerAccountRepository;
 use App\Stock\Position\StockPosition;
 use App\Stock\Position\StockPositionFacade;
 use App\Stock\Position\StockPositionRepository;
@@ -27,6 +28,7 @@ class StockPositionFormFactory
 		private readonly StockPositionFacade $stockPositionFacade,
 		private readonly StockAssetRepository $stockAssetRepository,
 		private readonly StockPositionRepository $stockPositionRepository,
+		private readonly StockBrokerAccountRepository $stockBrokerAccountRepository,
 	)
 	{
 	}
@@ -34,10 +36,28 @@ class StockPositionFormFactory
 	public function create(UuidInterface|null $id, callable $onSuccess): AdminForm
 	{
 		$form = $this->adminFormFactory->create();
+		$existingPosition = $id !== null ? $this->stockPositionRepository->getById($id) : null;
 
 		$form->addSelect('stockAsset', 'Akcie', $this->stockAssetRepository->findPairs())
 			->setPrompt(AdminForm::SELECT_PLACEHOLDER)
 			->setRequired();
+
+		$brokerSelect = $form->addSelect(
+			'brokerAccount',
+			'Broker',
+			$this->stockBrokerAccountRepository->findPairsForAdminSelect(
+				includeAccount: $existingPosition?->getBrokerAccount(),
+			),
+		)
+			->setPrompt(AdminForm::SELECT_PLACEHOLDER)
+			->setRequired(false);
+
+		if ($existingPosition === null) {
+			$defaultBroker = $this->stockBrokerAccountRepository->findDefaultForAppAdmin();
+			if ($defaultBroker !== null) {
+				$brokerSelect->setDefaultValue($defaultBroker->getId()->toString());
+			}
+		}
 
 		$form->addText('orderPiecesCount', 'Počet kusů')
 			->addRule(Form::Integer)
@@ -71,6 +91,8 @@ class StockPositionFormFactory
 			$stockAsset = $this->stockAssetRepository->getById(
 				Uuid::fromString(TypeValidator::validateString($values->stockAsset)),
 			);
+			$brokerAccountIdValue = TypeValidator::validateNullableString($values->brokerAccount);
+			$brokerAccountId = $brokerAccountIdValue !== null ? Uuid::fromString($brokerAccountIdValue) : null;
 
 			if ($id !== null) {
 				$this->stockPositionFacade->update(
@@ -84,6 +106,7 @@ class StockPositionFormFactory
 						$values,
 					),
 					TypeValidator::validateBool($values->samePriceForBroker),
+					$brokerAccountId,
 				);
 			} else {
 				$this->stockPositionFacade->create(
@@ -96,14 +119,15 @@ class StockPositionFormFactory
 						$values,
 					),
 					TypeValidator::validateBool($values->samePriceForBroker),
+					$brokerAccountId,
 				);
 			}
 
 			$onSuccess();
 		};
 
-		if ($id !== null) {
-			$this->setDefaults($form, $this->stockPositionRepository->getById($id));
+		if ($existingPosition !== null) {
+			$this->setDefaults($form, $existingPosition);
 		}
 
 		$form->addSubmit('submit', 'Uložit');
@@ -132,6 +156,7 @@ class StockPositionFormFactory
 	{
 		$defaults = [
 			'stockAsset' => $stockPosition->getAsset()->getId(),
+			'brokerAccount' => $stockPosition->getBrokerAccount()?->getId()->toString(),
 			'orderPiecesCount' => $stockPosition->getOrderPiecesCount(),
 			'pricePerPiece' => $stockPosition->getPricePerPiece()->getPrice(),
 			'orderDate' => $stockPosition->getOrderDate()->format('Y-m-d'),

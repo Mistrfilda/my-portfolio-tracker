@@ -16,6 +16,7 @@ use App\Doctrine\Entity;
 use App\Doctrine\SimpleUuid;
 use App\Doctrine\UpdatedAt;
 use App\Stock\Asset\StockAsset;
+use App\Stock\Broker\StockBrokerAccount;
 use App\Stock\Position\Closed\StockClosedPosition;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -57,6 +58,10 @@ class StockPosition implements AssetPosition, Entity
 	#[ORM\OneToOne(targetEntity: StockClosedPosition::class, inversedBy: 'stockPosition')]
 	private StockClosedPosition|null $stockClosedPosition = null;
 
+	#[ORM\ManyToOne(targetEntity: StockBrokerAccount::class)]
+	#[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+	private StockBrokerAccount|null $brokerAccount = null;
+
 	public function __construct(
 		AppAdmin $appAdmin,
 		StockAsset $stockAsset,
@@ -66,6 +71,7 @@ class StockPosition implements AssetPosition, Entity
 		AssetPriceEmbeddable $totalInvestedAmountInBrokerCurrency,
 		bool $differentBrokerAmount,
 		ImmutableDateTime $now,
+		StockBrokerAccount|null $brokerAccount = null,
 	)
 	{
 		$this->id = Uuid::uuid4();
@@ -77,6 +83,7 @@ class StockPosition implements AssetPosition, Entity
 		$this->orderDate = $orderDate;
 		$this->totalInvestedAmountInBrokerCurrency = $totalInvestedAmountInBrokerCurrency;
 		$this->differentBrokerAmount = $differentBrokerAmount;
+		$this->brokerAccount = $brokerAccount;
 
 		$this->createdAt = $now;
 		$this->updatedAt = $now;
@@ -90,6 +97,7 @@ class StockPosition implements AssetPosition, Entity
 		AssetPriceEmbeddable $totalInvestedAmountInBrokerCurrency,
 		bool $differentBrokerAmount,
 		ImmutableDateTime $now,
+		StockBrokerAccount|null $brokerAccount = null,
 	): void
 	{
 		$this->stockAsset = $stockAsset;
@@ -98,6 +106,7 @@ class StockPosition implements AssetPosition, Entity
 		$this->orderDate = $orderDate;
 		$this->totalInvestedAmountInBrokerCurrency = $totalInvestedAmountInBrokerCurrency;
 		$this->differentBrokerAmount = $differentBrokerAmount;
+		$this->brokerAccount = $brokerAccount;
 		$this->updatedAt = $now;
 	}
 
@@ -184,6 +193,11 @@ class StockPosition implements AssetPosition, Entity
 	public function getStockClosedPosition(): StockClosedPosition|null
 	{
 		return $this->stockClosedPosition;
+	}
+
+	public function getBrokerAccount(): StockBrokerAccount|null
+	{
+		return $this->brokerAccount;
 	}
 
 }

@@ -48,6 +48,9 @@ class InvestmentPromptsTest extends TestCase
 		self::assertSame('user', $messages[0]['role']);
 		self::assertStringContainsString('get_portfolio_overview', $messages[0]['content']);
 		self::assertStringContainsString('get_investment_plans', $messages[0]['content']);
+		self::assertStringContainsString('considerCapitalGainsTaxTest', $messages[0]['content']);
+		self::assertStringContainsString('capitalGainsTaxTestWeightPercent', $messages[0]['content']);
+		self::assertStringNotContainsString('15%', $messages[0]['content']);
 	}
 
 }

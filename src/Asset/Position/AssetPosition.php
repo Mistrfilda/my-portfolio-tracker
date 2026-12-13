@@ -30,7 +30,7 @@ interface AssetPosition
 	public function getOrderDate(): ImmutableDateTime;
 
 	/**
-	 * Broker degiro uses euro for all operations
+	 * The broker's settlement currency may differ from the asset's trading currency.
 	 */
 	public function getTotalInvestedAmountInBrokerCurrency(): AssetPrice;
 

@@ -30,6 +30,42 @@ class SimulateStockPurchaseToolTest extends TestCase
 
 	public function testFormatsSimulationPayload(): void
 	{
+		$result = $this->createTool()->execute(ticker: 'CEZ', amount: 25500.0, amountCurrency: 'czk');
+
+		self::assertTrue($result['readOnlySimulation']);
+		self::assertIsArray($result['simulation']);
+		self::assertSame(25, $result['simulation']['simulatedShares']);
+		self::assertSame(25, $result['simulation']['wholeShares']);
+		self::assertSame(25000.0, $result['simulation']['investedAmountCzk']);
+		self::assertSame(500.0, $result['simulation']['remainingAmount']);
+		self::assertIsArray($result['after']);
+		self::assertSame(25, $result['after']['shares']);
+		self::assertSame(25.0, $result['after']['positionWeightPercent']);
+	}
+
+	public function testExactDecimalBudgetBuysAllAffordableShares(): void
+	{
+		$result = $this->createTool()->execute(ticker: 'CEZ', amount: 0.3, amountCurrency: 'CZK', priceOverride: 0.1);
+		self::assertSame(3, $result['simulation']['simulatedShares']);
+		self::assertSame(0.0, $result['simulation']['remainingAmount']);
+	}
+
+	public function testRejectsBudgetBelowOneShare(): void
+	{
+		$tool = $this->createTool();
+		$this->expectException(McpInvalidInputException::class);
+		$tool->execute(ticker: 'CEZ', amount: 999.99, amountCurrency: 'CZK');
+	}
+
+	public function testRejectsUnsupportedCurrency(): void
+	{
+		$tool = $this->createTool();
+		$this->expectException(McpInvalidInputException::class);
+		$tool->execute(ticker: 'MSFT', amount: 1000.0, amountCurrency: 'JPY');
+	}
+
+	private function createTool(): SimulateStockPurchaseTool
+	{
 		$now = new ImmutableDateTime('2026-05-01 12:00:00');
 		$owner = self::createStub(AppAdmin::class);
 		$currentAdminGetter = self::createStub(CurrentAppAdminGetter::class);
@@ -89,34 +125,7 @@ class SimulateStockPurchaseToolTest extends TestCase
 			self::createStub(StockAssetDividendDetailService::class),
 		);
 
-		$tool = new SimulateStockPurchaseTool($currentAdminGetter, new StockAssetResolver($assetRepository), $service);
-		$result = $tool->execute(ticker: 'CEZ', amount: 25000.0, amountCurrency: 'czk');
-
-		self::assertTrue($result['readOnlySimulation']);
-		self::assertIsArray($result['simulation']);
-		self::assertSame(25.0, $result['simulation']['simulatedShares']);
-		self::assertSame(25, $result['simulation']['wholeShares']);
-		self::assertIsArray($result['after']);
-		self::assertSame(25.0, $result['after']['positionWeightPercent']);
-	}
-
-	public function testRejectsUnsupportedCurrency(): void
-	{
-		$tool = new SimulateStockPurchaseTool(
-			self::createStub(CurrentAppAdminGetter::class),
-			new StockAssetResolver(self::createStub(StockAssetRepository::class)),
-			new StockPurchaseSimulationService(
-				self::createStub(DatetimeFactory::class),
-				self::createStub(StockPortfolioProvider::class),
-				self::createStub(StockAssetRepository::class),
-				self::createStub(CurrencyConversionFacade::class),
-				self::createStub(StockValuationDataRepository::class),
-				self::createStub(StockAssetDividendDetailService::class),
-			),
-		);
-
-		$this->expectException(McpInvalidInputException::class);
-		$tool->execute(ticker: 'MSFT', amount: 1000.0, amountCurrency: 'JPY');
+		return new SimulateStockPurchaseTool($currentAdminGetter, new StockAssetResolver($assetRepository), $service);
 	}
 
 }

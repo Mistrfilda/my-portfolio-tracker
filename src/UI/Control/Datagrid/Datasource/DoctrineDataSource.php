@@ -21,7 +21,10 @@ use Ramsey\Uuid\UuidInterface;
 class DoctrineDataSource implements IDataSource
 {
 
-	public function __construct(private QueryBuilder $qb)
+	public function __construct(
+		private readonly QueryBuilder $qb,
+		private readonly bool $overrideDefaultOrder = false,
+	)
 	{
 	}
 
@@ -32,15 +35,16 @@ class DoctrineDataSource implements IDataSource
 	 */
 	public function getData(int $offset, int $limit, ArrayCollection $filters, ArrayCollection $sorts): array
 	{
-		$this->qb
+		$qb = clone $this->qb;
+		$qb
 			->setFirstResult($offset)
 			->setMaxResults($limit);
 
-		$this->addFilterToQuery($filters, $this->qb);
-		$this->addSortToQuery($sorts, $this->qb);
+		$this->addFilterToQuery($filters, $qb);
+		$this->addSortToQuery($sorts, $qb);
 
 		/** @var array<string|int, Entity> $results */
-		$results = $this->qb
+		$results = $qb
 			->getQuery()
 			->getResult();
 
@@ -183,19 +187,20 @@ class DoctrineDataSource implements IDataSource
 	private function addSortToQuery(ArrayCollection $sorts, QueryBuilder $qb): void
 	{
 		$rootAlias = $this->getRootAlias();
+		$replaceOrder = $this->overrideDefaultOrder;
 		foreach ($sorts as $sort) {
-			if ($sort->getCurrentDirection() === null) {
+			$direction = $sort->getCurrentDirection();
+			if ($direction === null) {
 				continue;
 			}
 
-			$x = $sort->getColumn()->getReferencedColumn() !== null
-				? $sort->getColumn()->getReferencedColumn()
-				: $rootAlias . '.' . $sort->getColumn()->getColumn();
-
-			$qb->addOrderBy(
-				$x,
-				$sort->getCurrentDirection()->value,
-			);
+			$column = $sort->getColumn()->getReferencedColumn() ?? $rootAlias . '.' . $sort->getColumn()->getColumn();
+			if ($replaceOrder) {
+				$qb->orderBy($column, $direction->value);
+				$replaceOrder = false;
+			} else {
+				$qb->addOrderBy($column, $direction->value);
+			}
 		}
 	}
 

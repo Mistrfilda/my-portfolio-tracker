@@ -33,6 +33,7 @@ use App\Stock\AiAnalysis\StockAiAnalysisSettingsRepository;
 use App\Stock\AiAnalysis\StockAiAnalysisStockResultRepository;
 use App\Stock\AiAnalysis\UI\StockAiAnalysisPresenter;
 use App\Stock\Asset\Watchlist\StockAssetWatchlist;
+use App\Stock\Broker\StockBrokerAccountRepository;
 use App\Stock\Position\StockPosition;
 use App\Stock\Price\StockAssetPriceDownloaderEnum;
 use App\Stock\Price\StockAssetPriceRecord;
@@ -347,6 +348,7 @@ class AiAnalysisOwnershipTest extends IntegrationTestCase
 	#[TestWith([StockAiAnalysisStockResultRepository::class])]
 	#[TestWith([StockAiAnalysisFollowUpQuestionRepository::class])]
 	#[TestWith([StockAiInvestmentPlanRepository::class])]
+	#[TestWith([StockBrokerAccountRepository::class])]
 	public function testMissingOwnerNeverReadsAllAiData(string $repository): void
 	{
 		$this->expectException(AppAdminNotLoggedInException::class);

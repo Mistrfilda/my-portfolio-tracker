@@ -196,7 +196,7 @@ MARKDOWN,
 	 */
 	private function createContextInput(array $snapshot): array
 	{
-		return [
+		$context = [
 			'schemaVersion' => $snapshot['schemaVersion'] ?? null,
 			'runId' => $snapshot['runId'] ?? null,
 			'analysisAsOf' => $snapshot['analysisAsOf'] ?? null,
@@ -205,6 +205,12 @@ MARKDOWN,
 			'conventions' => $snapshot['conventions'] ?? [],
 			'portfolioContext' => $snapshot['portfolioContext'] ?? [],
 		];
+
+		if (is_array($snapshot['investorProfile'] ?? null) && $snapshot['investorProfile'] !== []) {
+			$context['investorProfile'] = $snapshot['investorProfile'];
+		}
+
+		return $context;
 	}
 
 	private function addText(ZipArchive $zip, string $path, string $contents): void

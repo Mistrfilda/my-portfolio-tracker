@@ -438,6 +438,13 @@ services:
 	- App\Stock\Asset\Industry\StockAssetIndustryDownloadFacade
 	- App\Stock\Asset\Industry\StockAssetIndustryDownloadCommand
 
+	#Stock broker
+	- App\Stock\Broker\StockBrokerAccountRepository(App\Stock\Broker\StockBrokerAccount)
+	- App\Stock\Broker\StockBrokerAccountFacade
+	- App\Stock\Broker\UI\StockBrokerAccountGridFactory
+	- App\Stock\Broker\UI\StockBrokerAccountFormFactory
+	- App\Stock\Broker\UI\StockBrokerAccountPresenter
+
 	#Stock position
 	- App\Stock\Position\StockPositionRepository(App\Stock\Position\StockPosition)
 	- App\Stock\Position\UI\StockPositionGridFactory

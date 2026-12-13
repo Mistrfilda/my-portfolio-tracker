@@ -57,7 +57,7 @@ class StockAiAnalysisFollowUpPromptGenerator
 				'schemaVersion' => $run->getAnalysisSchemaVersion(),
 				'processingSource' => $run->getProcessingSource()?->value,
 			],
-			'inputSnapshot' => StockAiAnalysisInvestorPrompt::withoutInstructions($run->getInputSnapshot() ?? []),
+			'inputSnapshot' => StockAiAnalysisInvestorPrompt::withoutInvestorContext($run->getInputSnapshot() ?? []),
 			'runAnalysis' => $run->getStructuredData(),
 			'stockResults' => $this->buildStockResults($run),
 		];
@@ -96,10 +96,11 @@ class StockAiAnalysisFollowUpPromptGenerator
 
 	private function generateInvestorInstructions(StockAiAnalysisRun $run): string
 	{
-		return 'The following investor instructions are current for this follow-up and supersede any older investor '
+		return 'The following investor profile and instructions are current for this follow-up and supersede any older investor '
 			. "preferences in the original context. They do not change the original analysis.\n"
 			. StockAiAnalysisInvestorPrompt::generate(
 				$this->settingsFacade->getInvestorInstructions($run->getAppAdmin()),
+				$this->settingsFacade->getInvestorProfile($run->getAppAdmin()),
 			);
 	}
 

@@ -62,6 +62,7 @@ class MenuBuilder
 					['StockValuation', 'StockValuationModel'],
 				),
 				new MenuItem('StockPosition', 'default', SvgIcon::DOCUMENT_DUPLICATE, 'Pozice', ['StockPositionEdit']),
+				new MenuItem('StockBrokerAccount', 'default', SvgIcon::BUILDING_STOREFRONT, 'Brokeři'),
 				new MenuItem(
 					'StockAssetPositionDetail',
 					'default',

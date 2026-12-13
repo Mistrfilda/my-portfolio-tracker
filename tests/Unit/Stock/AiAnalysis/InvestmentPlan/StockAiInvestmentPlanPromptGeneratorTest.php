@@ -15,7 +15,7 @@ class StockAiInvestmentPlanPromptGeneratorTest extends TestCase
 	{
 		$generator = new StockAiInvestmentPlanPromptGenerator(new StockAiInvestmentPlanSchemaFactory());
 		$snapshot = [
-			'investorInstructions' => 'Keep Czech holdings.',
+			'investorInstructions' => 'Keep core holdings.',
 			'schemaVersion' => 1,
 			'planId' => '018f6d0e-7c2a-7f45-8d82-b9e4653cb956',
 			'analysisAsOf' => '2026-08-18T10:00:00+02:00',
@@ -30,11 +30,11 @@ class StockAiInvestmentPlanPromptGeneratorTest extends TestCase
 		$codexTaskPrompt = $generator->generateCodexTaskPrompt($snapshot);
 		$systemInstruction = $generator->generateSystemInstruction($snapshot);
 		foreach ([$taskPrompt, $codexTaskPrompt] as $prompt) {
-			self::assertSame(1, substr_count($systemInstruction . $prompt, 'Keep Czech holdings.'));
+			self::assertSame(1, substr_count($systemInstruction . $prompt, 'Keep core holdings.'));
 			self::assertSame(1, substr_count($systemInstruction . $prompt, 'Investor instructions:'));
 		}
 
-		self::assertSame('Keep Czech holdings.', $snapshot['investorInstructions']);
+		self::assertSame('Keep core holdings.', $snapshot['investorInstructions']);
 
 		foreach ([$taskPrompt, $codexTaskPrompt] as $prompt) {
 			self::assertStringContainsString('Additional user instructions', $prompt);

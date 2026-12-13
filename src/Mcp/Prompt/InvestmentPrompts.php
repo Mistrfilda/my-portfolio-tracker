@@ -42,7 +42,7 @@ class InvestmentPrompts
 				$normalizedTicker,
 			),
 			'1. Call `get_portfolio_overview(includeInvestorInstructions: true)` '
-			. 'to understand my current positions, sector/currency exposure, and `investorInstructions`.',
+			. 'to understand my current positions, sector/currency/broker allocations, `investorProfile`, and `investorInstructions`.',
 			sprintf(
 				'2. Call `get_stock_valuation_detail(ticker: "%s")` to inspect fundamentals, all 13 valuation models, '
 				. 'model consensus, margin of safety, industry comparison, and recent fundamental changes.',
@@ -62,7 +62,9 @@ class InvestmentPrompts
 			'',
 			'In your response:',
 			'- Always cite data freshness timestamps (`priceDownloadedAt`, `importedAt`, `processedAt`) and flag stale data.',
-			'- Evaluate explicitly against my `investorInstructions` (concentration, quality, valuation discipline, dividends).',
+			'- Evaluate explicitly against my `investorProfile` (tax residence, available brokers, concentration ceilings '
+			. 'if set, monthly inflow) and `investorInstructions` (quality, valuation discipline, dividends). '
+			. 'Recommend whole shares only.',
 			'- Conclude with a clear bull case, bear case, key risks, and suggested entry price range.',
 		]);
 
@@ -105,7 +107,8 @@ class InvestmentPrompts
 
 		$content = implode("\n", [
 			sprintf('Compare these buy candidates side-by-side: %s.', $tickerList),
-			'1. Call `get_portfolio_overview(includeInvestorInstructions: true)` to check my current allocation and `investorInstructions`.',
+			'1. Call `get_portfolio_overview(includeInvestorInstructions: true)` to check my current allocation, '
+			. 'brokers, `investorProfile`, and `investorInstructions`.',
 			'2. For each ticker, call `get_stock_valuation_detail(ticker, includeModelScenarios: false)` '
 			. 'and `get_stock_dividends(scope: "stock", ticker)`.',
 			'3. Call `get_ai_analyses(ticker, limit: 2)` for each candidate to see the latest AI assessment and target prices.',
@@ -113,8 +116,9 @@ class InvestmentPrompts
 			'',
 			'Present a concise comparison table covering: current price & freshness, consensus fair value & upside %, '
 			. 'margin of safety status/confidence, industry P/E comparison, dividend yield & safety score, '
-			. 'sector overlap with my portfolio, and simulated impact. '
-			. 'Rank the candidates according to my `investorInstructions` and explain the tradeoffs.',
+			. 'sector overlap with my portfolio, and simulated impact of buying whole shares only. '
+			. 'Rank the candidates according to my `investorProfile` (tax residence, brokers, concentration ceilings) '
+			. 'and `investorInstructions`, and explain the tradeoffs.',
 		]);
 
 		return [
@@ -133,16 +137,20 @@ class InvestmentPrompts
 		$content = implode("\n", [
 			'Perform a comprehensive read-only portfolio balance and concentration check:',
 			'1. Call `get_portfolio_overview(includeInvestorInstructions: true)` '
-			. 'to inspect all open positions, weights, sector/currency allocations, and my `investorInstructions`.',
+			. 'to inspect all open positions, weights, sector/currency/broker allocations, `investorProfile`, and `investorInstructions`.',
 			'2. Call `get_watchlist(includeSimpleWatchlist: true)` to see candidate replacements or underweight opportunities.',
 			'3. Call `get_ai_analyses(type: "portfolio", limit: 2)` and `get_ai_analyses(type: "daily_brief", limit: 2)` '
 			. 'to inspect recent conclusions and action checklists.',
 			'4. Call `get_investment_plans(limit: 2)` to compare current weights with recent investment plans.',
 			'5. Call `get_stock_dividends(scope: "portfolio")` for dividend income context.',
 			'',
-			'Highlight: single-stock or sector over-concentration relative to my `investorInstructions`, '
-			. 'currency exposure risks, open items from recent AI checklists, data freshness warnings, '
-			. 'and concrete candidates worth deeper valuation inspection.',
+			'Highlight: single-stock or sector over-concentration relative to my `investorProfile` limits and `investorInstructions`, '
+			. 'currency and broker exposure, whether regular monthly inflows can dilute moderate concentration, '
+			. 'tax residence, '
+			. 'open items from recent AI checklists, data freshness warnings, '
+			. 'and concrete whole-share candidates worth deeper valuation inspection.',
+			'Consider the capital gains time test only when investorProfile.considerCapitalGainsTaxTest is true. '
+			. 'Use investorProfile.capitalGainsTaxTestWeightPercent as its weight and never as the sole reason to sell.',
 		]);
 
 		return [

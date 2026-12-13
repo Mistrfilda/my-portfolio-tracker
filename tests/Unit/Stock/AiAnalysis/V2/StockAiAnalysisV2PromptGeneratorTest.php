@@ -92,9 +92,9 @@ class StockAiAnalysisV2PromptGeneratorTest extends TestCase
 	public function testInvestorInstructionsReachEveryProviderAndRespectSnapshot(): void
 	{
 		$snapshot = $this->createSnapshot('portfolio_evaluation');
-		$snapshot['investorInstructions'] = 'Keep Czech holdings; disclose valuation risks.';
+		$snapshot['investorInstructions'] = 'Keep core holdings and disclose valuation risks.';
 		foreach ($this->createProviderPrompts($snapshot) as $provider => $prompt) {
-			self::assertSame(1, substr_count($prompt, 'Keep Czech holdings; disclose valuation risks.'), $provider);
+			self::assertSame(1, substr_count($prompt, 'Keep core holdings and disclose valuation risks.'), $provider);
 			self::assertSame(1, substr_count($prompt, 'Investor instructions:'), $provider);
 			self::assertStringContainsString('never change verified facts', $prompt);
 			self::assertStringContainsString(
@@ -112,11 +112,80 @@ class StockAiAnalysisV2PromptGeneratorTest extends TestCase
 			);
 		}
 
-		self::assertSame('Keep Czech holdings; disclose valuation risks.', $snapshot['investorInstructions']);
+		self::assertSame('Keep core holdings and disclose valuation risks.', $snapshot['investorInstructions']);
 
 		unset($snapshot['investorInstructions']);
 		foreach ($this->createProviderPrompts($snapshot) as $prompt) {
 			self::assertStringNotContainsString('Investor instructions:', $prompt);
+			self::assertStringNotContainsString('Investor profile:', $prompt);
+		}
+	}
+
+	public function testInvestorProfileReachesEveryProviderWithTaxBrokersLimitsAndWholeSharesRules(): void
+	{
+		$snapshot = $this->createSnapshot('portfolio_evaluation');
+		$snapshot['investorInstructions'] = 'Keep core holdings.';
+		$snapshot['investorProfile'] = [
+			'taxResidence' => 'CZ',
+			'baseCurrency' => 'CZK',
+			'strategy' => 'dividend_and_total_return',
+			'horizon' => '10_plus_years',
+			'riskTolerance' => 'medium',
+			'maxSinglePositionPercent' => 15.0,
+			'maxSectorPercent' => 30.0,
+			'monthlyContributionAmount' => 25000,
+			'monthlyContributionCurrency' => 'CZK',
+			'considerCapitalGainsTaxTest' => true,
+			'capitalGainsTaxTestWeightPercent' => 15,
+			'taxAndBrokerNotes' => 'Review withholding rates.',
+			'brokers' => [
+				[
+					'name' => 'Broker A',
+					'provider' => 'other',
+					'providerLabel' => 'Jiný',
+					'accountType' => 'standard',
+					'defaultCurrency' => 'USD',
+					'notes' => 'Test account',
+				],
+				[
+					'name' => 'Jiný',
+					'provider' => 'other',
+					'providerLabel' => 'Jiný',
+					'accountType' => 'standard',
+					'defaultCurrency' => 'GBP',
+					'notes' => null,
+				],
+			],
+		];
+
+		foreach ($this->createProviderPrompts($snapshot) as $provider => $prompt) {
+			self::assertStringContainsString('Investor profile:', $prompt, $provider);
+			self::assertStringContainsString('Tax residence: CZ', $prompt, $provider);
+			self::assertStringContainsString('Base currency: CZK', $prompt, $provider);
+			self::assertStringContainsString('current income and sustainable dividend growth', $prompt, $provider);
+			self::assertStringContainsString('25 000 CZK/month', $prompt, $provider);
+			self::assertStringContainsString('max single position 15.0%, max sector 30.0%', $prompt, $provider);
+			self::assertStringContainsString('Recommend whole shares only', $prompt, $provider);
+			self::assertStringContainsString('secondary factor (~15% decision weight)', $prompt, $provider);
+			self::assertStringContainsString('Broker A (Jiný, currency=USD): Test account', $prompt, $provider);
+			self::assertStringContainsString('Jiný (currency=GBP)', $prompt, $provider);
+			self::assertStringContainsString('Review withholding rates.', $prompt, $provider);
+		}
+	}
+
+	public function testDisabledTimeTestDoesNotAddASellingCriterion(): void
+	{
+		$snapshot = $this->createSnapshot('portfolio_evaluation');
+		$snapshot['investorProfile'] = [
+			'strategy' => 'value',
+			'considerCapitalGainsTaxTest' => false,
+			'capitalGainsTaxTestWeightPercent' => 0,
+		];
+
+		foreach ($this->createProviderPrompts($snapshot) as $provider => $prompt) {
+			self::assertStringNotContainsString('Capital gains time-test rule', $prompt, $provider);
+			self::assertStringNotContainsString('current income and sustainable dividend growth', $prompt, $provider);
+			self::assertStringContainsString('Recommend whole shares only', $prompt, $provider);
 		}
 	}
 

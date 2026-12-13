@@ -37,17 +37,13 @@ class StockAiInvestmentPlanSnapshotFactory
 		string $consideredCompanies,
 	): array
 	{
-		$portfolio = $this->stockAiAnalysisPromptGenerator->getAutomaticPortfolioData(
-			$referenceAnalysisRun->getAppAdmin(),
-		);
+		$owner = $referenceAnalysisRun->getAppAdmin();
+		$portfolioSnapshot = $this->stockAiAnalysisPromptGenerator->getPortfolioData($owner);
+		$portfolio = $portfolioSnapshot['portfolio'];
 		$watchlist = $this->stockAiAnalysisPromptGenerator->getAutomaticWatchlistData();
 		$sectorAllocation = [];
 
 		foreach ($portfolio as $index => $item) {
-			if (!is_array($item)) {
-				continue;
-			}
-
 			$percentage = $this->getNumericValue($item['portfolioPercentage'] ?? null);
 			$item['currentValueCzk'] = round($currentPortfolioValueCzk * $percentage / 100, 2);
 			$portfolio[$index] = $item;
@@ -57,18 +53,23 @@ class StockAiInvestmentPlanSnapshotFactory
 
 		arsort($sectorAllocation);
 
+		$investorProfile = $this->settingsFacade->getInvestorProfile($owner);
+		$baseCurrency = is_string($investorProfile['baseCurrency'] ?? null) && trim(
+			$investorProfile['baseCurrency'],
+		) !== ''
+			? $investorProfile['baseCurrency']
+			: CurrencyEnum::CZK->value;
+
 		return [
 			'schemaVersion' => 1,
 			'planId' => $planId->toString(),
 			'analysisAsOf' => $analysisAsOf->format(DATE_ATOM),
 			'timezone' => 'Europe/Prague',
-			'investorInstructions' => $this->settingsFacade->getInvestorInstructions(
-				$referenceAnalysisRun->getAppAdmin(),
-			),
+			'investorInstructions' => $this->settingsFacade->getInvestorInstructions($owner),
 			'conventions' => [
 				'percentageUnit' => 'percentage_points',
 				'priceUnit' => 'major_currency_unit',
-				'baseCurrency' => CurrencyEnum::CZK->value,
+				'baseCurrency' => $baseCurrency,
 				'currencyValues' => array_map(
 					static fn (CurrencyEnum $currency): string => $currency->value,
 					CurrencyEnum::getAll(),
@@ -85,21 +86,7 @@ class StockAiInvestmentPlanSnapshotFactory
 				'projectedPortfolioValueCzk' => round($currentPortfolioValueCzk + $requestedAmountCzk, 2),
 				'requestedAmountToProjectedPortfolioPercent' => $requestedAmountToProjectedPortfolioPercent,
 			],
-			'investorProfile' => [
-				'strategy' => 'dividend_income_primary',
-				'primaryGoal' => 'growing_sustainable_dividend_income',
-				'secondaryGoal' => 'long_term_total_return',
-				'horizon' => 'long_term_5_10_plus_years',
-				'riskTolerance' => 'medium',
-				'rebalancingFrequency' => 'quarterly',
-				'preferences' => [
-					'Prefer dividend-paying companies with durable cash generation.',
-					'Prioritize sustainable dividends over the highest current yield.',
-					'Assess payout safety with sector-appropriate measures, leverage, and dividend history.',
-					'Avoid materially worsening single-position or sector concentration.',
-					'Buy only with a reasonable valuation and margin of safety.',
-				],
-			],
+			'investorProfile' => $investorProfile,
 			'userContext' => [
 				'additionalInstructions' => $this->normalizeOptionalText($additionalInstructions),
 				'consideredCompanies' => $this->normalizeConsideredCompanies($consideredCompanies),
@@ -109,6 +96,7 @@ class StockAiInvestmentPlanSnapshotFactory
 			'portfolioContext' => [
 				'totalPositions' => count($portfolio),
 				'sectorAllocation' => $sectorAllocation,
+				'brokerAllocation' => $portfolioSnapshot['brokerAllocation'],
 			],
 			'referenceAnalysis' => $this->createReferenceAnalysis($referenceAnalysisRun),
 		];

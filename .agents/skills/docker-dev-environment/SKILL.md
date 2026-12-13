@@ -18,7 +18,7 @@ Use this skill when you need a running, isolated local application stack (PHP 8.
 	- Web UI & REST API: `http://127.0.0.1:8080` (`DEV_HTTP_PORT`)
 	- Swagger OpenAPI contract: `http://127.0.0.1:8080/swagger-ui/openapi.yaml`
 	- OAuth 2.1 discovery: `http://127.0.0.1:8080/.well-known/oauth-authorization-server`
-	- MariaDB 11.4: `127.0.0.1:3307` (`DEV_DB_PORT`), user `portfolio`, password `dev` (root `dev`), databases `portfolio` and `my-portfolio-app-tracker-tests`
+	- MariaDB 13.1.2: `127.0.0.1:3307` (`DEV_DB_PORT`), user `portfolio`, password `dev` (root `dev`), databases `portfolio` and `my-portfolio-app-tracker-tests`
 	- Valkey 9: internal service `valkey:6379` (no host port exposed)
 	- RabbitMQ 4 Management UI: `http://127.0.0.1:15673` (`DEV_RABBITMQ_UI_PORT`), user `portfolio`, password `dev`
 - Configuration and isolation:
@@ -79,7 +79,7 @@ Before starting or resetting containers:
 
 ### Working with SQL dumps
 
-- MariaDB executes `.sql`, `.sql.gz`, `.sql.xz`, and `.sql.zst` files in `docker/dev/db-init/` alphabetically only when the `dev-db-data` volume is initialized from scratch.
+- MariaDB executes `.sql`, `.sql.gz`, `.sql.xz`, and `.sql.zst` files in `docker/dev/db-init/` alphabetically only when the `dev-db-data-13.1` volume is initialized from scratch.
 - `docker/dev/db-init/00-test-db.sql` is committed to provision `my-portfolio-app-tracker-tests` for integration tests; all other files in that directory are ignored by `.gitignore` and `.dockerignore`.
 - To reload a dump or reset a dirty database in a disposable stack, recreate the volumes and run migrations if the dump predates the latest schema:
   ```bash

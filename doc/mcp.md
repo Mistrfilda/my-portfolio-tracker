@@ -41,7 +41,7 @@ php bin/console oauth:client:create "Claude Code" --public --scope=mcp:read --re
 
 | Nástroj | Popis |
 | --- | --- |
-| `get_portfolio_overview` | Souhrn portfolia v CZK, otevřené pozice s váhami, sektorová a měnová alokace, `investorInstructions`. |
+| `get_portfolio_overview` | Souhrn portfolia v CZK, otevřené pozice s váhami, rozdělení podle sektorů, měn a brokerských účtů, `investorProfile` a `investorInstructions`. Hodnota každého titulu se mezi účty dělí podle počtu kusů. Nákupy bez účtu patří do `Unassigned`. |
 | `get_watchlist` | Sledované `StockAsset` s konsenzem fair value a margin of safety + jednoduchý watchlist s `recommendedEntryPrice`. |
 | `search_stocks` | Vyhledání akcie podle tickeru, názvu nebo sektoru/odvětví s příznaky `inPortfolio`, `inWatchlist`, `hasValuation`. |
 | `get_stock_valuation_detail` | 36 fundamentů s `importedAt`, 13 valuačních modelů (volitelně bez scénářů), konsenzus, margin of safety, srovnání s odvětvím, rozdíly oproti předchozímu importu a souhrn vlastní pozice. |
@@ -49,7 +49,9 @@ php bin/console oauth:client:create "Claude Code" --public --scope=mcp:read --re
 | `get_stock_dividends` | Pro `scope="stock"`: yield, payout ratio, safety score, nadcházející a nedávné dividendy. Pro `scope="portfolio"`: roční/měsíční souhrn a forecast v CZK. |
 | `get_ai_analyses` | Poslední AI analýzy (`portfolio`, `watchlist`, `market`, `daily_brief`, `single_stock`), akční checklisty a historie per-stock hodnocení bez surových promptů. |
 | `get_investment_plans` | Uložené investiční plány s alokacemi, dopadem na portfolio, alternativami, riziky a odkazem na referenční analýzu. |
-| `simulate_stock_purchase` | In-memory what-if simulace nákupu (podle částky v libovolné podporované měně nebo podle počtu kusů, volitelně s `priceOverride`): nové kusy, průměrná nákupní cena, váha pozice i sektoru před/po a odhad roční dividendy. |
+| `simulate_stock_purchase` | Simulace nákupu celých kusů podle rozpočtu (`amount` a `amountCurrency`) nebo kladného celého počtu kusů (`shares`), volitelně s `priceOverride`. Vrací počet kusů, investovanou částku, průměrnou nákupní cenu, změnu vah pozice i sektoru a odhad roční dividendy. |
+
+Při zadání rozpočtu simulace zaokrouhlí počet kusů dolů a vrátí nevyužitou částku v měně rozpočtu v poli `simulation.remainingAmount`. Pokud rozpočet nestačí ani na jeden kus, nástroj vrátí chybu. Při přímém zadání počtu kusů je `remainingAmount` rovno `null`.
 
 ## Dostupné MCP prompty (3)
 

@@ -509,7 +509,7 @@ class StockAiAnalysisGeminiProcessorFacadeTest extends UpdatedTestCase
 		$runId = Uuid::uuid4();
 		$snapshot = [
 			'schemaVersion' => 2,
-			'investorInstructions' => 'Keep Czech holdings.',
+			'investorInstructions' => 'Keep core holdings.',
 			'runId' => $runId->toString(),
 			'analysisAsOf' => '2026-07-21T10:00:00+02:00',
 			'scope' => [
@@ -564,12 +564,12 @@ class StockAiAnalysisGeminiProcessorFacadeTest extends UpdatedTestCase
 			->with(
 				Mockery::on(
 					static fn (string $prompt): bool => $prompt === $v2PromptGenerator->generateTaskPrompt($snapshot)
-						&& !str_contains($prompt, 'Keep Czech holdings.'),
+						&& !str_contains($prompt, 'Keep core holdings.'),
 				),
 				Mockery::on(static fn (string $instruction): bool => str_contains(
 					$instruction,
 					'comprehensive investment assessment as of analysisAsOf',
-				) && substr_count($instruction, 'Keep Czech holdings.') === 1),
+				) && substr_count($instruction, 'Keep core holdings.') === 1),
 				Mockery::type('array'),
 			)
 			->once()

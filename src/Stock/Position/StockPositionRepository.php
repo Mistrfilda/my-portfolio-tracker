@@ -138,6 +138,8 @@ class StockPositionRepository extends BaseRepository
 	{
 		$qb = $this->createQueryBuilderForCurrentAppAdmin();
 		$qb->innerJoin('stockPosition.stockAsset', 'stockAsset');
+		$qb->leftJoin('stockPosition.brokerAccount', 'brokerAccount');
+		$qb->addSelect('brokerAccount');
 
 		return $qb;
 	}

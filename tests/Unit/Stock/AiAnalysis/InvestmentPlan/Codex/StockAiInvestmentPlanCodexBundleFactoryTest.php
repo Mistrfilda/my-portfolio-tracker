@@ -48,7 +48,7 @@ class StockAiInvestmentPlanCodexBundleFactoryTest extends TestCase
 			'analysisAsOf' => '2026-08-16T16:30:00+02:00',
 			'capital' => ['requestedAmountCzk' => 40_000.0],
 			'investorProfile' => ['strategy' => 'dividend_income_primary'],
-			'investorInstructions' => 'Keep Czech holdings.',
+			'investorInstructions' => 'Keep core holdings.',
 			'userContext' => [
 				'additionalInstructions' => 'Prefer companies with at least ten years of dividend growth.',
 				'consideredCompanies' => ['Realty Income (O)', 'Visa (V)'],
@@ -100,10 +100,10 @@ class StockAiInvestmentPlanCodexBundleFactoryTest extends TestCase
 			self::assertArrayNotHasKey('investorInstructions', $context);
 			self::assertSame(
 				1,
-				substr_count((string) $zip->getFromName('instructions/system.md'), 'Keep Czech holdings.'),
+				substr_count((string) $zip->getFromName('instructions/system.md'), 'Keep core holdings.'),
 			);
 			self::assertStringNotContainsString(
-				'Keep Czech holdings.',
+				'Keep core holdings.',
 				(string) $zip->getFromName('instructions/task.md'),
 			);
 			self::assertSame($snapshot, $plan->getInputSnapshot());

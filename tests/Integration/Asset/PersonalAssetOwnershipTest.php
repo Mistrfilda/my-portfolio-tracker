@@ -241,7 +241,7 @@ class PersonalAssetOwnershipTest extends IntegrationTestCase
 		$items = $this->createWatchlistItems();
 		$this->currentAdmin->setApiAppAdmin($this->fixture->admins[0]);
 		$promptGenerator = $this->createStub(StockAiAnalysisPromptGenerator::class);
-		$promptGenerator->method('getAutomaticPortfolioData')->willReturn([]);
+		$promptGenerator->method('getPortfolioData')->willReturn(['portfolio' => [], 'brokerAllocation' => []]);
 		$promptGenerator->method('getAutomaticWatchlistData')->willReturn([]);
 		$settings = $this->createStub(StockAiAnalysisSettingsFacade::class);
 		$settings->method('getInvestorInstructions')->willReturn('');

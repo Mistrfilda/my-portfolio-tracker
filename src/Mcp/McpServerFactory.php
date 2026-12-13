@@ -32,7 +32,9 @@ class McpServerFactory
 
 	private const string SERVER_INSTRUCTIONS = 'All tools are strictly read-only and scoped to the authenticated investor. '
 		. 'Always inspect data freshness timestamps (generatedAt, priceDownloadedAt, importedAt, processedAt) '
-		. 'and check investorInstructions from get_portfolio_overview before giving buy or rebalancing recommendations.';
+		. 'and check both investorProfile (tax residence, base currency, brokers, concentration limits, monthly inflow, '
+		. 'and time-test settings) and investorInstructions from get_portfolio_overview before giving buy, sell, or '
+		. 'rebalancing recommendations. Recommend whole shares only.';
 
 	public function __construct(
 		private LoggerInterface $logger,
@@ -58,7 +60,8 @@ class McpServerFactory
 				name: 'get_portfolio_overview',
 				title: 'Portfolio Overview',
 				description: 'Returns the authenticated investor stock portfolio overview in CZK, '
-					. 'open positions with weights, sector/currency allocations, and investorInstructions.',
+					. 'open positions with weights and brokers, sector/currency/broker allocations, '
+					. 'investorProfile, and investorInstructions.',
 				annotations: $this->createReadOnlyToolAnnotations('Portfolio Overview'),
 			)
 			->addTool(
@@ -122,8 +125,9 @@ class McpServerFactory
 				[$this->simulateStockPurchaseTool, 'execute'],
 				name: 'simulate_stock_purchase',
 				title: 'Simulate Stock Purchase',
-				description: 'Runs an in-memory read-only what-if purchase simulation without writing to the database. '
-					. 'Computes shares, new average price, before/after position and sector weights, and estimated annual dividend.',
+				description: 'Simulates a whole-share purchase without writing to the database. Provide an integer share count '
+					. 'or a budget and currency. Returns whole shares, unspent budget in the input currency, new average price, '
+					. 'before/after position and sector weights, and estimated annual dividend.',
 				annotations: $this->createReadOnlyToolAnnotations('Simulate Stock Purchase'),
 			)
 			->addPrompt(

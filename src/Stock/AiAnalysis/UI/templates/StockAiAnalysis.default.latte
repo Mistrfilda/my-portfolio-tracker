@@ -1,6 +1,9 @@
 {templateType App\Stock\AiAnalysis\UI\StockAiAnalysisTemplate}
 
 {block #headingButtons}
+	<a n:href="StockBrokerAccount:default" class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+		Brokeři
+	</a>
 	<a n:href="StockAiInvestmentPlan:default" class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
 		Investiční plán
 	</a>
@@ -114,11 +117,41 @@
 	<div class="mt-8 space-y-4">
 		<details n:attr="open: $presenter['settingsForm']->hasErrors()" class="group overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
 			<summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-600 sm:px-6 [&::-webkit-details-marker]:hidden">
-				<h2 class="text-base font-semibold text-gray-900">Společná investiční pravidla</h2>
+				<h2 class="text-base font-semibold text-gray-900">Profil investora a společná pravidla</h2>
 				{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'h-5 w-5 shrink-0 text-gray-400 transition-transform group-open:rotate-180']}
 			</summary>
 			<div class="border-t border-gray-200 p-5 sm:p-6">
-				<p class="mb-5 text-sm leading-6 text-gray-500">Trvalé nastavení pro všechny nové analýzy, investiční plány a doplňující dotazy v aplikaci. Popište investiční cíle, omezení a preference. Již vytvořené analýzy a plány si ponechají původní pravidla. Prázdný text vlastní pravidla vypne.</p>
+				<p class="mb-5 text-sm leading-6 text-gray-500">Profil a pravidla platí pro nové AI analýzy, investiční plány, doplňující dotazy a nástroje MCP. Dříve vytvořené analýzy a plány si ponechají původní nastavení.</p>
+
+				<div class="mb-6 rounded-lg border border-gray-200 bg-gray-50 p-4">
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+						<div>
+							<h3 class="text-sm font-semibold text-gray-900">Aktivní brokerské účty</h3>
+							<p class="mt-0.5 text-xs text-gray-500">Všechny aktivní účty se automaticky propisují do profilu investora v AI analýzách i MCP.</p>
+						</div>
+						<a n:href="StockBrokerAccount:default" class="inline-flex shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 shadow-xs hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+							Spravovat brokery
+						</a>
+					</div>
+					{if count($activeBrokerAccounts) > 0}
+						<div class="mt-3 flex flex-wrap gap-2">
+							{foreach $activeBrokerAccounts as $brokerAccount}
+								<span class="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-700">
+									<span>{$brokerAccount->getDisplayLabel()}</span>
+									{if $brokerAccount->getDefaultCurrency() !== null}
+										<span class="text-gray-400">({$brokerAccount->getDefaultCurrency()->value})</span>
+									{/if}
+									{if $brokerAccount->isDefault()}
+										<span class="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">výchozí</span>
+									{/if}
+								</span>
+							{/foreach}
+						</div>
+					{else}
+						<p class="mt-3 text-xs text-gray-500">Zatím nemáte žádný aktivní brokerský účet. Přidejte účet, aby ho AI mohla zohlednit v analýzách.</p>
+					{/if}
+				</div>
+
 				{control settingsForm}
 			</div>
 		</details>

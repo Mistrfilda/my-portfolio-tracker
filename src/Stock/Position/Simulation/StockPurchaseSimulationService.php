@@ -17,6 +17,8 @@ use App\Stock\Valuation\StockValuationTypeEnum;
 use App\Utils\TypeValidator;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
+use const PHP_FLOAT_EPSILON;
+use const PHP_INT_MAX;
 
 final readonly class StockPurchaseSimulationService
 {
@@ -39,7 +41,7 @@ final readonly class StockPurchaseSimulationService
 		StockAsset $stockAsset,
 		float|null $amount,
 		CurrencyEnum|null $amountCurrency,
-		float|null $shares,
+		int|null $shares,
 		float|null $priceOverride = null,
 	): StockPurchaseSimulationResult
 	{
@@ -61,7 +63,7 @@ final readonly class StockPurchaseSimulationService
 			}
 		}
 
-		if ($shares !== null && (!is_finite($shares) || $shares <= 0.0)) {
+		if ($shares !== null && $shares <= 0) {
 			throw new StockPurchaseSimulationException('Purchase shares count must be greater than zero.');
 		}
 
@@ -99,20 +101,36 @@ final readonly class StockPurchaseSimulationService
 		$stockCurrency = $stockAsset->getCurrency();
 		$fxRateStockToCzk = $this->resolveFxRate($stockCurrency, CurrencyEnum::CZK);
 
+		$remainingAmount = null;
 		if ($amount !== null && $amountCurrency !== null) {
-			$investedInStockCurrency = $amountCurrency === $stockCurrency
-				? $amount
-				: $this->convertAmount($amount, $amountCurrency, $stockCurrency);
-			$simulatedShares = $investedInStockCurrency / $usedPrice;
-			$investedInCzk = $amountCurrency === CurrencyEnum::CZK
-				? $amount
-				: $investedInStockCurrency * $fxRateStockToCzk;
+			$priceInBudgetCurrency = match ($amountCurrency) {
+				$stockCurrency => $usedPrice,
+				CurrencyEnum::CZK => $usedPrice * $fxRateStockToCzk,
+				default => $this->convertAmount($usedPrice, $stockCurrency, $amountCurrency),
+			};
+			if (!is_finite($priceInBudgetCurrency) || $priceInBudgetCurrency <= 0.0) {
+				throw new StockPurchaseSimulationException('Invalid price in the budget currency.');
+			}
+
+			$affordableShares = $amount / $priceInBudgetCurrency;
+			if ($affordableShares >= PHP_INT_MAX) {
+				throw new StockPurchaseSimulationException('Purchase shares count is too large.');
+			}
+
+			// Compensate for division just below a whole number, e.g. 0.30 / 0.10.
+			$simulatedShares = (int) floor($affordableShares + PHP_FLOAT_EPSILON * $affordableShares);
+			if ($simulatedShares < 1) {
+				throw new StockPurchaseSimulationException('The budget cannot buy one whole share.');
+			}
+
+			$remainingAmount = max(0.0, $amount - $simulatedShares * $priceInBudgetCurrency);
 		} else {
 			assert($shares !== null);
 			$simulatedShares = $shares;
-			$investedInStockCurrency = $simulatedShares * $usedPrice;
-			$investedInCzk = $investedInStockCurrency * $fxRateStockToCzk;
 		}
+
+		$investedInStockCurrency = $simulatedShares * $usedPrice;
+		$investedInCzk = $investedInStockCurrency * $fxRateStockToCzk;
 
 		$portfolio = $this->stockPortfolioProvider->getPortfolio($appAdmin);
 		$heldAssetsById = [];
@@ -211,6 +229,7 @@ final readonly class StockPurchaseSimulationService
 			fxRateStockToCzk: $fxRateStockToCzk,
 			inputAmount: $amount,
 			inputAmountCurrency: $amountCurrency,
+			remainingAmount: $remainingAmount,
 			sectorName: $sectorName,
 			existingShares: $existingShares,
 			existingAveragePurchasePrice: $existingAveragePurchasePrice,

@@ -31,7 +31,7 @@ class SimulateStockPurchaseTool
 		string|null $stockAssetId = null,
 		float|null $amount = null,
 		string|null $amountCurrency = null,
-		float|null $shares = null,
+		int|null $shares = null,
 		float|null $priceOverride = null,
 	): array
 	{
@@ -88,8 +88,9 @@ class SimulateStockPurchaseTool
 				'fxRateStockToCzk' => round($result->fxRateStockToCzk, 6),
 				'inputAmount' => $result->inputAmount !== null ? round($result->inputAmount, 2) : null,
 				'inputAmountCurrency' => $result->inputAmountCurrency?->value,
-				'simulatedShares' => round($result->simulatedShares, 4),
-				'wholeShares' => (int) floor($result->simulatedShares),
+				'remainingAmount' => $result->remainingAmount !== null ? round($result->remainingAmount, 2) : null,
+				'simulatedShares' => $result->simulatedShares,
+				'wholeShares' => $result->simulatedShares,
 				'investedAmountInStockCurrency' => round($result->investedAmountInStockCurrency, 2),
 				'investedAmountCzk' => round($result->investedAmountInCzk, 2),
 			],
@@ -105,7 +106,7 @@ class SimulateStockPurchaseTool
 				'sectorWeightPercent' => round($result->existingSectorWeightPercent, 2),
 			],
 			'after' => [
-				'shares' => round($result->projectedShares, 4),
+				'shares' => $result->projectedShares,
 				'averagePurchasePrice' => round($result->projectedAveragePurchasePrice, 4),
 				'positionValueCzk' => round($result->projectedPositionValueCzk, 2),
 				'portfolioValueCzk' => round($result->projectedPortfolioValueCzk, 2),

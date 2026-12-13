@@ -8,12 +8,16 @@ use App\Stock\AiAnalysis\ActionChecklist\StockAiAnalysisActionChecklistItem;
 use App\Stock\AiAnalysis\StockAiAnalysisFollowUpQuestion;
 use App\Stock\AiAnalysis\StockAiAnalysisRun;
 use App\Stock\AiAnalysis\StockAiAnalysisStockResult;
+use App\Stock\Broker\StockBrokerAccount;
 use App\UI\Base\BaseAdminPresenterTemplate;
 
 class StockAiAnalysisTemplate extends BaseAdminPresenterTemplate
 {
 
 	public StockAiAnalysisRun|null $run = null;
+
+	/** @var array<int, StockBrokerAccount> */
+	public array $activeBrokerAccounts = [];
 
 	public bool $pdfExport = false;
 

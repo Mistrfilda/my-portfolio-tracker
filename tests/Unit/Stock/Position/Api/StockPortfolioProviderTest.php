@@ -100,6 +100,7 @@ class StockPortfolioProviderTest extends TestCase
 		self::assertSame('2025-06-10', $data['positions'][0]['orderDate']);
 		self::assertSame(2, $data['positions'][0]['pieces']);
 		self::assertSame(['amount' => 180.0, 'currency' => 'EUR'], $data['positions'][0]['brokerCost']);
+		self::assertNull($data['positions'][0]['brokerAccount']);
 		self::assertSame($data['amounts'], $data['positions'][0]['amounts']);
 		self::assertArrayNotHasKey('appAdmin', $data['positions'][0]);
 	}

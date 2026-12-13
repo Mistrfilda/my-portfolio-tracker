@@ -25,7 +25,14 @@ class StockAiAnalysisCodexBundleFactoryTest extends TestCase
 		FileSystem::createDir($tempDir);
 		$runId = Uuid::uuid4();
 		$snapshot = $this->createSnapshot($runId->toString());
-		$snapshot['investorInstructions'] = 'Keep Czech holdings.';
+		$snapshot['investorInstructions'] = 'Keep core holdings.';
+		$snapshot['investorProfile'] = [
+			'taxResidence' => 'CZ',
+			'baseCurrency' => 'CZK',
+			'considerCapitalGainsTaxTest' => true,
+			'capitalGainsTaxTestWeightPercent' => 15,
+			'brokers' => [['name' => 'Broker A', 'provider' => 'other', 'accountType' => 'standard']],
+		];
 		$snapshot['portfolioContext'] = ['positions' => [[
 			'stockAssetId' => $snapshot['portfolio'][0]['stockAssetId'],
 			'performance1Day' => null,
@@ -79,6 +86,7 @@ class StockAiAnalysisCodexBundleFactoryTest extends TestCase
 			self::assertNotFalse($zip->locateName('input/context.json'));
 			$context = Json::decode((string) $zip->getFromName('input/context.json'), forceArrays: true);
 			self::assertSame($snapshot['portfolioContext'], $context['portfolioContext']);
+			self::assertSame($snapshot['investorProfile'], $context['investorProfile']);
 			self::assertNotFalse(
 				$zip->locateName('input/portfolio-001-' . $snapshot['portfolio'][0]['stockAssetId'] . '.json'),
 			);
@@ -163,18 +171,18 @@ class StockAiAnalysisCodexBundleFactoryTest extends TestCase
 				(string) $zip->getFromName('instructions/task.md'),
 			);
 			self::assertStringContainsString(
-				'Keep Czech holdings.',
+				'Keep core holdings.',
 				(string) $zip->getFromName('instructions/system.md'),
 			);
 			self::assertStringNotContainsString(
-				'Keep Czech holdings.',
+				'Keep core holdings.',
 				(string) $zip->getFromName('instructions/task.md'),
 			);
 			self::assertStringNotContainsString(
-				'Keep Czech holdings.',
+				'Keep core holdings.',
 				(string) $zip->getFromName('input/context.json'),
 			);
-			self::assertSame('Keep Czech holdings.', $run->getInputSnapshot()['investorInstructions']);
+			self::assertSame('Keep core holdings.', $run->getInputSnapshot()['investorInstructions']);
 
 			self::assertTrue($zip->close());
 		} finally {

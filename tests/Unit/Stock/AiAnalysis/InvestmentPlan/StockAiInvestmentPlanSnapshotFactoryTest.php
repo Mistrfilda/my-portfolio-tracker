@@ -21,10 +21,23 @@ class StockAiInvestmentPlanSnapshotFactoryTest extends TestCase
 	public function testCreatesNormalizedUserContext(): void
 	{
 		$analysisPromptGenerator = $this->createStub(StockAiAnalysisPromptGenerator::class);
-		$analysisPromptGenerator->method('getAutomaticPortfolioData')->willReturn([]);
+		$analysisPromptGenerator->method('getPortfolioData')->willReturn([
+			'portfolio' => [[
+				'stockAssetTicker' => 'AAPL',
+				'sector' => 'Technology',
+				'portfolioPercentage' => 100.0,
+				'brokers' => ['Broker A', 'Broker B'],
+			]],
+			'brokerAllocation' => ['Broker A' => 80.0, 'Broker B' => 15.0, 'Unassigned' => 5.0],
+		]);
 		$analysisPromptGenerator->method('getAutomaticWatchlistData')->willReturn([]);
 		$settings = $this->createStub(StockAiAnalysisSettingsFacade::class);
-		$settings->method('getInvestorInstructions')->willReturn('Keep Czech holdings.');
+		$settings->method('getInvestorInstructions')->willReturn('Keep core holdings.');
+		$settings->method('getInvestorProfile')->willReturn([
+			'taxResidence' => 'CZ',
+			'baseCurrency' => 'CZK',
+			'strategy' => 'dividend_and_total_return',
+		]);
 		$factory = new StockAiInvestmentPlanSnapshotFactory($analysisPromptGenerator, $settings);
 		$now = new ImmutableDateTime('2026-08-18 10:00:00');
 		$referenceRun = new StockAiAnalysisRun(
@@ -53,7 +66,16 @@ class StockAiInvestmentPlanSnapshotFactoryTest extends TestCase
 			" Realty Income (O)\r\n\r\nVisa (V)\nRealty Income (O) ",
 		);
 
-		self::assertSame('Keep Czech holdings.', $snapshot['investorInstructions']);
+		self::assertSame('Keep core holdings.', $snapshot['investorInstructions']);
+		self::assertSame([
+			'taxResidence' => 'CZ',
+			'baseCurrency' => 'CZK',
+			'strategy' => 'dividend_and_total_return',
+		], $snapshot['investorProfile']);
+		self::assertSame(
+			['Broker A' => 80.0, 'Broker B' => 15.0, 'Unassigned' => 5.0],
+			$snapshot['portfolioContext']['brokerAllocation'],
+		);
 
 		self::assertSame([
 			'additionalInstructions' => 'Prefer companies with at least ten years of dividend growth.',

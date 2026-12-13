@@ -41,9 +41,10 @@ class StockAiAnalysisV2SnapshotFactory
 		AppAdmin $appAdmin,
 	): array
 	{
-		$allPortfolioData = $includesPortfolio || $includesWatchlist
-			? $this->legacyPromptGenerator->getAutomaticPortfolioData($appAdmin)
-			: [];
+		$portfolioSnapshot = $includesPortfolio || $includesWatchlist
+			? $this->legacyPromptGenerator->getPortfolioData($appAdmin)
+			: ['portfolio' => [], 'brokerAllocation' => []];
+		$allPortfolioData = $portfolioSnapshot['portfolio'];
 		$portfolioData = $includesPortfolio ? $allPortfolioData : [];
 		$watchlistData = $includesWatchlist
 			? $this->legacyPromptGenerator->getAutomaticWatchlistData()
@@ -65,21 +66,19 @@ class StockAiAnalysisV2SnapshotFactory
 		$sectorAllocation = [];
 		$portfolioContextPositions = [];
 		foreach ($allPortfolioData as $item) {
-			if (!is_array($item)) {
-				continue;
-			}
-
 			$sector = is_string($item['sector'] ?? null) ? $item['sector'] : 'Unknown';
 			$weight = is_float($item['portfolioPercentage'] ?? null)
 				|| is_int($item['portfolioPercentage'] ?? null)
 				? (float) $item['portfolioPercentage']
 				: 0.0;
 			$sectorAllocation[$sector] = round(($sectorAllocation[$sector] ?? 0.0) + $weight, 2);
+
 			$portfolioContextPositions[] = [
 				'stockAssetId' => $item['stockAssetId'] ?? null,
 				'stockAssetTicker' => $item['stockAssetTicker'] ?? null,
 				'sector' => $item['sector'] ?? null,
 				'currency' => $item['currency'] ?? null,
+				'brokers' => $item['brokers'] ?? [],
 				'portfolioPercentage' => $weight,
 				'performance1Day' => $item['performance1Day'] ?? null,
 				'performance7Days' => $item['performance7Days'] ?? null,
@@ -110,6 +109,7 @@ class StockAiAnalysisV2SnapshotFactory
 			'runId' => $runId->toString(),
 			'analysisAsOf' => $analysisAsOf->format(DATE_ATOM),
 			'timezone' => 'Europe/Prague',
+			'investorProfile' => $this->settingsFacade->getInvestorProfile($appAdmin),
 			'investorInstructions' => $this->settingsFacade->getInvestorInstructions($appAdmin),
 			'scope' => [
 				'includesPortfolio' => $includesPortfolio,
@@ -132,6 +132,7 @@ class StockAiAnalysisV2SnapshotFactory
 			'portfolioContext' => [
 				'totalPositions' => count($allPortfolioData),
 				'sectorAllocation' => $sectorAllocation,
+				'brokerAllocation' => $portfolioSnapshot['brokerAllocation'],
 				'positions' => $portfolioContextPositions,
 			],
 			'singleStock' => $singleStockData,

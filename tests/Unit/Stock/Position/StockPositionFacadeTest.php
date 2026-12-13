@@ -18,6 +18,10 @@ use App\Statistic\PortfolioStatisticCache;
 use App\Stock\Asset\StockAsset;
 use App\Stock\Asset\StockAssetDetailDTO;
 use App\Stock\Asset\StockAssetRepository;
+use App\Stock\Broker\StockBrokerAccount;
+use App\Stock\Broker\StockBrokerAccountRepository;
+use App\Stock\Broker\StockBrokerAccountTypeEnum;
+use App\Stock\Broker\StockBrokerProviderEnum;
 use App\Stock\Position\StockPosition;
 use App\Stock\Position\StockPositionFacade;
 use App\Stock\Position\StockPositionRepository;
@@ -52,6 +56,8 @@ class StockPositionFacadeTest extends TestCase
 
 	private JobRequestFacade $jobRequestFacade;
 
+	private StockBrokerAccountRepository $stockBrokerAccountRepository;
+
 	public function setUp(): void
 	{
 		$this->owner = $this->createStub(AppAdmin::class);
@@ -67,6 +73,9 @@ class StockPositionFacadeTest extends TestCase
 		$this->datetimeFactory = UpdatedTestCase::createMockWithIgnoreMethods(DatetimeFactory::class);
 		$this->currentAppAdminGetter = UpdatedTestCase::createMockWithIgnoreMethods(CurrentAppAdminGetter::class);
 		$this->jobRequestFacade = UpdatedTestCase::createMockWithIgnoreMethods(JobRequestFacade::class);
+		$this->stockBrokerAccountRepository = UpdatedTestCase::createMockWithIgnoreMethods(
+			StockBrokerAccountRepository::class,
+		);
 
 		$this->facade = new StockPositionFacade(
 			$this->stockPositionRepository,
@@ -80,6 +89,7 @@ class StockPositionFacadeTest extends TestCase
 			$this->currentAppAdminGetter,
 			$this->jobRequestFacade,
 			statisticCache: $this->createStub(PortfolioStatisticCache::class),
+			stockBrokerAccountRepository: $this->stockBrokerAccountRepository,
 		);
 	}
 
@@ -135,6 +145,55 @@ class StockPositionFacadeTest extends TestCase
 		);
 
 		$this->assertInstanceOf(StockPosition::class, $result);
+		$this->assertNull($result->getBrokerAccount());
+	}
+
+	public function testCreatePositionWithBrokerAccount(): void
+	{
+		$stockAssetId = Uuid::uuid4();
+		$now = new ImmutableDateTime();
+		$stockAsset = UpdatedTestCase::createMockWithIgnoreMethods(StockAsset::class);
+		$appAdmin = UpdatedTestCase::createMockWithIgnoreMethods(AppAdmin::class);
+		$adminUuid = Uuid::uuid4();
+		$brokerAccount = new StockBrokerAccount(
+			$appAdmin,
+			StockBrokerProviderEnum::OTHER,
+			'Broker A',
+			StockBrokerAccountTypeEnum::STANDARD,
+			CurrencyEnum::CZK,
+			null,
+			true,
+			true,
+			$now,
+		);
+
+		$this->stockAssetRepository->shouldReceive('getById')
+			->with($stockAssetId)
+			->once()
+			->andReturn($stockAsset);
+		$this->stockBrokerAccountRepository->shouldReceive('getByIdForAppAdmin')
+			->with($brokerAccount->getId(), $appAdmin)
+			->once()
+			->andReturn($brokerAccount);
+		$appAdmin->shouldReceive('getId')->andReturn($adminUuid);
+		$this->currentAppAdminGetter->shouldReceive('getAppAdmin')->andReturn($appAdmin);
+		$this->datetimeFactory->shouldReceive('createNow')->once()->andReturn($now);
+		$this->entityManager->shouldReceive('persist')->once();
+		$this->entityManager->shouldReceive('flush')->once();
+		$this->entityManager->shouldReceive('refresh')->once();
+		$this->jobRequestFacade->shouldReceive('addToQueue')->once();
+
+		$result = $this->facade->create(
+			$stockAssetId,
+			5,
+			100.0,
+			$now,
+			new AssetPriceEmbeddable(500.0, CurrencyEnum::CZK),
+			false,
+			$brokerAccount->getId(),
+		);
+
+		$this->assertSame($brokerAccount, $result->getBrokerAccount());
 	}
 
 	public function testUpdatePosition(): void

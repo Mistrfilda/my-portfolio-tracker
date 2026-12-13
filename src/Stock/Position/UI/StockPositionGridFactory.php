@@ -9,6 +9,7 @@ use App\Asset\Price\AssetPriceService;
 use App\Asset\Price\PriceDiff;
 use App\Currency\CurrencyConversionFacade;
 use App\Currency\CurrencyEnum;
+use App\Stock\Broker\StockBrokerAccountRepository;
 use App\Stock\Position\StockPosition;
 use App\Stock\Position\StockPositionRepository;
 use App\UI\Control\Datagrid\Action\DatagridActionParameter;
@@ -29,6 +30,7 @@ class StockPositionGridFactory
 	public function __construct(
 		private readonly DatagridFactory $datagridFactory,
 		private readonly StockPositionRepository $stockPositionRepository,
+		private readonly StockBrokerAccountRepository $stockBrokerAccountRepository,
 		private readonly AssetPriceRenderer $assetPriceRenderer,
 		private readonly AssetPriceService $assetPriceService,
 		private readonly CurrencyConversionFacade $currencyConversionFacade,
@@ -58,6 +60,26 @@ class StockPositionGridFactory
 
 		$stockAsset->setFilterText();
 		$stockAsset->setSortable();
+
+		$brokerAccount = $grid->addColumnText(
+			'brokerAccount',
+			'Broker',
+			static fn (StockPosition $stockPosition): string => $stockPosition->getBrokerAccount()?->getDisplayLabel()
+				?? Datagrid::NULLABLE_PLACEHOLDER,
+			'brokerAccount.name',
+		);
+		$brokerAccount->setSortable();
+
+		$brokerPairs = $this->stockBrokerAccountRepository->findPairsForAdminSelect();
+		if ($brokerPairs !== []) {
+			$grid->addFilterSelect(
+				'brokerAccount',
+				'Broker',
+				'brokerAccount',
+				$brokerPairs,
+				'brokerAccount.id',
+			);
+		}
 
 		$orderDate = $grid->addColumnDate('orderDate', 'Datum nákupu');
 		$orderDate->setFilterDateRange();

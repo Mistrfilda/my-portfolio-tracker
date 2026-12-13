@@ -17,6 +17,7 @@ use App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisRun;
 use App\Stock\AiAnalysis\StockAiAnalysisStockResult;
 use App\Stock\Asset\StockAssetRepository;
+use App\Stock\Broker\StockBrokerAccountRepository;
 use App\UI\Base\BaseAdminPresenter;
 use App\UI\Control\Datagrid\Datagrid;
 use App\UI\Control\Form\AdminForm;
@@ -53,6 +54,7 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 		private readonly GotenbergPdfDocumentRenderer $gotenbergPdfDocumentRenderer,
 		private readonly GotenbergPdfService $gotenbergPdfService,
 		private readonly StockAiAnalysisSettingsFormFactory $stockAiAnalysisSettingsFormFactory,
+		private readonly StockBrokerAccountRepository $stockBrokerAccountRepository,
 	)
 	{
 		parent::__construct();
@@ -62,6 +64,9 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 	{
 		$this->template->heading = 'AI analýzy';
 		$this->template->run = null;
+		$this->template->activeBrokerAccounts = array_values(
+			$this->stockBrokerAccountRepository->findActiveForAppAdmin(),
+		);
 		$this->template->manualOpenPositionsPrompt = $this->stockAiAnalysisFacade->getManualOpenPositionsPrompt();
 
 		$assets = $this->stockAssetRepository->findAll();
@@ -91,7 +96,7 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 	protected function createComponentSettingsForm(): AdminForm
 	{
 		return $this->stockAiAnalysisSettingsFormFactory->create(function (): void {
-			$this->flashMessage('Společný investiční prompt byl uložen pro nové analýzy.', 'success');
+			$this->flashMessage('Profil investora a společný prompt byly uloženy pro nové analýzy.', 'success');
 			$this->redirect('default');
 		});
 	}

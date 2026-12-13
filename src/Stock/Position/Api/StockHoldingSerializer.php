@@ -67,6 +67,7 @@ class StockHoldingSerializer
 	{
 		$position = $detail->getStockPosition();
 		$brokerCost = $position->getTotalInvestedAmountInBrokerCurrency();
+		$brokerAccount = $position->getBrokerAccount();
 		return [
 			'id' => $position->getId()->toString(),
 			'orderDate' => $position->getOrderDate()->format('Y-m-d'),
@@ -78,6 +79,14 @@ class StockHoldingSerializer
 				$detail->getPriceDiff(),
 			),
 			'brokerCost' => ['amount' => $brokerCost->getPrice(), 'currency' => $brokerCost->getCurrency()->value],
+			'brokerAccount' => $brokerAccount !== null
+				? [
+					'id' => $brokerAccount->getId()->toString(),
+					'name' => $brokerAccount->getName(),
+					'provider' => $brokerAccount->getProvider()->value,
+					'accountType' => $brokerAccount->getAccountType()->value,
+				]
+				: null,
 		];
 	}
 

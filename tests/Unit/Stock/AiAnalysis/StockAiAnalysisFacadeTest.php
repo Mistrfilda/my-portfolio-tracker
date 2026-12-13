@@ -168,7 +168,7 @@ class StockAiAnalysisFacadeTest extends TestCase
 
 	public function testPendingV2PromptUsesCurrentGeneratorWithoutChangingStoredInputs(): void
 	{
-		$snapshot = ['schemaVersion' => 2, 'investorInstructions' => 'Keep Czech holdings.'];
+		$snapshot = ['schemaVersion' => 2, 'investorInstructions' => 'Keep core holdings.'];
 		$run = new StockAiAnalysisRun(
 			$this->createStub(AppAdmin::class),
 			'Old task with duplicate investor instructions',

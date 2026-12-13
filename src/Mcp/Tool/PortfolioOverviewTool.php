@@ -8,6 +8,8 @@ use App\Admin\CurrentAppAdminGetter;
 use App\Stock\AiAnalysis\StockAiAnalysisSettingsFacade;
 use App\Stock\Asset\StockAsset;
 use App\Stock\Asset\StockAssetRepository;
+use App\Stock\Broker\StockBrokerAccountTypeEnum;
+use App\Stock\Broker\StockBrokerAllocation;
 use App\Stock\Position\Api\StockPortfolioProvider;
 use App\Utils\TypeValidator;
 
@@ -26,10 +28,14 @@ class PortfolioOverviewTool
 	/**
 	 * @return array<string, mixed>
 	 */
-	public function execute(bool $includeInvestorInstructions = true): array
+	public function execute(
+		bool $includeInvestorInstructions = true,
+		bool|null $includeInvestorProfile = null,
+	): array
 	{
 		$owner = $this->currentAppAdminGetter->getAppAdmin();
 		$portfolio = $this->stockPortfolioProvider->getPortfolio($owner);
+		$shouldIncludeProfile = $includeInvestorProfile ?? $includeInvestorInstructions;
 
 		/** @var array<string, StockAsset> $assetsById */
 		$assetsById = [];
@@ -46,6 +52,7 @@ class PortfolioOverviewTool
 		$sectorMap = [];
 		/** @var array<string, array{currency: string, valueCzk: float, positionsCount: int}> $currencyMap */
 		$currencyMap = [];
+		$brokerAllocation = new StockBrokerAllocation();
 
 		foreach ($rawItems as $rawItem) {
 			$item = TypeValidator::validateArray($rawItem);
@@ -59,12 +66,29 @@ class PortfolioOverviewTool
 			$currency = TypeValidator::validateString($stock['currency']);
 			$valueCzk = TypeValidator::validateFloat($item['currentValueCzk']);
 
+			$lots = [];
+			foreach (TypeValidator::validateArray($item['positions'] ?? []) as $rawPosition) {
+				$position = TypeValidator::validateArray($rawPosition);
+				$account = $position['brokerAccount'] ?? null;
+				$id = null;
+				$label = null;
+				if ($account !== null) {
+					$account = TypeValidator::validateArray($account);
+					$id = TypeValidator::validateString($account['id']);
+					$type = StockBrokerAccountTypeEnum::from(TypeValidator::validateString($account['accountType']));
+					$label = $type->formatAccountName(TypeValidator::validateString($account['name']));
+				}
+
+				$lots[] = ['id' => $id, 'label' => $label, 'pieces' => TypeValidator::validateInt($position['pieces'])];
+			}
+
 			$positions[] = [
 				'stockAssetId' => $stockId,
 				'ticker' => TypeValidator::validateString($stock['ticker']),
 				'name' => TypeValidator::validateString($stock['name']),
 				'sector' => $sector,
 				'currency' => $currency,
+				'brokers' => $brokerAllocation->addHolding($valueCzk, $lots),
 				'pieces' => TypeValidator::validateInt($item['pieces']),
 				'averagePurchasePrice' => round(TypeValidator::validateFloat($item['averagePurchasePrice']), 4),
 				'currentPrice' => round(TypeValidator::validateFloat($stock['currentPrice']), 4),
@@ -116,6 +140,10 @@ class PortfolioOverviewTool
 			'positions' => $positions,
 			'sectorAllocation' => $sectorAllocation,
 			'currencyAllocation' => $currencyAllocation,
+			'brokerAllocation' => $this->finalizeAllocation($brokerAllocation->getTotals(), $totalCurrentValueCzk),
+			'investorProfile' => $shouldIncludeProfile
+				? $this->settingsFacade->getInvestorProfile($owner)
+				: null,
 			'investorInstructions' => $includeInvestorInstructions
 				? $this->settingsFacade->getInvestorInstructions($owner)
 				: null,

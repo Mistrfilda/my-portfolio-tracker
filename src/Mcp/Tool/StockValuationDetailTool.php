@@ -8,6 +8,7 @@ use App\Admin\CurrentAppAdminGetter;
 use App\Mcp\Support\StockAssetResolver;
 use App\Stock\AiAnalysis\StockAiAnalysisCompanyDataProvider;
 use App\Stock\Asset\UI\Detail\List\StockAssetListDetailControlEnum;
+use App\Stock\Broker\StockBrokerAllocation;
 use App\Stock\Position\StockPositionFacade;
 use App\Stock\Valuation\Comparison\Industry\StockIndustryComparisonFacade;
 use App\Stock\Valuation\Comparison\Industry\StockIndustryComparisonMetric;
@@ -171,6 +172,7 @@ class StockValuationDetailTool
 					'currentValueCzk' => round($positionDetail->getCurrentPriceInCzk()->getPrice(), 2),
 					'profit' => round($positionDetail->getCurrentPriceDiff()->getPriceDifference(), 2),
 					'profitPercent' => round($positionDetail->getCurrentPriceDiff()->getPercentageDifference(), 2),
+					'brokers' => (new StockBrokerAllocation())->addStockDetail($positionDetail),
 				],
 			'warnings' => $warnings,
 		];

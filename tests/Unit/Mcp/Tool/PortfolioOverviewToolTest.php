@@ -107,6 +107,27 @@ class PortfolioOverviewToolTest extends TestCase
 						],
 						'currentValueCzk' => 70000.0,
 						'portfolioSharePercent' => 70.0,
+						'positions' => [
+							[
+								'pieces' => 9,
+								'brokerAccount' => [
+									'id' => 'broker-1',
+									'name' => 'Broker A',
+									'provider' => 'other',
+									'accountType' => 'standard',
+								],
+							],
+							[
+								'pieces' => 3,
+								'brokerAccount' => [
+									'id' => 'broker-2',
+									'name' => 'Broker B',
+									'provider' => 'other',
+									'accountType' => 'dip',
+								],
+							],
+							['pieces' => 3, 'brokerAccount' => null],
+						],
 					],
 					[
 						'stock' => [
@@ -142,6 +163,14 @@ class PortfolioOverviewToolTest extends TestCase
 			->method('getInvestorInstructions')
 			->with($owner)
 			->willReturn('Long-term quality dividend growth');
+		$settingsFacade->expects(self::once())
+			->method('getInvestorProfile')
+			->with($owner)
+			->willReturn([
+				'taxResidence' => 'CZ',
+				'baseCurrency' => 'CZK',
+				'brokers' => [['name' => 'Broker A', 'provider' => 'other', 'accountType' => 'standard']],
+			]);
 
 		$tool = new PortfolioOverviewTool($currentAdminGetter, $portfolioProvider, $assetRepository, $settingsFacade);
 		$result = $tool->execute(includeInvestorInstructions: true);
@@ -149,6 +178,9 @@ class PortfolioOverviewToolTest extends TestCase
 		self::assertSame('2026-05-01T12:00:00+02:00', $result['generatedAt']);
 		self::assertSame(2, $result['positionsCount']);
 		self::assertSame('Long-term quality dividend growth', $result['investorInstructions']);
+		self::assertSame('CZ', $result['investorProfile']['taxResidence']);
+		self::assertSame(['Broker A', 'Broker B (DIP)'], $result['positions'][0]['brokers']);
+		self::assertSame([], $result['positions'][1]['brokers']);
 		self::assertSame([
 			['sector' => 'Technology', 'valueCzk' => 70000.0, 'positionsCount' => 1, 'weightPercent' => 70.0],
 			['sector' => 'Unassigned', 'valueCzk' => 30000.0, 'positionsCount' => 1, 'weightPercent' => 30.0],
@@ -157,6 +189,11 @@ class PortfolioOverviewToolTest extends TestCase
 			['currency' => 'USD', 'valueCzk' => 70000.0, 'positionsCount' => 1, 'weightPercent' => 70.0],
 			['currency' => 'CZK', 'valueCzk' => 30000.0, 'positionsCount' => 1, 'weightPercent' => 30.0],
 		], $result['currencyAllocation']);
+		self::assertSame([
+			['broker' => 'Unassigned', 'valueCzk' => 44000.0, 'positionsCount' => 2, 'weightPercent' => 44.0],
+			['broker' => 'Broker A', 'valueCzk' => 42000.0, 'positionsCount' => 1, 'weightPercent' => 42.0],
+			['broker' => 'Broker B (DIP)', 'valueCzk' => 14000.0, 'positionsCount' => 1, 'weightPercent' => 14.0],
+		], $result['brokerAllocation']);
 	}
 
 	public function testHandlesEmptyPortfolioAndCanExcludeInstructions(): void
@@ -183,6 +220,7 @@ class PortfolioOverviewToolTest extends TestCase
 
 		$settingsFacade = $this->createMock(StockAiAnalysisSettingsFacade::class);
 		$settingsFacade->expects(self::never())->method('getInvestorInstructions');
+		$settingsFacade->expects(self::never())->method('getInvestorProfile');
 
 		$tool = new PortfolioOverviewTool($currentAdminGetter, $portfolioProvider, $assetRepository, $settingsFacade);
 		$result = $tool->execute(includeInvestorInstructions: false);
@@ -190,6 +228,8 @@ class PortfolioOverviewToolTest extends TestCase
 		self::assertSame(0, $result['positionsCount']);
 		self::assertSame([], $result['positions']);
 		self::assertSame([], $result['sectorAllocation']);
+		self::assertSame([], $result['brokerAllocation']);
+		self::assertNull($result['investorProfile']);
 		self::assertNull($result['investorInstructions']);
 	}
 

@@ -9,6 +9,7 @@ use App\Admin\CurrentAppAdminGetter;
 use App\Stock\Asset\StockAsset;
 use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Asset\UI\Detail\List\StockAssetListDetailControlEnum;
+use App\Stock\Broker\StockBrokerAllocation;
 use App\Stock\Position\StockPositionFacade;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Nette\Utils\Json;
@@ -47,7 +48,7 @@ class StockAiAnalysisPromptGenerator
 
 		$portfolioData = [];
 		if ($includesPortfolio) {
-			$portfolioData = $this->getPortfolioData();
+			$portfolioData = $this->getAutomaticPortfolioData();
 
 			if ($portfolioPromptType === StockAiAnalysisPortfolioPromptTypeEnum::DAILY_BRIEF) {
 				$parts[] = $this->loadPrompt('portfolio/daily_portfolio');
@@ -129,9 +130,13 @@ class StockAiAnalysisPromptGenerator
 
 		$instruction = sprintf($this->loadPrompt('common/system'), $now->format('d. m. Y'));
 		if ($includeInvestorInstructions) {
-			$instruction .= "\n\n" . StockAiAnalysisInvestorPrompt::generate(
+			$investorContext = StockAiAnalysisInvestorPrompt::generate(
 				$this->settingsFacade->getInvestorInstructions($appAdmin),
+				$this->settingsFacade->getInvestorProfile($appAdmin),
 			);
+			if ($investorContext !== '') {
+				$instruction .= "\n\n" . $investorContext;
+			}
 		}
 
 		return $instruction;
@@ -163,7 +168,7 @@ class StockAiAnalysisPromptGenerator
 	 */
 	public function getAutomaticPortfolioData(AppAdmin|null $appAdmin = null): array
 	{
-		return $this->getPortfolioData($appAdmin);
+		return $this->getPortfolioData($appAdmin)['portfolio'];
 	}
 
 	/** @return array<string, mixed> */
@@ -175,10 +180,10 @@ class StockAiAnalysisPromptGenerator
 	public function generateManualOpenPositionsPrompt(): string
 	{
 		$positions = [];
-		foreach ($this->getPortfolioData() as $portfolioItem) {
+		foreach ($this->getAutomaticPortfolioData() as $portfolioItem) {
 			assert(is_array($portfolioItem));
 
-			$positions[] = [
+			$positionItem = [
 				'stockAssetName' => $portfolioItem['stockAssetName'],
 				'stockAssetTicker' => $portfolioItem['stockAssetTicker'],
 				'currency' => $portfolioItem['currency'],
@@ -187,13 +192,28 @@ class StockAiAnalysisPromptGenerator
 				'lastPurchaseDate' => $portfolioItem['lastPurchaseDate'],
 				'averagePurchasePrice' => $portfolioItem['averagePurchasePrice'],
 			];
+
+			if (is_array($portfolioItem['brokers'] ?? null) && $portfolioItem['brokers'] !== []) {
+				$positionItem['brokers'] = $portfolioItem['brokers'];
+			}
+
+			$positions[] = $positionItem;
 		}
 
-		return implode("\n\n", [
+		$parts = [
 			'Seznam aktuálně otevřených akciových pozic v mém portfoliu:',
-			StockAiAnalysisInvestorPrompt::generate($this->settingsFacade->getInvestorInstructions()),
-			Json::encode(['openPositions' => $positions], pretty: true),
-		]);
+		];
+		$investorPrompt = StockAiAnalysisInvestorPrompt::generate(
+			$this->settingsFacade->getInvestorInstructions(),
+			$this->settingsFacade->getInvestorProfile(),
+		);
+		if ($investorPrompt !== '') {
+			$parts[] = $investorPrompt;
+		}
+
+		$parts[] = Json::encode(['openPositions' => $positions], pretty: true);
+
+		return implode("\n\n", $parts);
 	}
 
 	/**
@@ -605,14 +625,15 @@ class StockAiAnalysisPromptGenerator
 	}
 
 	/**
-	 * @return array<mixed>
+	 * @return array{portfolio: list<array<string, mixed>>, brokerAllocation: array<string, float>}
 	 */
-	private function getPortfolioData(AppAdmin|null $appAdmin = null): array
+	public function getPortfolioData(AppAdmin|null $appAdmin = null): array
 	{
 		$appAdmin ??= $this->currentAppAdminGetter->getAppAdmin();
 		$assets = $this->stockAssetRepository->findWithPositionsForAppAdmin($appAdmin, true);
 
 		$data = [];
+		$brokerAllocation = new StockBrokerAllocation();
 		$currentPricesInCzk = [];
 		$totalPortfolioValue = 0.0;
 		foreach ($assets as $asset) {
@@ -646,6 +667,7 @@ class StockAiAnalysisPromptGenerator
 				'profitLossPercent' => round($dto->getCurrentPriceDiff()->getPercentageDifference(), 2),
 				'firstPurchaseDate' => $firstPurchaseDate?->format('Y-m-d'),
 				'lastPurchaseDate' => $lastPurchaseDate?->format('Y-m-d'),
+				'brokers' => $brokerAllocation->addStockDetail($dto),
 			]);
 		}
 
@@ -657,7 +679,10 @@ class StockAiAnalysisPromptGenerator
 			$data[$index]['portfolioPercentage'] = round($portfolioPercentage, 2);
 		}
 
-		return $data;
+		return [
+			'portfolio' => $data,
+			'brokerAllocation' => $brokerAllocation->getPercentages($totalPortfolioValue),
+		];
 	}
 
 	/**

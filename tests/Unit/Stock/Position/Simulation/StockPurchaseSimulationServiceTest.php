@@ -132,8 +132,8 @@ class StockPurchaseSimulationServiceTest extends TestCase
 					return $value * 25.0;
 				}
 
-				if ($from === CurrencyEnum::CZK && $to === CurrencyEnum::USD) {
-					return $value / 25.0;
+				if ($from === CurrencyEnum::USD && $to === CurrencyEnum::EUR) {
+					return $value * 0.9;
 				}
 
 				return $value;
@@ -165,16 +165,18 @@ class StockPurchaseSimulationServiceTest extends TestCase
 			self::createStub(StockAssetDividendDetailService::class),
 		);
 
-		// 50 000 CZK @ 25 CZK/USD = 2 000 USD -> 5 shares @ 400 USD
-		$result = $service->simulate($owner, $asset, 50000.0, CurrencyEnum::CZK, null);
+		// 55 000 CZK buys five whole shares at 400 USD each, leaving 5 000 CZK unspent.
+		$result = $service->simulate($owner, $asset, 55000.0, CurrencyEnum::CZK, null);
 
-		self::assertEqualsWithDelta(5.0, $result->simulatedShares, 0.0001);
+		self::assertSame(5, $result->simulatedShares);
+		self::assertSame(55000.0, $result->inputAmount);
+		self::assertSame(5000.0, $result->remainingAmount);
 		self::assertEqualsWithDelta(2000.0, $result->investedAmountInStockCurrency, 0.01);
 		self::assertEqualsWithDelta(50000.0, $result->investedAmountInCzk, 0.01);
 
 		// Existing: 10 shares @ 300 USD -> Projected: 15 shares @ (3000 + 2000) / 15 = 333.3333 USD
 		self::assertSame(10, $result->existingShares);
-		self::assertEqualsWithDelta(15.0, $result->projectedShares, 0.0001);
+		self::assertSame(15, $result->projectedShares);
 		self::assertEqualsWithDelta(333.3333, $result->projectedAveragePurchasePrice, 0.001);
 
 		// Portfolio: 200k -> 250k CZK; MSFT: 100k (50%) -> 150k (60%); Tech sector: 150k (75%) -> 200k (80%)
@@ -189,6 +191,11 @@ class StockPurchaseSimulationServiceTest extends TestCase
 		self::assertEqualsWithDelta(17.0, $result->estimatedAnnualNetDividendInStockCurrency, 0.01);
 		self::assertEqualsWithDelta(425.0, $result->estimatedAnnualNetDividendCzk, 0.01);
 		self::assertSame([], $result->warnings);
+
+		$eur = $service->simulate($owner, $asset, 1900.0, CurrencyEnum::EUR, null);
+		self::assertSame(5, $eur->simulatedShares);
+		self::assertSame(100.0, $eur->remainingAmount);
+		self::assertSame($result->investedAmountInCzk, $eur->investedAmountInCzk);
 	}
 
 	public function testSimulatesNewWatchlistPositionBySharesAndPriceOverride(): void
@@ -255,12 +262,13 @@ class StockPurchaseSimulationServiceTest extends TestCase
 		);
 
 		// 10 shares @ 100 USD override = 1000 USD = 25 000 CZK -> new portfolio 125 000 CZK -> 20% weight
-		$result = $service->simulate($owner, $asset, null, null, 10.0, 100.0);
+		$result = $service->simulate($owner, $asset, null, null, 10, 100.0);
 
 		self::assertTrue($result->usedPriceOverride);
 		self::assertSame(0, $result->existingShares);
 		self::assertNull($result->existingAveragePurchasePrice);
-		self::assertEqualsWithDelta(10.0, $result->projectedShares, 0.0001);
+		self::assertSame(10, $result->projectedShares);
+		self::assertNull($result->remainingAmount);
 		self::assertEqualsWithDelta(100.0, $result->projectedAveragePurchasePrice, 0.0001);
 		self::assertEqualsWithDelta(20.0, $result->projectedPositionWeightPercent, 0.01);
 		self::assertEqualsWithDelta(20.0, $result->projectedSectorWeightPercent, 0.01);

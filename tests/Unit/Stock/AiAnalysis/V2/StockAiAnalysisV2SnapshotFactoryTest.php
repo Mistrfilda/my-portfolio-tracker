@@ -18,6 +18,11 @@ use App\Stock\Asset\StockAssetDetailDTO;
 use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Asset\Watchlist\StockAssetWatchlist;
 use App\Stock\Asset\Watchlist\StockAssetWatchlistRepository;
+use App\Stock\Broker\StockBrokerAccount;
+use App\Stock\Broker\StockBrokerAccountTypeEnum;
+use App\Stock\Broker\StockBrokerProviderEnum;
+use App\Stock\Position\StockAssetPositionDetailDTO;
+use App\Stock\Position\StockPosition;
 use App\Stock\Position\StockPositionFacade;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
@@ -60,14 +65,42 @@ class StockAiAnalysisV2SnapshotFactoryTest extends TestCase
 		$detail->method('getCurrentPriceInCzk')->willReturn(new SummaryPrice(CurrencyEnum::CZK, 2500.0));
 		$detail->method('getTotalInvestedAmount')->willReturn(new SummaryPrice(CurrencyEnum::USD, 100.0));
 		$detail->method('getCurrentPriceDiff')->willReturn(new PriceDiff(0.0, 100.0, CurrencyEnum::USD));
-		$detail->method('getPiecesCount')->willReturn(1);
-		$detail->method('getPositions')->willReturn([]);
+		$detail->method('getPiecesCount')->willReturn(10);
+		$now = new ImmutableDateTime('2026-11-04 12:00:00');
+		$lots = [];
+		$holdings = [[StockBrokerAccountTypeEnum::STANDARD, 7], [StockBrokerAccountTypeEnum::DIP, 2], [null, 1]];
+		foreach ($holdings as [$type, $pieces]) {
+			$account = $type === null
+				? null
+				: new StockBrokerAccount(
+					$admin,
+					StockBrokerProviderEnum::OTHER,
+					'Broker A',
+					$type,
+					CurrencyEnum::CZK,
+					null,
+					false,
+					true,
+					$now,
+				);
+			$position = $this->createStub(StockPosition::class);
+			$position->method('getBrokerAccount')->willReturn($account);
+			$position->method('getOrderPiecesCount')->willReturn($pieces);
+			$position->method('getOrderDate')->willReturn($now);
+			$lots[] = new StockAssetPositionDetailDTO($position, new PriceDiff(0.0, 0.0, CurrencyEnum::USD));
+		}
+
+		$detail->method('getPositions')->willReturn($lots);
 		$positions = $this->createStub(StockPositionFacade::class);
 		$positions->method('getStockAssetDetailDTO')->willReturn($detail);
 		$settings = $this->createStub(StockAiAnalysisSettingsFacade::class);
 		$settings->method('getInvestorInstructions')->willReturn(
 			StockAiAnalysisSettingsFacade::DEFAULT_INVESTOR_INSTRUCTIONS,
 		);
+		$settings->method('getInvestorProfile')->willReturn([
+			'taxResidence' => 'CZ',
+			'baseCurrency' => 'CZK',
+		]);
 		$generator = new StockAiAnalysisPromptGenerator(
 			$assets,
 			$provider,
@@ -106,10 +139,19 @@ class StockAiAnalysisV2SnapshotFactoryTest extends TestCase
 			$snapshot['investorInstructions'],
 		);
 		self::assertSame([
+			'taxResidence' => 'CZ',
+			'baseCurrency' => 'CZK',
+		], $snapshot['investorProfile']);
+		self::assertSame(
+			['Broker A' => 70.0, 'Broker A (DIP)' => 20.0, 'Unassigned' => 10.0],
+			$snapshot['portfolioContext']['brokerAllocation'],
+		);
+		self::assertSame([
 			'stockAssetId' => $id->toString(),
 			'stockAssetTicker' => 'TEST',
 			'sector' => null,
 			'currency' => 'USD',
+			'brokers' => ['Broker A', 'Broker A (DIP)'],
 			'portfolioPercentage' => 100.0,
 			'performance1Day' => 1.25,
 			'performance7Days' => -3.5,
@@ -161,7 +203,7 @@ class StockAiAnalysisV2SnapshotFactoryTest extends TestCase
 	{
 		$now = new ImmutableDateTime('2026-08-20 09:00:00');
 		$legacyPromptGenerator = $this->createStub(StockAiAnalysisPromptGenerator::class);
-		$legacyPromptGenerator->method('getAutomaticPortfolioData')->willReturn([]);
+		$legacyPromptGenerator->method('getPortfolioData')->willReturn(['portfolio' => [], 'brokerAllocation' => []]);
 		$legacyPromptGenerator->method('getAutomaticWatchlistData')->willReturn([]);
 		$stockAssetWatchlist = new StockAssetWatchlist(
 			$this->createStub(AppAdmin::class),
@@ -174,7 +216,7 @@ class StockAiAnalysisV2SnapshotFactoryTest extends TestCase
 		$repository = $this->createStub(StockAssetWatchlistRepository::class);
 		$repository->method('findAllForAppAdmin')->willReturn([$stockAssetWatchlist]);
 		$settings = $this->createStub(StockAiAnalysisSettingsFacade::class);
-		$settings->method('getInvestorInstructions')->willReturn('Keep Czech holdings.');
+		$settings->method('getInvestorInstructions')->willReturn('Keep core holdings.');
 		$factory = new StockAiAnalysisV2SnapshotFactory($legacyPromptGenerator, $repository, $settings);
 
 		$snapshot = $factory->create(
@@ -190,7 +232,7 @@ class StockAiAnalysisV2SnapshotFactoryTest extends TestCase
 			$stockAssetWatchlist->getAppAdmin(),
 		);
 
-		self::assertSame('Keep Czech holdings.', $snapshot['investorInstructions']);
+		self::assertSame('Keep core holdings.', $snapshot['investorInstructions']);
 
 		self::assertTrue($snapshot['scope']['includesSimpleWatchlist']);
 		self::assertSame([[

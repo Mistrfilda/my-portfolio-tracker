@@ -27,8 +27,15 @@ class StockAiAnalysisFollowUpPromptGeneratorTest extends TestCase
 	public function testV2FollowUpUsesCurrentPreferencesWithoutChangingParentSnapshot(string $originalPreferences): void
 	{
 		$settings = $this->createStub(StockAiAnalysisSettingsFacade::class);
-		$settings->method('getInvestorInstructions')->willReturn('Keep Czech holdings.');
-		$snapshot = ['schemaVersion' => 2, 'investorInstructions' => $originalPreferences];
+		$settings->method('getInvestorInstructions')->willReturn('Keep core holdings.');
+		$settings->method('getInvestorProfile')->willReturn([
+			'taxResidence' => 'CZ',
+		]);
+		$snapshot = [
+			'schemaVersion' => 2,
+			'investorInstructions' => $originalPreferences,
+			'investorProfile' => ['taxResidence' => 'DE'],
+		];
 		$run = new StockAiAnalysisRun(
 			$this->createStub(AppAdmin::class),
 			'Original prompt',
@@ -43,8 +50,11 @@ class StockAiAnalysisFollowUpPromptGeneratorTest extends TestCase
 
 		$prompt = (new StockAiAnalysisFollowUpPromptGenerator($settings))->generate($run, 'What should I hold?');
 
-		self::assertSame(1, substr_count($prompt, 'Keep Czech holdings.'));
+		self::assertSame(1, substr_count($prompt, 'Keep core holdings.'));
 		self::assertSame(1, substr_count($prompt, 'Investor instructions:'));
+		self::assertSame(1, substr_count($prompt, 'Investor profile:'));
+		self::assertStringContainsString('Tax residence: CZ', $prompt);
+		self::assertStringNotContainsString('"taxResidence": "DE"', $prompt);
 		self::assertStringNotContainsString('Original preferences', $prompt);
 		self::assertStringContainsString('supersede any older investor preferences', $prompt);
 		self::assertSame($snapshot, $run->getInputSnapshot());
@@ -55,7 +65,7 @@ class StockAiAnalysisFollowUpPromptGeneratorTest extends TestCase
 	{
 		return [
 			'changed' => ['Original preferences'],
-			'unchanged' => ['Keep Czech holdings.'],
+			'unchanged' => ['Keep core holdings.'],
 		];
 	}
 

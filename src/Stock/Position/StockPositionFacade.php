@@ -20,6 +20,7 @@ use App\Statistic\PortfolioStatisticCache;
 use App\Stock\Asset\StockAssetDetailDTO;
 use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Asset\UI\Detail\List\StockAssetListDetailControlEnum;
+use App\Stock\Broker\StockBrokerAccountRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
@@ -41,6 +42,7 @@ class StockPositionFacade implements AssetPriceFacade
 		private readonly CurrentAppAdminGetter $currentAppAdminGetter,
 		private readonly JobRequestFacade $jobRequestFacade,
 		private readonly PortfolioStatisticCache $statisticCache,
+		private readonly StockBrokerAccountRepository $stockBrokerAccountRepository,
 	)
 	{
 	}
@@ -52,12 +54,17 @@ class StockPositionFacade implements AssetPriceFacade
 		ImmutableDateTime $orderDate,
 		AssetPriceEmbeddable $totalInvestedAmountInBrokerCurrency,
 		bool $differentBrokerAmount,
+		UuidInterface|null $brokerAccountId = null,
 	): StockPosition
 	{
+		$appAdmin = $this->currentAppAdminGetter->getAppAdmin();
 		$stockAsset = $this->stockAssetRepository->getById($stockAssetId);
+		$brokerAccount = $brokerAccountId !== null
+			? $this->stockBrokerAccountRepository->getByIdForAppAdmin($brokerAccountId, $appAdmin)
+			: null;
 
 		$stockPosition = new StockPosition(
-			$this->currentAppAdminGetter->getAppAdmin(),
+			$appAdmin,
 			$stockAsset,
 			$orderPiecesCount,
 			$pricePerPiece,
@@ -65,6 +72,7 @@ class StockPositionFacade implements AssetPriceFacade
 			$totalInvestedAmountInBrokerCurrency,
 			$differentBrokerAmount,
 			$this->datetimeFactory->createNow(),
+			$brokerAccount,
 		);
 
 		$this->entityManager->persist($stockPosition);
@@ -75,7 +83,7 @@ class StockPositionFacade implements AssetPriceFacade
 		$this->logger->info(
 			sprintf(
 				'User %s created position %s',
-				$this->currentAppAdminGetter->getAppAdmin()->getId()->toString(),
+				$appAdmin->getId()->toString(),
 				$stockPosition->getId()->toString(),
 			),
 		);
@@ -96,10 +104,14 @@ class StockPositionFacade implements AssetPriceFacade
 		ImmutableDateTime $orderDate,
 		AssetPriceEmbeddable $totalInvestedAmountInBrokerCurrency,
 		bool $differentBrokerAmount,
+		UuidInterface|null $brokerAccountId = null,
 	): StockPosition
 	{
 		$stockAsset = $this->stockAssetRepository->getById($stockAssetId);
 		$stockPosition = $this->stockPositionRepository->getById($stockPositionId);
+		$brokerAccount = $brokerAccountId !== null
+			? $this->stockBrokerAccountRepository->getByIdForAppAdmin($brokerAccountId, $stockPosition->getAppAdmin())
+			: null;
 
 		$stockPosition->update(
 			$stockAsset,
@@ -109,6 +121,7 @@ class StockPositionFacade implements AssetPriceFacade
 			$totalInvestedAmountInBrokerCurrency,
 			$differentBrokerAmount,
 			$this->datetimeFactory->createNow(),
+			$brokerAccount,
 		);
 
 		$this->entityManager->flush();

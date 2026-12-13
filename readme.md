@@ -133,7 +133,11 @@ Inside the `php` container, `DOCKER_DEV=1` enables Tracy debug mode and loads `c
 
 #### Database dumps and initialization
 
-MariaDB runs every `.sql`, `.sql.gz`, `.sql.xz`, or `.sql.zst` file in `docker/dev/db-init/` alphabetically when the `dev-db-data` volume is created for the first time (`00-test-db.sql` is committed to provision the integration-test database; all other files in that folder are ignored by Git and Docker builds).
+MariaDB 13.1.2 uses the same server collation (`utf8mb4_general_ci`) as the local Homebrew setup. With the default empty `old_mode`, `utf8` resolves to `utf8mb4`. Dumps from older versions may still contain `utf8mb3` columns. When adding a foreign key between text columns, match the character set and collation of the referenced column.
+
+The first start initializes a separate `dev-db-data-13.1` volume and leaves the MariaDB 11.4 volume (`dev-db-data`) untouched. To keep data from 11.4, export the `portfolio` database with the old stack and place the SQL dump in `docker/dev/db-init/` before starting 13.1.
+
+MariaDB runs every `.sql`, `.sql.gz`, `.sql.xz`, or `.sql.zst` file in `docker/dev/db-init/` alphabetically on first initialization. The committed `00-test-db.sql` provisions the integration-test database. Git and Docker builds ignore other files in that folder.
 
 - **With a dump**: place your dump (for example `01-dump.sql.gz`) in `docker/dev/db-init/` before the first start, or reload it later by resetting volumes:
   ```bash
