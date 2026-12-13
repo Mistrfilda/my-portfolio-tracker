@@ -3,6 +3,50 @@ import { expect, test } from '@playwright/test';
 import { watchFrontendErrors } from './support/consoleErrors';
 import { login } from './support/login';
 
+test('stock asset filters restore matching rows after removing just one filter', async ({ page }) => {
+	await login(page);
+	const frontendErrors = watchFrontendErrors(page);
+
+	try {
+		await page.goto('stock-asset/');
+		const table = page.getByRole('table');
+		const exchangeColumn = await table.getByRole('columnheader', { name: 'Burza' })
+			.evaluate((cell: HTMLTableCellElement) => cell.cellIndex + 1);
+		const exchanges = table.locator(`tbody td:nth-child(${exchangeColumn})`);
+		await expect(exchanges.first()).toBeVisible();
+		const initialExchanges = (await exchanges.allInnerTexts()).map((value) => value.trim());
+		const exchange = initialExchanges[0];
+		const originalDocument = await page.locator('html').elementHandle();
+
+		await page.getByRole('button', { name: 'Filtry', exact: true }).click();
+		const tickerInput = page.getByRole('textbox', { name: 'Ticker' });
+		const exchangeSelect = page.getByRole('combobox', { name: 'Burza' });
+		await tickerInput.fill('No matching ticker in this grid');
+		await exchangeSelect.selectOption({ label: exchange });
+		await page.getByRole('button', { name: 'Použít filtry' }).click();
+
+		const removeExchange = page.getByRole('link', { name: 'Odebrat filtr Burza' });
+		await expect(removeExchange).toContainText(exchange);
+		await expect(table.getByRole('cell', { name: 'Nebyly nalezeny žádné výsledky' })).toBeVisible();
+		await page.getByRole('link', { name: 'Odebrat filtr Ticker' }).click();
+
+		await expect(tickerInput).toHaveValue('');
+		await expect(exchangeSelect).toHaveValue(exchange);
+		await expect(removeExchange).toBeVisible();
+		await expect(exchanges.first()).toBeVisible();
+		await expect(exchanges).toHaveText(Array(await exchanges.count()).fill(exchange));
+
+		await page.getByRole('link', { name: 'Resetovat', exact: true }).click();
+		await expect(removeExchange).toBeHidden();
+		await expect(exchangeSelect).toHaveValue('');
+		await expect(exchanges).toHaveText(initialExchanges);
+		expect(await originalDocument!.evaluate((element) => element.isConnected)).toBe(true);
+		frontendErrors.assertNoErrors();
+	} finally {
+		frontendErrors.dispose();
+	}
+});
+
 test('stock asset remembers filters, sorting and columns after editing and reloading', async ({ page }) => {
 	await login(page);
 	const frontendErrors = watchFrontendErrors(page);

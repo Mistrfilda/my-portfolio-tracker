@@ -8,6 +8,11 @@
 @plugin "@tailwindcss/forms";
 @plugin "@tailwindcss/typography";
 
+/* Dashboard cards append the 500 shade to every PHP color, including black. */
+@theme inline {
+	--color-black-500: var(--color-black);
+}
+
 /*
   The default border color has changed to `currentcolor` in Tailwind CSS v4,
   so we've added these compatibility styles to make sure everything still
@@ -34,13 +39,17 @@
 @source inline("bg-green-{50,{100..900..100},950}");
 @source inline("bg-teal-{50,{100..900..100},950}");
 @source inline("bg-yellow-{50,{100..900..100},950}");
-@source inline("bg-black-{50,{100..900..100},950}");
+@source inline("bg-black-500");
 @source inline("bg-indigo-{50,{100..900..100},950}");
 @source inline("bg-gray-{50,{100..900..100},950}");
 @source inline("bg-emerald-{50,{100..900..100},950}");
 @source inline("bg-cyan-{50,{100..900..100},950}");
 @source inline("bg-rose-{50,{100..900..100},950}");
 
+/* StockIndustryComparisonMetric and StockValuationModelState build these classes dynamically. */
+@source inline("bg-orange-50 border-orange-200 text-orange-{600,700}");
+@source inline("ring-{gray,green,orange,red}-600/20");
+@source inline("ring-{blue,gray,green,red,yellow}-700/10");
 
 /*
     Safelist - Border
@@ -50,7 +59,6 @@
 @source inline("border-green-{50,{100..900..100},950}");
 @source inline("border-teal-{50,{100..900..100},950}");
 @source inline("border-yellow-{50,{100..900..100},950}");
-@source inline("border-black-{50,{100..900..100},950}");
 @source inline("border-indigo-{50,{100..900..100},950}");
 @source inline("border-gray-{50,{100..900..100},950}");
 @source inline("border-emerald-{50,{100..900..100},950}");
@@ -65,7 +73,6 @@
 @source inline("ring-green-{50,{100..900..100},950}");
 @source inline("ring-teal-{50,{100..900..100},950}");
 @source inline("ring-yellow-{50,{100..900..100},950}");
-@source inline("ring-black-{50,{100..900..100},950}");
 @source inline("ring-indigo-{50,{100..900..100},950}");
 @source inline("ring-gray-{50,{100..900..100},950}");
 @source inline("ring-emerald-{50,{100..900..100},950}");
@@ -80,7 +87,6 @@
 @source inline("text-green-{50,{100..900..100},950}");
 @source inline("text-teal-{50,{100..900..100},950}");
 @source inline("text-yellow-{50,{100..900..100},950}");
-@source inline("text-black-{50,{100..900..100},950}");
 @source inline("text-indigo-{50,{100..900..100},950}");
 @source inline("text-gray-{50,{100..900..100},950}");
 @source inline("text-emerald-{50,{100..900..100},950}");
