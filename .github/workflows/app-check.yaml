@@ -16,11 +16,14 @@ jobs:
                 php-versions: [ '8.6' ]
         services:
             mysql:
-                image: mariadb:10.5
+                image: mariadb:13.1.2
+                command: --collation-server=utf8mb4_general_ci
                 env:
-                    MYSQL_ALLOW_EMPTY_PASSWORD: true
-                    MYSQL_DATABASE: my-portfolio-app-tracker-tests
-                options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+                    MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+                    MARIADB_DATABASE: my-portfolio-app-tracker-tests
+                options: >-
+                    --health-cmd="healthcheck.sh --connect --innodb_initialized"
+                    --health-interval=10s --health-timeout=5s --health-retries=3
                 ports:
                     - 32574:3306
         steps:
