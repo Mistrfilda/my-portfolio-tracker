@@ -64,6 +64,11 @@ class StockAiInvestmentPlanCodexBundleFactory
 				$this->promptGenerator->generateCodexTaskPrompt($snapshot),
 			);
 			$this->addJson($zip, 'schema/result.schema.json', $this->schemaFactory->createSchema($snapshot));
+			$this->addText(
+				$zip,
+				'validate-stock-json.mjs',
+				FileSystem::read(dirname(__DIR__, 2) . '/Codex/validate-stock-json.mjs'),
+			);
 			$this->addJson($zip, 'input/context.json', $this->createContextInput($snapshot));
 			$this->addJson(
 				$zip,
@@ -132,9 +137,9 @@ watchlist, completed reference analysis, instructions, and exact output schema.
    ```
 
 3. Codex must read `AGENTS.md`, research live data, and complete the work without additional input files.
-4. Wait until Codex creates `result.json`, then upload it to investment plan `%s`.
+4. Wait until Codex validates `result.json` with the bundled Node.js script, then upload it to investment plan `%s`.
 
-Keep all work in this folder and do not edit `input/`, `instructions/`, `schema/`, or `manifest.json`.
+Keep all work in this folder and do not edit `input/`, `instructions/`, `schema/`, `manifest.json`, or `validate-stock-json.mjs`.
 MARKDOWN,
 			self::START_PROMPT,
 			$plan->getId()->toString(),
@@ -163,10 +168,12 @@ MARKDOWN,
   If a candidate is unsuitable, research another qualifying company. Prior cash-reserve recommendations do not override full deployment.
   Any `stagingPlan` must commit the full budget to the selected allocations, without funds left waiting for a market correction.
 - Preserve known IDs, names, tickers, currencies, plan metadata, and the exact CZK budget.
-  Use source `new` only for a company absent from both snapshot lists.
+  Use `portfolio` for held tickers even if also on the watchlist. Only tickers absent from both lists in
+  `input/context.json` may use source `new`, which requires `"stockAssetId": null`.
 - Use Czech narrative values and English JSON keys. Use `null`, empty arrays, and explicit uncertainty rather than fabricated facts.
-- Write scratch work only under `output/`. Do not modify bundled inputs, instructions, schema, or manifest.
-- Create `result.json` in the project root only after it matches `schema/result.schema.json` and all monetary totals reconcile.
+- Write scratch work only under `output/`. Do not modify bundled inputs, instructions, schema, manifest, or validator.
+- Create `result.json` in the project root, then run `node validate-stock-json.mjs schema/result.schema.json result.json`.
+  Fix all reported errors in `result.json` and rerun the validator. The plan is complete only when validation succeeds.
 MARKDOWN,
 			self::START_PROMPT,
 		);

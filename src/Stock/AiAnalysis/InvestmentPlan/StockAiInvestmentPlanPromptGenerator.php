@@ -10,6 +10,12 @@ use Nette\Utils\Json;
 class StockAiInvestmentPlanPromptGenerator
 {
 
+	private const string ALLOCATION_IDENTITY_INSTRUCTION = 'For allocations, use source `portfolio` for held tickers '
+		. 'and `watchlist` for other watchlist tickers. '
+		. 'Copy stockAssetId, stockAssetName, stockAssetTicker, and currency exactly from the matching snapshot entry. '
+		. 'For tickers absent from both lists, use source `new` and set `"stockAssetId": null`. '
+		. 'Never invent an ID or take one from the reference analysis.';
+
 	public function __construct(private readonly StockAiInvestmentPlanSchemaFactory $schemaFactory)
 	{
 	}
@@ -52,7 +58,8 @@ class StockAiInvestmentPlanPromptGenerator
 			'Use CZK amounts with at most two decimal places. Set decision.deployment to invest_all, '
 				. 'decision.deployAmountCzk to capital.requestedAmountCzk, and decision.cashReserveCzk to 0. '
 				. 'The sum of allocationAmountCzk must equal the full requested CZK budget. '
-				. 'Estimated whole-share counts must not reduce planned allocations. Existing and watchlist identities must be preserved exactly.',
+				. 'Estimated whole-share counts must not reduce planned allocations.',
+			self::ALLOCATION_IDENTITY_INSTRUCTION,
 			...$this->createUserContextPromptSections($snapshot),
 			'Output must match this JSON Schema:',
 			Json::encode($this->schemaFactory->createSchema($snapshot), pretty: true),
@@ -75,8 +82,10 @@ class StockAiInvestmentPlanPromptGenerator
 			'Set decision.deployment to invest_all, decision.deployAmountCzk to capital.requestedAmountCzk, '
 				. 'and decision.cashReserveCzk to 0. Use CZK amounts with at most two decimal places and make the sum of '
 				. 'allocationAmountCzk equal the full requested CZK budget. Estimated whole-share counts must not reduce planned allocations.',
+			self::ALLOCATION_IDENTITY_INSTRUCTION,
 			...$this->createUserContextPromptSections($snapshot),
-			'Preserve immutable metadata and known company identities exactly, then validate the result against `schema/result.schema.json`.',
+			'Preserve immutable metadata exactly. Run `node validate-stock-json.mjs schema/result.schema.json result.json` '
+				. 'and fix any errors in result.json until validation succeeds.',
 		]);
 	}
 
@@ -110,8 +119,7 @@ class StockAiInvestmentPlanPromptGenerator
 			$sections[] = sprintf(
 				'The user explicitly wants these companies evaluated as candidates; research and compare each one, '
 					. 'but do not force a purchase of these particular companies. Choose other qualifying companies when needed '
-					. 'to invest the full budget. Use source `new` only when the company is absent from the portfolio '
-					. "and watchlist snapshots:\n- %s",
+					. "to invest the full budget.\n- %s",
 				implode("\n- ", $companies),
 			);
 		}

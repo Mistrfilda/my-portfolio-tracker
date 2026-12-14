@@ -4,12 +4,19 @@ declare(strict_types = 1);
 
 namespace App\Test\Unit\Stock\AiAnalysis\InvestmentPlan;
 
+use App\Stock\AiAnalysis\InvestmentPlan\Codex\StockAiInvestmentPlanCodexBundleFactory;
+use App\Stock\AiAnalysis\InvestmentPlan\StockAiInvestmentPlan;
+use App\Stock\AiAnalysis\InvestmentPlan\StockAiInvestmentPlanPromptGenerator;
 use App\Stock\AiAnalysis\InvestmentPlan\StockAiInvestmentPlanResponseValidator;
 use App\Stock\AiAnalysis\InvestmentPlan\StockAiInvestmentPlanSchemaFactory;
 use App\Stock\AiAnalysis\InvestmentPlan\StockAiInvestmentPlanValidationException;
+use App\Utils\TypeValidator;
+use Nette\Utils\FileSystem;
 use Nette\Utils\Json;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
+use Symfony\Component\Process\Process;
+use ZipArchive;
 
 class StockAiInvestmentPlanResponseValidatorTest extends TestCase
 {
@@ -25,6 +32,52 @@ class StockAiInvestmentPlanResponseValidatorTest extends TestCase
 		self::assertSame($snapshot['planId'], $validated->planId);
 		self::assertCount(1, $validated->allocations);
 		self::assertSame(40_000, $validated->decision['deployAmountCzk']);
+		$this->assertCodexValidation($response, $snapshot);
+	}
+
+	public function testNewCompanyRequiresNullIdInCodexAndOnImport(): void
+	{
+		$snapshot = $this->createSnapshot();
+		$response = $this->createResponse($snapshot);
+		$response['allocations'][0]['allocationAmountCzk'] = 20_000;
+		$response['allocations'][] = array_replace($response['allocations'][0], [
+			'source' => 'new',
+			'stockAssetId' => Uuid::uuid4()->toString(),
+			'stockAssetName' => 'New Corp',
+			'stockAssetTicker' => 'NEW',
+		]);
+
+		$this->assertValidationError(
+			$response,
+			$snapshot,
+			'allocations[1].stockAssetId must be null for a newly researched company.',
+		);
+
+		$response['allocations'][1]['stockAssetId'] = null;
+		$validated = $this->createValidator()->validate(Json::encode($response), $snapshot);
+		self::assertNull($validated->allocations[1]['stockAssetId']);
+		$this->assertCodexValidation($response, $snapshot);
+	}
+
+	public function testWatchlistTickerCannotBeReportedAsNew(): void
+	{
+		$snapshot = $this->createSnapshot();
+		$response = $this->createResponse($snapshot);
+		$response['allocations'][0]['source'] = 'new';
+		$response['allocations'][0]['stockAssetId'] = null;
+		$response['allocations'][0]['stockAssetTicker'] = ' watch ';
+
+		$this->assertValidationError($response, $snapshot, 'source cannot be new because the ticker exists');
+	}
+
+	public function testPortfolioTakesPrecedenceOverWatchlist(): void
+	{
+		$snapshot = $this->createSnapshot();
+		$snapshot['watchlist'][] = $snapshot['portfolio'][0];
+		$response = $this->createResponse($snapshot);
+		$response['allocations'][0]['source'] = 'watchlist';
+
+		$this->assertValidationError($response, $snapshot, 'must use source portfolio');
 	}
 
 	public function testChangedPortfolioIdentityIsRejected(): void
@@ -54,6 +107,24 @@ class StockAiInvestmentPlanResponseValidatorTest extends TestCase
 		$this->assertValidationError($response, $snapshot, 'requires strong or acceptable dividend safety');
 	}
 
+	public function testInsufficientDataIsRejected(): void
+	{
+		$snapshot = $this->createSnapshot();
+		$response = $this->createResponse($snapshot);
+		$response['allocations'][0]['dataQuality']['status'] = 'insufficient';
+
+		$this->assertValidationError($response, $snapshot, 'dataQuality.status is insufficient');
+	}
+
+	public function testZeroPriceViolatesExclusiveMinimum(): void
+	{
+		$snapshot = $this->createSnapshot();
+		$response = $this->createResponse($snapshot);
+		$response['allocations'][0]['priceUsed'] = 0;
+
+		$this->assertValidationError($response, $snapshot, 'allocations[0].priceUsed');
+	}
+
 	public function testHoldingEntireBudgetInCashIsValid(): void
 	{
 		$snapshot = $this->createSnapshot();
@@ -68,6 +139,7 @@ class StockAiInvestmentPlanResponseValidatorTest extends TestCase
 
 		self::assertSame('hold_cash', $validated->decision['deployment']);
 		self::assertSame([], $validated->allocations);
+		$this->assertCodexValidation($response, $snapshot);
 	}
 
 	public function testDuplicateTickerIsRejected(): void
@@ -197,6 +269,49 @@ class StockAiInvestmentPlanResponseValidatorTest extends TestCase
 			self::fail('The invalid investment plan response must be rejected.');
 		} catch (StockAiInvestmentPlanValidationException $exception) {
 			self::assertStringContainsString($expectedMessage, implode('\n', $exception->getErrors()));
+		}
+
+		$this->assertCodexValidation($response, $snapshot, $expectedMessage);
+	}
+
+	/**
+	 * @param array<string, mixed> $response
+	 * @param array<string, mixed> $snapshot
+	 */
+	private function assertCodexValidation(array $response, array $snapshot, string|null $expectedError = null): void
+	{
+		$tempDir = sys_get_temp_dir() . '/stock-ai-plan-validator-' . bin2hex(random_bytes(8));
+		$schemaFactory = new StockAiInvestmentPlanSchemaFactory();
+		$factory = new StockAiInvestmentPlanCodexBundleFactory(
+			new StockAiInvestmentPlanPromptGenerator($schemaFactory),
+			$schemaFactory,
+			$tempDir,
+		);
+		$plan = $this->createStub(StockAiInvestmentPlan::class);
+		$plan->method('canImportCodexResponse')->willReturn(true);
+		$plan->method('getId')->willReturn(Uuid::fromString(TypeValidator::validateString($snapshot['planId'])));
+		$plan->method('getInputSnapshot')->willReturn($snapshot);
+
+		try {
+			$bundle = $factory->create($plan);
+			$zip = new ZipArchive();
+			self::assertTrue($zip->open($bundle->filePath));
+			$directory = $tempDir . '/extracted';
+			self::assertTrue($zip->extractTo($directory));
+			$zip->close();
+			FileSystem::write($directory . '/result.json', Json::encode($response));
+			$process = new Process([
+				'node',
+				'validate-stock-json.mjs',
+				'schema/result.schema.json',
+				'result.json',
+			], $directory);
+			self::assertSame($expectedError === null ? 0 : 1, $process->run(), $process->getErrorOutput());
+			if ($expectedError !== null) {
+				self::assertStringContainsString($expectedError, $process->getErrorOutput());
+			}
+		} finally {
+			FileSystem::delete($tempDir);
 		}
 	}
 

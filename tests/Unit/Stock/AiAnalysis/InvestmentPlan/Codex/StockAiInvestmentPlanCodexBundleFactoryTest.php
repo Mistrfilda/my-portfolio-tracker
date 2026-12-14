@@ -91,9 +91,19 @@ class StockAiInvestmentPlanCodexBundleFactoryTest extends TestCase
 			self::assertNotFalse($zip->locateName('instructions/system.md'));
 			self::assertNotFalse($zip->locateName('instructions/task.md'));
 			self::assertNotFalse($zip->locateName('schema/result.schema.json'));
+			self::assertNotFalse($zip->locateName('validate-stock-json.mjs'));
 			self::assertNotFalse($zip->locateName('input/context.json'));
 			self::assertNotFalse($zip->locateName('input/reference-analysis.json'));
 			self::assertFalse($zip->locateName('result.json'));
+			foreach (['AGENTS.md', 'instructions/task.md'] as $path) {
+				$instructions = (string) $zip->getFromName($path);
+				self::assertStringContainsString('"stockAssetId": null', $instructions);
+				self::assertStringContainsString(
+					'node validate-stock-json.mjs schema/result.schema.json result.json',
+					$instructions,
+				);
+			}
+
 			$context = Json::decode((string) $zip->getFromName('input/context.json'), forceArrays: true);
 			self::assertIsArray($context);
 			self::assertSame($snapshot['userContext'], $context['userContext']);

@@ -26,7 +26,9 @@ The validator preserves these invariants:
 
 ## Codex bundle and import
 
-`InvestmentPlan/Codex/StockAiInvestmentPlanCodexBundleFactory` exports an unprocessed plan with instructions, `schema/result.schema.json`, `input/context.json`, `input/reference-analysis.json`, a manifest, and an empty `output/` directory. Preserve the investment-plan bundle contract; it does not use the V2 per-company bundle layout.
+`InvestmentPlan/Codex/StockAiInvestmentPlanCodexBundleFactory` exports an unprocessed plan with instructions, `schema/result.schema.json`, `input/context.json`, `input/reference-analysis.json`, a manifest, the shared `validate-stock-json.mjs`, and an empty `output/` directory. The plan retains its own bundle layout.
+
+Codex runs `node validate-stock-json.mjs schema/result.schema.json result.json` before handing off the result. The script recognizes the plan by `planId` in the manifest and checks allocations against the portfolio and watchlist in `input/context.json`. Keep these checks in sync with the PHP import rules and test both validators against the same examples.
 
 `InvestmentPlan/UI/StockAiInvestmentPlanCodexResultFormFactory` imports the result JSON with a 2 MiB upload limit. `StockAiInvestmentPlanFacade::processCodexResponse()` validates against the stored snapshot, then takes a pessimistic plan lock in a transaction, rechecks `canImportCodexResponse()`, enriches the validated response through the calculator, and completes the plan with source `CODEX`. Preserve the raw response and processed timestamp and reject repeated completion.
 

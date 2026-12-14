@@ -91,6 +91,9 @@ function validate(nodeSchema, value, pointer = '$') {
     if (nodeSchema.minimum !== undefined && value < nodeSchema.minimum) {
       errors.push(`${pointer}: below minimum ${nodeSchema.minimum}`);
     }
+    if (nodeSchema.exclusiveMinimum === true && value === nodeSchema.minimum) {
+      errors.push(`${pointer}: must be greater than ${nodeSchema.minimum}`);
+    }
     if (nodeSchema.maximum !== undefined && value > nodeSchema.maximum) {
       errors.push(`${pointer}: above maximum ${nodeSchema.maximum}`);
     }
@@ -138,7 +141,10 @@ function validateCompany(item, expected, pointer) {
 		}
 	}
 
-	const valuation = item.valuation;
+	validateValuation(item.valuation, expected.currency, pointer, item.dataQuality.status === 'insufficient');
+}
+
+function validateValuation(valuation, expectedCurrency, pointer, insufficientData = false) {
 	const values = ['fairValueLow', 'fairValueBase', 'fairValueHigh', 'currency', 'method']
 		.map((key) => valuation[key]);
 	const nonNullCount = values.filter((value) => value !== null).length;
@@ -158,17 +164,93 @@ function validateCompany(item, expected, pointer) {
 	if (low <= 0 || base <= 0 || high <= 0 || low > base || base > high) {
 		errors.push(`${pointer}.valuation: must satisfy 0 < low <= base <= high`);
 	}
-	if (typeof expected.currency === 'string' && currency !== expected.currency) {
-		errors.push(`${pointer}.valuation.currency: must equal ${expected.currency}`);
+	if (typeof expectedCurrency === 'string' && currency !== expectedCurrency) {
+		errors.push(`${pointer}.valuation.currency: must equal ${expectedCurrency}`);
 	}
-	if (item.dataQuality.status === 'insufficient') {
+	if (insufficientData) {
 		errors.push(`${pointer}.valuation: value fields must be null when dataQuality.status is insufficient`);
+	}
+}
+
+function validateAllocationIdentity(item, ticker, context, pointer) {
+	const matchesTicker = (stock) => stock.stockAssetTicker.trim().toUpperCase() === ticker;
+	const held = context.portfolio.some(matchesTicker);
+	if (item.source === 'new') {
+		if (item.stockAssetId !== null) {
+			errors.push(`${pointer}.stockAssetId must be null for a newly researched company.`);
+		}
+		if (held || context.watchlist.some(matchesTicker)) {
+			errors.push(`${pointer} source cannot be new because the ticker exists in the snapshot.`);
+		}
+		return;
+	}
+
+	const expected = context[item.source].find((stock) => stock.stockAssetId === item.stockAssetId);
+	if (!expected || item.stockAssetId === null) {
+		errors.push(`${pointer} contains an unexpected stockAssetId for source ${item.source}.`);
+		return;
+	}
+	if (item.source === 'watchlist' && held) {
+		errors.push(`${pointer} must use source portfolio because this ticker is already held.`);
+	}
+	for (const key of ['stockAssetName', 'stockAssetTicker', 'currency']) {
+		if (item[key] !== expected[key]) {
+			errors.push(`${pointer}.${key} must match the immutable input snapshot.`);
+		}
+	}
+}
+
+function validateInvestmentPlan(manifest, context) {
+	for (const key of ['schemaVersion', 'planId', 'analysisAsOf']) {
+		if (data[key] !== manifest[key]) errors.push(`$.${key}: must match manifest.json`);
+	}
+
+	const { deployment, deployAmountCzk, cashReserveCzk } = data.decision;
+	const moneyToleranceCzk = 1;
+	if (Math.abs(deployAmountCzk + cashReserveCzk - manifest.requestedAmountCzk) > moneyToleranceCzk) {
+		errors.push('decision.deployAmountCzk plus decision.cashReserveCzk must equal the immutable CZK budget.');
+	}
+
+	let total = 0;
+	const seenTickers = new Set();
+	data.allocations.forEach((item, index) => {
+		const pointer = `$.allocations[${index}]`;
+		const ticker = item.stockAssetTicker.trim().toUpperCase();
+		total += item.allocationAmountCzk;
+		if (seenTickers.has(ticker)) errors.push(`${pointer} duplicates ticker ${ticker}.`);
+		seenTickers.add(ticker);
+		validateAllocationIdentity(item, ticker, context, pointer);
+		if (item.dataQuality.status === 'insufficient') {
+			errors.push(`${pointer} cannot allocate capital when dataQuality.status is insufficient.`);
+		}
+		if (!['strong', 'acceptable'].includes(item.dividendSafety.status)) {
+			errors.push(`${pointer} requires strong or acceptable dividend safety.`);
+		}
+		validateValuation(item.valuation, item.currency, pointer);
+	});
+
+	if (Math.abs(total - deployAmountCzk) > moneyToleranceCzk) {
+		errors.push('The allocation total must equal decision.deployAmountCzk.');
+	}
+	if (deployment === 'hold_cash' && (deployAmountCzk > moneyToleranceCzk || data.allocations.length > 0)) {
+		errors.push('hold_cash requires a zero deployment and no allocations.');
+	}
+	if (deployment === 'invest_all' && (deployAmountCzk <= 0 || cashReserveCzk > moneyToleranceCzk)) {
+		errors.push('invest_all requires a positive deployment and no material cash reserve.');
+	}
+	if (deployment === 'invest_part' && (deployAmountCzk <= moneyToleranceCzk || cashReserveCzk <= moneyToleranceCzk)) {
+		errors.push('invest_part requires both a positive deployment and a positive cash reserve.');
 	}
 }
 
 function validateBusinessRules() {
 	const bundleDirectory = dirname(fileURLToPath(import.meta.url));
 	const manifest = readJson(join(bundleDirectory, 'manifest.json'));
+	if (Object.hasOwn(manifest, 'planId')) {
+		validateInvestmentPlan(manifest, readJson(join(bundleDirectory, 'input', 'context.json')));
+		return;
+	}
+
 	const fullResult = Object.hasOwn(schema.properties ?? {}, 'schemaVersion');
 	if (fullResult) {
 		for (const key of ['schemaVersion', 'runId', 'analysisAsOf']) {
