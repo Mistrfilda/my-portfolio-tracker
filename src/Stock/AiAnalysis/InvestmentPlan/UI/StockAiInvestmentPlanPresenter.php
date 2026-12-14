@@ -43,7 +43,7 @@ class StockAiInvestmentPlanPresenter extends BaseAdminPresenter
 
 	public function renderDefault(): void
 	{
-		$this->template->heading = 'AI investiční plán';
+		$this->template->heading = 'AI investiční plány';
 		$this->template->plan = null;
 	}
 
@@ -136,7 +136,7 @@ class StockAiInvestmentPlanPresenter extends BaseAdminPresenter
 
 	private function prepareDetailTemplate(StockAiInvestmentPlan $plan, bool $pdfExport = false): void
 	{
-		$this->template->heading = $pdfExport ? null : 'Detail AI investičního plánu';
+		$this->template->heading = $pdfExport ? null : 'AI investiční plán';
 		$this->template->plan = $plan;
 		$this->template->pdfExport = $pdfExport;
 		$this->template->generatedPromptForDisplay = $this->investmentPlanFacade

@@ -71,13 +71,8 @@ class MenuBuilder
 					['StockAssetDetail'],
 				),
 				new MenuItem('StockAssetClosedPositionDetail', 'default', SvgIcon::ADJUSTMENTS, 'Zavřené pozice'),
-				new MenuItem(
-					'StockAiAnalysis',
-					'default',
-					SvgIcon::MAGNIFYING_GLASS,
-					'AI analýza',
-					['StockAiInvestmentPlan'],
-				),
+				new MenuItem('StockAiAnalysis', 'default', SvgIcon::MAGNIFYING_GLASS, 'AI analýza'),
+				new MenuItem('StockAiInvestmentPlan', 'default', SvgIcon::BRIEFCASE, 'AI investiční plány'),
 			]),
 			new MenuGroup('Dividendy', SvgIcon::ARROW_TRENDING_UP, [
 				new MenuItem(

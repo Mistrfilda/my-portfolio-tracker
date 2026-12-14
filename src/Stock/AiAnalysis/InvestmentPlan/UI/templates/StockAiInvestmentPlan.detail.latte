@@ -1,278 +1,421 @@
 {templateType App\Stock\AiAnalysis\InvestmentPlan\UI\StockAiInvestmentPlanTemplate}
 
 {block #headingButtons}
-	{if !$pdfExport && $plan !== null && $plan->getProcessedAt() !== null}
-		<a n:href="downloadPdf, id: $plan->getId()->toString()" class="inline-flex items-center gap-2 rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
-			{renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN->value, ['class' => 'h-5 w-5']}
-			Stáhnout PDF
+	{if !$pdfExport && $plan !== null}
+		<a n:href="default" class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 shadow-xs hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+			{renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN->value, ['class' => 'size-4 rotate-90', 'aria-hidden' => 'true']}
+			Všechny plány
 		</a>
+		{if $plan->getProcessedAt() !== null}
+			<a n:href="downloadPdf, id: $plan->getId()->toString()" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+				{renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN_TRAY->value, ['class' => 'size-4', 'aria-hidden' => 'true']}
+				Stáhnout PDF
+			</a>
+		{/if}
 	{/if}
 {/block}
 
 {block #content}
-	<div n:if="!$pdfExport" class="mb-6 flex flex-wrap items-center justify-between gap-3">
-		<a n:href="default" class="inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-800">
-			← Zpět na investiční plány
-		</a>
-		{if $plan !== null}
-			<a n:href="StockAiAnalysis:detail, id: $plan->getReferenceAnalysisRun()->getId()->toString()" class="inline-flex items-center text-sm font-semibold text-gray-600 hover:text-gray-900">
-				Otevřít referenční analýzu
-			</a>
-		{/if}
-	</div>
-
 	{if $plan !== null}
-		<section aria-labelledby="capital-summary" class="mb-6 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-900/5">
-			<div class="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-				<div>
-					<h2 id="capital-summary" class="text-base font-semibold text-gray-900">Kapitál a výchozí portfolio</h2>
-					<p class="mt-1 text-sm text-gray-500">Hodnoty jsou neměnným snapshotem z {$plan->getCreatedAt()|datetimeFormat:App\Utils\Datetime\DatetimeConst::SYSTEM_DATETIME_FORMAT}.</p>
-				</div>
-				{if $plan->getProcessedAt() !== null}
-					<span class="inline-flex w-fit items-center rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
-						Zpracováno v Codexu
-					</span>
-				{else}
-					<span class="inline-flex w-fit items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">
-						Čeká na výsledek z Codexu
-					</span>
-				{/if}
-			</div>
-			<dl class="grid grid-cols-1 divide-y divide-gray-100 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
-				<div class="px-5 py-5 sm:px-6">
-					<dt class="text-sm font-medium text-gray-500">Částka k investování</dt>
-					<dd class="mt-2 text-2xl font-semibold tracking-tight text-gray-900">{$plan->getRequestedAmount()|assetPriceFormat}</dd>
-					{if $plan->getRequestedAmount()->getCurrency() !== App\Currency\CurrencyEnum::CZK}
-						<p class="mt-1 text-xs text-gray-500">{$plan->getRequestedAmountInCzk()|assetPriceFormat}</p>
+		{var $decision = $plan->getDecision()}
+		{var $allocations = $plan->getAllocations()}
+		{var $colors = ['bg-blue-600', 'bg-teal-500', 'bg-violet-500']}
+		{var $sourceLabels = ['portfolio' => 'Portfolio', 'watchlist' => 'Watchlist', 'new' => 'Nová akcie']}
+		{var $reference = $plan->getReferenceAnalysisRun()}
+
+		<section aria-labelledby="plan-decision" class="mb-6 rounded-xl border border-gray-200 bg-white shadow-xs">
+			<div class="grid xl:grid-cols-[1.25fr_1fr] xl:grid-rows-[auto_1fr]">
+				<div class="min-w-0 px-5 pt-5 sm:px-6 sm:pt-6">
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium text-gray-500">
+						{if $plan->getProcessedAt() !== null}
+							<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">
+								{renderSvg App\UI\Icon\SvgIcon::CHECK_CIRCLE->value, ['class' => 'size-4', 'aria-hidden' => 'true']}
+								Zpracováno{if $plan->getProcessingSource() !== null} · {$plan->getProcessingSource()->getLabel()}{/if}
+							</span>
+						{else}
+							<span class="rounded-full bg-amber-50 px-2.5 py-1 text-amber-800">Čeká na výsledek z Codexu</span>
+						{/if}
+						Vytvořeno {$plan->getCreatedAt()|datetimeFormat:App\Utils\Datetime\DatetimeConst::SYSTEM_DATETIME_FORMAT_WITHOUT_SECONDS}
+					</div>
+					{if $plan->getProcessedAt() !== null}
+						<div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+							<h2 id="plan-decision" class="text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">
+								{if $decision['deployment'] === 'invest_all'}Investovat celou částku{elseif $decision['deployment'] === 'invest_part'}Investovat část rozpočtu{else}Ponechat v hotovosti{/if}
+							</h2>
+							<span n:class="'rounded-md px-2 py-1 text-xs font-medium',
+								$decision['confidence'] === 'low' ? 'bg-amber-50 text-amber-800' : 'bg-gray-100 text-gray-700'">
+								{if $decision['confidence'] === 'high'}Vysoká{elseif $decision['confidence'] === 'medium'}Střední{else}Nízká{/if} jistota
+							</span>
+						</div>
+					{else}
+						<h2 id="plan-decision" class="mt-4 text-xl font-semibold text-gray-900">Plán je připravený ke zpracování</h2>
 					{/if}
 				</div>
-				<div class="px-5 py-5 sm:px-6">
-					<dt class="text-sm font-medium text-gray-500">Hodnota akciového portfolia</dt>
-					<dd class="mt-2 text-2xl font-semibold tracking-tight text-gray-900">{$plan->getPortfolioValue()|assetPriceFormat}</dd>
-					<p class="mt-1 text-xs text-gray-500">Pouze aktuálně otevřené akciové pozice</p>
+				<div class="min-w-0 px-5 pt-3 pb-5 text-sm leading-6 text-pretty wrap-anywhere text-gray-700 sm:px-6 sm:pb-6 xl:row-start-2">
+					{if $plan->getProcessedAt() === null}
+						<p>Stáhněte zadání pro Codex a nahrajte sem jeho výsledek. Plán vychází z hodnot portfolia v okamžiku vytvoření.</p>
+					{else}
+						{var $longSummary = !$pdfExport && mb_strlen($decision['summary']) > 500}
+						<details n:tag-if="$longSummary" class="group">
+							<summary n:if="$longSummary" class="cursor-pointer list-none focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
+								<span class="mb-1 block group-open:hidden">{$decision['summary']|truncate:320}</span>
+								<span class="inline-flex items-center gap-1 font-medium text-blue-600 hover:text-blue-800">
+									<span class="group-open:hidden">Celé zdůvodnění</span>
+									<span class="hidden group-open:inline">Zkrátit zdůvodnění</span>
+									{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 transition-transform group-open:rotate-180', 'aria-hidden' => 'true']}
+								</span>
+							</summary>
+							<p>{$decision['summary']}</p>
+						</details>
+					{/if}
 				</div>
-				<div class="px-5 py-5 sm:px-6">
-					<dt class="text-sm font-medium text-gray-500">Podíl vůči dnešnímu portfoliu</dt>
-					<dd class="mt-2 text-2xl font-semibold tracking-tight text-blue-700">{$plan->getRequestedAmountToPortfolioPercent()|percentage}</dd>
-					<p class="mt-1 text-xs text-gray-500">částka ÷ současná hodnota</p>
+
+				<div class="row-start-2 mt-4 flex min-w-0 flex-col justify-center border-y border-gray-100 bg-slate-50/80 px-5 py-4 sm:px-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:rounded-tr-xl xl:border-y-0 xl:border-l">
+					<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+						<h3 class="text-sm font-medium text-gray-600">Rozpočet</h3>
+						<p class="text-2xl font-semibold tracking-tight text-gray-900 tabular-nums">{$plan->getRequestedAmountInCzk()|assetPriceFormat}</p>
+					</div>
+					{if $plan->getRequestedAmount()->getCurrency() !== App\Currency\CurrencyEnum::CZK}
+						<p class="mt-1 text-right text-sm text-gray-600">Zadáno {$plan->getRequestedAmount()|assetPriceFormat}</p>
+					{/if}
+					{if $plan->getProcessedAt() !== null}
+						<div aria-hidden="true" class="mt-4 flex h-4 gap-0.5 overflow-hidden rounded-md">
+							{foreach $allocations as $index => $allocation}
+								<span class="basis-0 {$colors[$index]}" style="flex-grow: {round($allocation['allocationAmountCzk'] * 100)}"></span>
+							{/foreach}
+							<span n:if="$decision['cashReserveCzk'] > 0" class="basis-0 bg-slate-400" style="flex-grow: {round($decision['cashReserveCzk'] * 100)}"></span>
+						</div>
+						<ul class="mt-4 space-y-3 text-sm tabular-nums">
+							{foreach $allocations as $index => $allocation}
+								<li class="flex flex-wrap items-center gap-x-3 gap-y-1">
+									<span class="flex min-w-0 flex-1 items-center gap-2 font-medium text-gray-900">
+										<span class="size-2.5 shrink-0 rounded-full {$colors[$index]}"></span>
+										<span class="wrap-anywhere">{$allocation['stockAssetName']}</span>
+									</span>
+									<span class="text-gray-500">{$allocation['calculated']['allocationPercentOfBudget']|percentage}</span>
+									<span class="min-w-24 text-right font-semibold text-gray-900">{$allocation['allocationAmountCzk']|currency:App\Currency\CurrencyEnum::CZK}</span>
+								</li>
+							{/foreach}
+							{if $decision['cashReserveCzk'] > 0}
+								<li class="flex flex-wrap items-center gap-x-3 gap-y-1">
+									<span class="flex flex-1 items-center gap-2 font-medium text-gray-900"><span class="size-2.5 rounded-full bg-slate-400"></span>Hotovost</span>
+									<span class="text-gray-500">{$decision['cashReserveCzk']|ruleOfThree:$plan->getRequestedAmountInCzk()->getPrice()|percentage}</span>
+									<span class="min-w-24 text-right font-semibold text-gray-900">{$decision['cashReserveCzk']|currency:App\Currency\CurrencyEnum::CZK}</span>
+								</li>
+								<li class="flex items-center justify-between gap-2 border-t border-gray-200 pt-3 font-semibold text-gray-900">
+									<span>Celkem investovat</span>
+									<span>{$decision['deployAmountCzk']|currency:App\Currency\CurrencyEnum::CZK}</span>
+								</li>
+							{/if}
+						</ul>
+					{/if}
 				</div>
-				<div class="px-5 py-5 sm:px-6">
-					<dt class="text-sm font-medium text-gray-500">Podíl po vložení částky</dt>
-					<dd class="mt-2 text-2xl font-semibold tracking-tight text-gray-900">{$plan->getRequestedAmountToProjectedPortfolioPercent()|percentage}</dd>
-					<p class="mt-1 text-xs text-gray-500">částka ÷ portfolio po investici</p>
+			</div>
+
+			<dl class="grid grid-cols-2 gap-4 border-t border-gray-200 px-5 py-4 text-sm sm:px-6 md:grid-cols-4">
+				<div>
+					<dt class="text-xs font-medium text-gray-500">Výchozí portfolio</dt>
+					<dd class="mt-1 font-semibold text-gray-900">{$plan->getPortfolioValue()|assetPriceFormat}</dd>
+				</div>
+				<div>
+					<dt class="text-xs font-medium text-gray-500">Rozpočet vůči portfoliu</dt>
+					<dd class="mt-1 font-semibold text-gray-900">{$plan->getRequestedAmountToPortfolioPercent()|percentage}</dd>
+				</div>
+				<div>
+					<dt class="text-xs font-medium text-gray-500">Podíl po plném vkladu</dt>
+					<dd class="mt-1 font-semibold text-gray-900">{$plan->getRequestedAmountToProjectedPortfolioPercent()|percentage}</dd>
+				</div>
+				<div>
+					<dt class="text-xs font-medium text-gray-500">Výchozí analýza</dt>
+					<dd class="mt-1 font-semibold text-gray-900">
+						<a n:tag-if="!$pdfExport" n:href="StockAiAnalysis:detail, id: $reference->getId()->toString()" class="inline-flex items-center gap-1 text-blue-600 hover:underline">
+							{$reference->getProcessedAt()|dateFormat}
+							{if !$pdfExport}{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-3 -rotate-90', 'aria-hidden' => 'true']}{/if}
+						</a>
+					</dd>
 				</div>
 			</dl>
 		</section>
 
 		{if $plan->getProcessedAt() === null}
-			<section aria-labelledby="codex-workflow" class="mb-6 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-sky-200">
-				<div class="border-b border-sky-100 bg-sky-50 px-5 py-4 sm:px-6">
-					<h2 id="codex-workflow" class="text-base font-semibold text-sky-900">Zpracování investičního plánu v Codexu</h2>
-					<p class="mt-1 max-w-3xl text-sm leading-6 text-sky-800">ZIP už obsahuje aktuální data, investiční profil, referenční analýzu i validační schéma.</p>
-				</div>
+			<section aria-labelledby="codex-workflow" class="mb-6 rounded-xl border border-gray-200 bg-white shadow-xs">
+				<h2 id="codex-workflow" class="border-b border-gray-100 px-5 py-4 text-lg font-semibold text-gray-900 sm:px-6">Zpracování v Codexu</h2>
 				<ol class="divide-y divide-gray-100">
-					<li class="flex gap-4 px-5 py-5 sm:px-6">
-						<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-800">1</span>
-						<div>
-							<h3 class="text-sm font-semibold text-gray-900">Stáhnout a rozbalit Codex projekt</h3>
-							<p class="mt-1 text-sm leading-6 text-gray-600">Vstupy jsou snapshotem a po vytvoření plánu se už nemění.</p>
-							<a n:href="downloadCodexBundle, id: $plan->getId()->toString()" class="mt-3 inline-flex items-center rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-sky-700">
-								Stáhnout Codex projekt
+					<li class="flex gap-4 p-5 sm:p-6">
+						<span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-700">1</span>
+						<div class="flex flex-1 flex-col items-start gap-3 md:flex-row md:items-center md:justify-between">
+							<div>
+								<h3 class="font-semibold text-gray-900">Stáhněte a rozbalte projekt</h3>
+								<p class="mt-1 text-sm leading-6 text-gray-600">ZIP obsahuje data portfolia, profil investora, výchozí analýzu a schéma výsledku.</p>
+							</div>
+							<a n:href="downloadCodexBundle, id: $plan->getId()->toString()" class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 shadow-xs hover:bg-gray-50">
+								{renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN_TRAY->value, ['class' => 'size-4', 'aria-hidden' => 'true']}
+								Stáhnout ZIP
 							</a>
 						</div>
 					</li>
-					<li class="flex gap-4 px-5 py-5 sm:px-6">
-						<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-800">2</span>
+					<li class="flex gap-4 p-5 sm:p-6">
+						<span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-700">2</span>
 						<div class="min-w-0 flex-1">
-							<h3 class="text-sm font-semibold text-gray-900">Otevřít složku v Codexu a spustit analýzu</h3>
-							<p class="mt-1 text-sm leading-6 text-gray-600">Povolte webové vyhledávání a pošlete přesně tuto zprávu:</p>
-							<pre class="mt-3 overflow-x-auto rounded-md bg-gray-900 px-4 py-3 text-sm text-gray-100"><code>{$codexStartPrompt}</code></pre>
+							<h3 class="font-semibold text-gray-900">Otevřete složku v Codexu</h3>
+							<p class="mt-1 text-sm leading-6 text-gray-600">Povolte webové vyhledávání a pošlete následující zprávu.</p>
+							<pre class="mt-3 rounded-lg bg-slate-900 px-4 py-3 text-sm whitespace-pre-wrap text-white select-all"><code>{$codexStartPrompt}</code></pre>
 						</div>
 					</li>
-					<li class="flex gap-4 px-5 py-5 sm:px-6">
-						<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-800">3</span>
+					<li class="flex gap-4 p-5 sm:p-6">
+						<span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-700">3</span>
 						<div class="min-w-0 flex-1">
-							<h3 class="text-sm font-semibold text-gray-900">Nahrát hotový result.json</h3>
-							<p class="mt-1 text-sm leading-6 text-gray-600">Při importu se ověří schéma, rozpočet, identity akcií, bezpečnost dividend i valuace.</p>
-							<div class="mt-4 max-w-2xl">{control codexResultForm}</div>
+							<h3 class="font-semibold text-gray-900">Nahrajte soubor result.json</h3>
+							<p class="mt-1 text-sm leading-6 text-gray-600">Výsledek z Codexu může mít nejvýše 2 MiB. Při importu se zkontroluje rozpočet, výběr akcií, dividendy a ocenění.</p>
+							<form n:name="codexResultForm" class="mt-4">
+								<div n:if="$form->hasErrors()" role="alert" class="mb-4 space-y-1 rounded-lg bg-red-50 px-4 py-3 text-sm wrap-anywhere text-red-800">
+									{foreach $form->getErrors() as $error}<p>{$error}</p>{/foreach}
+								</div>
+								<div class="flex flex-col gap-3 md:flex-row md:items-center">
+									{label resultFile class => 'sr-only' /}
+									<input n:name="resultFile" accept=".json,application/json" class="block min-w-0 flex-1 text-sm text-gray-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-blue-700 hover:file:bg-blue-100">
+									<button n:name="submit" class="cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Importovat výsledek</button>
+								</div>
+							</form>
 						</div>
 					</li>
 				</ol>
 			</section>
 
-			<details class="mb-6 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-900/5">
-				<summary class="cursor-pointer px-5 py-4 text-sm font-semibold text-gray-900 sm:px-6">Zobrazit úplný vygenerovaný prompt</summary>
-				<div class="border-t border-gray-100 px-5 py-5 sm:px-6">
-					<pre class="max-h-[36rem] overflow-auto whitespace-pre-wrap rounded-lg bg-gray-50 p-4 text-xs leading-5 text-gray-800">{$generatedPromptForDisplay}</pre>
-				</div>
+			<details class="group rounded-xl border border-gray-200 bg-white shadow-xs">
+				<summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-gray-900 sm:px-6 [&::-webkit-details-marker]:hidden">
+					Úplné zadání pro Codex
+					{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 text-gray-500 transition-transform group-open:rotate-180', 'aria-hidden' => 'true']}
+				</summary>
+				<pre class="max-h-[36rem] overflow-auto border-t border-gray-100 p-5 text-xs leading-5 whitespace-pre-wrap text-gray-800 sm:p-6">{$generatedPromptForDisplay}</pre>
 			</details>
 		{else}
-			{var $decision = $plan->getDecision()}
-			{var $allocations = $plan->getAllocations()}
-			{var $portfolioImpact = $plan->getPortfolioImpact()}
-
-			<section aria-labelledby="plan-decision" class="mb-6 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-900/5">
-				<div class="border-b border-gray-100 px-5 py-4 sm:px-6">
-					<div class="flex flex-wrap items-center justify-between gap-3">
-						<h2 id="plan-decision" class="text-base font-semibold text-gray-900">Rozhodnutí</h2>
-						<span class="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20">
-							Jistota: {$decision['confidence']}
-						</span>
-					</div>
-				</div>
-				<div class="px-5 py-5 sm:px-6">
-					<p class="text-base leading-7 text-gray-800">{$decision['summary']}</p>
-					<dl class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-						<div class="rounded-lg bg-gray-50 p-4">
-							<dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Strategie nasazení</dt>
-							<dd class="mt-2 text-lg font-semibold text-gray-900">
-								{if $decision['deployment'] === 'invest_all'}Investovat vše{elseif $decision['deployment'] === 'invest_part'}Investovat část{else}Ponechat hotovost{/if}
-							</dd>
-						</div>
-						<div class="rounded-lg bg-green-50 p-4">
-							<dt class="text-xs font-medium uppercase tracking-wide text-green-700">Investovat</dt>
-							<dd class="mt-2 text-lg font-semibold text-green-900">{$decision['deployAmountCzk']|currency:App\Currency\CurrencyEnum::CZK}</dd>
-						</div>
-						<div class="rounded-lg bg-amber-50 p-4">
-							<dt class="text-xs font-medium uppercase tracking-wide text-amber-700">Ponechat v hotovosti</dt>
-							<dd class="mt-2 text-lg font-semibold text-amber-900">{$decision['cashReserveCzk']|currency:App\Currency\CurrencyEnum::CZK}</dd>
-						</div>
-					</dl>
+			<section aria-labelledby="plan-allocations" class="mb-6">
+				<h2 id="plan-allocations" class="mb-3 text-lg font-semibold text-gray-900">Doporučené nákupy</h2>
+				<div class="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white shadow-xs">
+					{if $allocations === []}
+						<p class="p-5 text-sm leading-6 text-gray-700 sm:p-6">Plán nepočítá s nákupem akcií. Celá částka zůstává v hotovosti.</p>
+					{/if}
+					{foreach $allocations as $index => $allocation}
+						{var $dividend = $allocation['dividendSafety']}
+						{var $calculated = $allocation['calculated']}
+						<details n:attr="open: $pdfExport" class="group first:rounded-t-xl last:rounded-b-xl">
+							<summary class="flex cursor-pointer list-none items-center gap-3 rounded-[inherit] px-5 py-5 hover:bg-slate-50 focus-visible:outline-blue-600 sm:px-6 [&::-webkit-details-marker]:hidden">
+								<span class="grid min-w-0 flex-1 grid-cols-2 items-center gap-4 xl:grid-cols-[1.6fr_0.75fr_1fr_0.9fr_1.2fr]">
+									<span class="col-span-2 flex min-w-0 items-start gap-3 xl:col-span-1">
+										<span class="mt-1.5 size-3 shrink-0 rounded-full {$colors[$index]}"></span>
+										<span class="min-w-0 wrap-anywhere">
+											<span class="block font-semibold text-gray-900">{$allocation['stockAssetName']}</span>
+											<span class="mt-1 block text-xs text-gray-500">{$allocation['stockAssetTicker']} · {$sourceLabels[$allocation['source']]}</span>
+											<span n:if="$allocation['dataQuality']['status'] !== 'sufficient'" class="mt-1 block text-xs font-medium text-amber-800">Omezená data</span>
+										</span>
+									</span>
+									<span>
+										<span class="block text-xs font-medium text-gray-500">Odhad kusů</span>
+										<span class="mt-1 block text-sm font-semibold text-gray-900 tabular-nums">{$allocation['estimatedWholeShares'] ?? '—'}</span>
+									</span>
+									<span>
+										<span class="block text-xs font-medium text-gray-500">Max. cena za kus</span>
+										<span class="mt-1 block text-sm font-semibold text-gray-900 tabular-nums">
+											{if $allocation['maxBuyPrice'] !== null}{$allocation['maxBuyPrice']|number:2} {$allocation['currency']}{else}—{/if}
+										</span>
+									</span>
+									<span>
+										<span class="block text-xs font-medium text-gray-500">Dividendový výnos</span>
+										<span class="mt-1 block text-sm font-semibold text-gray-900 tabular-nums">
+											{if $dividend['dividendYieldPercent'] !== null}{$dividend['dividendYieldPercent']|percentage}{else}—{/if}
+										</span>
+									</span>
+									<span>
+										<span class="block text-xs font-medium text-gray-500">Váha v portfoliu</span>
+										<span class="mt-1 flex flex-wrap items-center gap-1 text-sm tabular-nums">
+											<span class="text-gray-600">{$calculated['beforePortfolioPercent']|percentage}</span>
+											<span aria-hidden="true" class="text-gray-400">→</span>
+											<span class="sr-only">po nákupu</span>
+											<span class="font-semibold text-blue-700">{$calculated['projectedPortfolioPercent']|percentage}</span>
+										</span>
+									</span>
+								</span>
+								{if !$pdfExport}
+									<span class="flex shrink-0 items-center gap-1.5 self-start text-sm font-medium text-blue-600 xl:self-center">
+										<span class="hidden xl:inline">Rozbor</span>
+										{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 transition-transform group-open:rotate-180', 'aria-hidden' => 'true']}
+									</span>
+								{/if}
+							</summary>
+							{include #stockAnalysis, allocation: $allocation}
+						</details>
+					{/foreach}
 					{if $decision['stagingPlan'] !== null}
-						<div class="mt-5 rounded-lg border border-blue-100 bg-blue-50 p-4">
-							<h3 class="text-sm font-semibold text-blue-900">Postupné nákupy</h3>
-							<p class="mt-1 text-sm leading-6 text-blue-800">{$decision['stagingPlan']}</p>
+						<div class="rounded-b-xl bg-blue-50/60 p-5 sm:px-6">
+							<h3 class="flex items-center gap-2 text-sm font-semibold text-blue-900">
+								{renderSvg App\UI\Icon\SvgIcon::CLIPBOARD_LIST->value, ['class' => 'size-5 text-blue-600', 'aria-hidden' => 'true']}
+								Postup nákupu
+							</h3>
+							<p class="mt-2 text-sm leading-6 text-pretty text-gray-700">{$decision['stagingPlan']}</p>
 						</div>
 					{/if}
 				</div>
 			</section>
 
-			<section aria-labelledby="plan-allocations" class="mb-6">
-				<div class="mb-4">
-					<h2 id="plan-allocations" class="text-base font-semibold text-gray-900">Doporučené nákupy</h2>
-					<p class="mt-1 text-sm text-gray-500">Částky a dopad na váhy portfolia jsou dopočítané proti uloženému snapshotu.</p>
-				</div>
-				{if $allocations === []}
-					<div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-900">
-						Codex nenašel nákup, který by splnil požadavky na dividendovou bezpečnost, valuaci a datovou kvalitu.
+			{var $portfolioImpact = $plan->getPortfolioImpact()}
+			{var $diversification = $portfolioImpact['diversificationAssessment']}
+			<div class="mb-6 grid gap-6 xl:grid-cols-2">
+				<section aria-labelledby="portfolio-impact" class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6">
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<h2 id="portfolio-impact" class="flex items-center gap-2 text-base font-semibold text-gray-900">
+							{renderSvg App\UI\Icon\SvgIcon::CHART_BAR_SQUARE->value, ['class' => 'size-5 text-blue-600', 'aria-hidden' => 'true']}
+							Dopad na portfolio
+						</h2>
+						<span n:class="'rounded-md px-2 py-1 text-xs font-medium',
+							$diversification === 'improves' ? 'bg-emerald-50 text-emerald-700',
+							$diversification === 'neutral' ? 'bg-gray-100 text-gray-700',
+							$diversification === 'worsens' ? 'bg-amber-50 text-amber-800'">
+							{if $diversification === 'improves'}Lepší diverzifikace{elseif $diversification === 'worsens'}Horší diverzifikace{else}Diverzifikace beze změny{/if}
+						</span>
 					</div>
-				{else}
-					<div class="space-y-5">
-						{foreach $allocations as $allocation}
-							{var $dividend = $allocation['dividendSafety']}
-							{var $valuation = $allocation['valuation']}
-							{var $calculated = $allocation['calculated']}
-							<article class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-900/5">
-								<div class="border-b border-gray-100 px-5 py-4 sm:px-6">
-									<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-										<div>
-											<div class="flex flex-wrap items-center gap-2">
-												<h3 class="text-lg font-semibold text-gray-900">{$allocation['stockAssetName']} ({$allocation['stockAssetTicker']})</h3>
-												<span class="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">
-													{if $allocation['source'] === 'portfolio'}Portfolio{elseif $allocation['source'] === 'watchlist'}Watchlist{else}Nová akcie{/if}
-												</span>
-												<span class="rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">Dividenda: {$dividend['status']}</span>
-											</div>
-											<p class="mt-1 text-sm text-gray-500">{$allocation['currency']}{if $allocation['exchange'] !== null} · {$allocation['exchange']}{/if} · data {$allocation['dataQuality']['status']}</p>
-										</div>
-										<div class="shrink-0 text-left sm:text-right">
-											<p class="text-xl font-semibold text-gray-900">{$allocation['allocationAmountCzk']|currency:App\Currency\CurrencyEnum::CZK}</p>
-											<p class="mt-1 text-xs text-gray-500">{$calculated['allocationPercentOfBudget']|percentage} rozpočtu</p>
-										</div>
-									</div>
-								</div>
-								<div class="grid grid-cols-1 gap-0 lg:grid-cols-3">
-									<div class="px-5 py-5 sm:px-6 lg:col-span-2">
-										<h4 class="text-sm font-semibold text-gray-900">Investiční teze</h4>
-										<p class="mt-2 text-sm leading-6 text-gray-700">{$allocation['investmentThesis']}</p>
-										<h4 class="mt-5 text-sm font-semibold text-gray-900">Proč nyní</h4>
-										<p class="mt-2 text-sm leading-6 text-gray-700">{$allocation['whyNow']}</p>
-										<div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-											<div class="rounded-lg bg-gray-50 p-3"><div class="text-xs text-gray-500">Váha před nákupem</div><div class="mt-1 font-semibold text-gray-900">{$calculated['beforePortfolioPercent']|percentage}</div></div>
-											<div class="rounded-lg bg-blue-50 p-3"><div class="text-xs text-blue-700">Odhad váhy po nákupu</div><div class="mt-1 font-semibold text-blue-900">{$calculated['projectedPortfolioPercent']|percentage}</div></div>
-											<div class="rounded-lg bg-gray-50 p-3"><div class="text-xs text-gray-500">Orientační počet kusů</div><div class="mt-1 font-semibold text-gray-900">{$allocation['estimatedWholeShares'] ?? 'N/A'}</div></div>
-										</div>
-									</div>
-									<div class="border-t border-gray-100 bg-gray-50 px-5 py-5 sm:px-6 lg:border-l lg:border-t-0">
-										<h4 class="text-sm font-semibold text-gray-900">Bezpečnost dividendy</h4>
-										<p class="mt-2 text-sm leading-6 text-gray-700">{$dividend['summary']}</p>
-										<dl class="mt-4 space-y-3 text-sm">
-											{if $dividend['dividendYieldPercent'] !== null}<div><dt class="text-gray-500">Dividendový výnos</dt><dd class="font-medium text-gray-900">{$dividend['dividendYieldPercent']|percentage}</dd></div>{/if}
-											{if $dividend['earningsPayoutRatioPercent'] !== null}<div><dt class="text-gray-500">Payout ratio ze zisku</dt><dd class="font-medium text-gray-900">{$dividend['earningsPayoutRatioPercent']|percentage}</dd></div>{/if}
-											{if $dividend['cashFlowPayoutRatioPercent'] !== null}<div><dt class="text-gray-500">Payout ratio z cash flow</dt><dd class="font-medium text-gray-900">{$dividend['cashFlowPayoutRatioPercent']|percentage}</dd></div>{/if}
-											<div><dt class="text-gray-500">Historie</dt><dd class="mt-1 text-gray-900">{$dividend['dividendHistory']}</dd></div>
-											<div><dt class="text-gray-500">Dluh</dt><dd class="mt-1 text-gray-900">{$dividend['debtAssessment']}</dd></div>
-											<div><dt class="text-gray-500">Sektorové krytí</dt><dd class="mt-1 text-gray-900">{$dividend['sectorAppropriateCoverage']}</dd></div>
-										</dl>
-									</div>
-								</div>
-								<div class="border-t border-gray-100 px-5 py-5 sm:px-6">
-									<div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-										<div>
-											<h4 class="text-sm font-semibold text-gray-900">Valuace: {$valuation['assessment']}</h4>
-											<p class="mt-2 text-sm leading-6 text-gray-700">{$valuation['summary']}</p>
-											{if $valuation['fairValueBase'] !== null}
-												<p class="mt-2 text-sm font-medium text-gray-900">Férové rozpětí {$valuation['fairValueLow']|number:2}–{$valuation['fairValueHigh']|number:2} {$valuation['currency']} · základ {$valuation['fairValueBase']|number:2} {$valuation['currency']}</p>
-												<p class="mt-1 text-xs text-gray-500">Metoda: {$valuation['method']}</p>
-											{/if}
-										</div>
-										<div>
-											<h4 class="text-sm font-semibold text-gray-900">Hlavní rizika</h4>
-											<ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-gray-700">
-												{foreach $allocation['keyRisks'] as $risk}<li>{$risk}</li>{/foreach}
-											</ul>
-										</div>
-									</div>
-								</div>
-							</article>
-						{/foreach}
-					</div>
-				{/if}
-			</section>
-
-			<div class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-				<section aria-labelledby="portfolio-impact" class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-900/5 sm:p-6">
-					<h2 id="portfolio-impact" class="text-base font-semibold text-gray-900">Dopad na portfolio</h2>
-					<p class="mt-3 text-sm leading-6 text-gray-700">{$portfolioImpact['summary']}</p>
-					<p class="mt-3 text-sm font-medium text-gray-900">Diverzifikace: {$portfolioImpact['diversificationAssessment']}</p>
+					<p class="mt-4 text-sm leading-6 text-pretty text-gray-700">{$portfolioImpact['summary']}</p>
 					{if $portfolioImpact['concentrationRisksAfter'] !== []}
-						<ul class="mt-3 list-disc space-y-1 pl-5 text-sm leading-6 text-gray-700">
-							{foreach $portfolioImpact['concentrationRisksAfter'] as $risk}<li>{$risk}</li>{/foreach}
-						</ul>
+						<h3 class="mt-4 text-sm font-semibold text-gray-900">Rizika koncentrace</h3>
+						{include #riskList, risks: $portfolioImpact['concentrationRisksAfter']}
 					{/if}
 				</section>
 
-				<section aria-labelledby="plan-risks" class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-900/5 sm:p-6">
-					<h2 id="plan-risks" class="text-base font-semibold text-gray-900">Rizika celého plánu</h2>
-					{if $plan->getKeyRisks() === []}
-						<p class="mt-3 text-sm text-gray-500">Nebyla uvedena další rizika.</p>
-					{else}
-						<ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-gray-700">
-							{foreach $plan->getKeyRisks() as $risk}<li>{$risk}</li>{/foreach}
-						</ul>
-					{/if}
+				<section aria-labelledby="plan-risks" class="rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6">
+					<h2 id="plan-risks" class="mb-4 flex items-center gap-2 text-base font-semibold text-gray-900">
+						{renderSvg App\UI\Icon\SvgIcon::EXCLAMATION->value, ['class' => 'size-5 text-amber-600', 'aria-hidden' => 'true']}
+						Rizika plánu
+					</h2>
+					{include #riskList, risks: $plan->getKeyRisks()}
 				</section>
 			</div>
 
 			{if $plan->getAlternatives() !== []}
-				<section aria-labelledby="plan-alternatives" class="mb-6 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-900/5">
-					<div class="border-b border-gray-100 px-5 py-4 sm:px-6">
-						<h2 id="plan-alternatives" class="text-base font-semibold text-gray-900">Zvažované alternativy</h2>
-					</div>
-					<ul class="divide-y divide-gray-100">
+				<section aria-labelledby="plan-alternatives">
+					<h2 id="plan-alternatives" class="mb-3 text-lg font-semibold text-gray-900">Zvažované alternativy</h2>
+					<div class="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white shadow-xs">
 						{foreach $plan->getAlternatives() as $alternative}
-							<li class="px-5 py-4 sm:px-6">
-								<div class="flex flex-wrap items-baseline justify-between gap-2">
-									<h3 class="text-sm font-semibold text-gray-900">{$alternative['stockAssetName']} ({$alternative['stockAssetTicker']})</h3>
-									<span class="text-xs font-medium uppercase tracking-wide text-gray-500">{$alternative['source']}</span>
-								</div>
-								<p class="mt-2 text-sm leading-6 text-gray-700"><strong>Proč ne:</strong> {$alternative['reasonRejected']}</p>
-								<p class="mt-1 text-sm leading-6 text-gray-700"><strong>Sledovat:</strong> {$alternative['watchCondition']}</p>
-							</li>
+							<details n:attr="open: $pdfExport" class="group">
+								<summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-4 text-sm hover:text-blue-700 focus-visible:outline-blue-600 sm:px-6 [&::-webkit-details-marker]:hidden">
+									<span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 wrap-anywhere">
+										<span class="font-semibold">{$alternative['stockAssetName']}</span>
+										<span class="text-gray-500">{$alternative['stockAssetTicker']}</span>
+									</span>
+									<span class="text-xs font-medium text-gray-600">{$sourceLabels[$alternative['source']]}</span>
+									{if !$pdfExport}
+										{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 shrink-0 text-gray-500 transition-transform group-open:rotate-180', 'aria-hidden' => 'true']}
+									{/if}
+								</summary>
+								<dl class="grid gap-4 px-5 pb-5 text-sm leading-6 sm:px-6 xl:grid-cols-2">
+									<div>
+										<dt class="font-semibold text-gray-900">Proč se do plánu nedostala</dt>
+										<dd class="mt-1 text-gray-700">{$alternative['reasonRejected']}</dd>
+									</div>
+									<div>
+										<dt class="font-semibold text-gray-900">Co sledovat</dt>
+										<dd class="mt-1 text-gray-700">{$alternative['watchCondition']}</dd>
+									</div>
+								</dl>
+							</details>
 						{/foreach}
-					</ul>
+					</div>
 				</section>
 			{/if}
 		{/if}
 	{/if}
 {/block}
+
+{define riskList, array $risks}
+	{if $risks === []}
+		<p class="mt-2 text-sm text-gray-500">Nebyla uvedena další rizika.</p>
+	{else}
+		<ul class="mt-2 list-disc space-y-2 pl-4 text-sm leading-6 text-pretty text-gray-700 marker:text-amber-500">
+			{foreach $risks as $risk}<li>{$risk}</li>{/foreach}
+		</ul>
+	{/if}
+{/define}
+
+{define stockAnalysis, array $allocation}
+	{var $dividend = $allocation['dividendSafety']}
+	{var $valuation = $allocation['valuation']}
+	{var $valuationLabels = ['undervalued' => 'Podhodnocená', 'fairly_valued' => 'Férově oceněná', 'overvalued' => 'Nadhodnocená', 'uncertain' => 'Nejisté ocenění']}
+
+	<div class="border-t border-gray-100 p-5 text-sm leading-6 text-pretty wrap-anywhere text-gray-700 sm:p-6">
+		<div class="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-gray-600">
+			<span>{$allocation['currency']}{if $allocation['exchange'] !== null} · {$allocation['exchange']}{/if}</span>
+			<span>{if $allocation['dataQuality']['status'] === 'sufficient'}Dostatečná data{else}Omezená data{/if}</span>
+			{if $allocation['priceUsed'] !== null}
+				<span>Cena použitá ve výpočtu {$allocation['priceUsed']} {$allocation['currency']}</span>
+			{/if}
+		</div>
+		{if $allocation['dataQuality']['issues'] !== []}
+			<ul class="mb-5 space-y-1 rounded-lg bg-amber-50 px-4 py-3 text-amber-900">
+				{foreach $allocation['dataQuality']['issues'] as $issue}<li>{$issue}</li>{/foreach}
+			</ul>
+		{/if}
+
+		<div class="grid gap-5 xl:grid-cols-2 xl:gap-8">
+			<div>
+				<h3 class="font-semibold text-gray-900">Investiční teze</h3>
+				<p class="mt-1">{$allocation['investmentThesis']}</p>
+				<h3 class="mt-5 font-semibold text-gray-900">Proč nyní</h3>
+				<p class="mt-1">{$allocation['whyNow']}</p>
+
+				<div class="mt-5 flex flex-wrap items-center gap-2">
+					<h3 class="font-semibold text-gray-900">Ocenění akcie</h3>
+					<span class="rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700">{$valuationLabels[$valuation['assessment']]}</span>
+				</div>
+				{if $valuation['fairValueBase'] !== null}
+					<dl class="my-3 flex flex-wrap gap-x-6 gap-y-2 rounded-lg bg-slate-50 p-3 tabular-nums">
+						<div>
+							<dt class="text-xs text-gray-500">Férové rozpětí</dt>
+							<dd class="font-semibold text-gray-900">{$valuation['fairValueLow']|number:2}–{$valuation['fairValueHigh']|number:2} {$valuation['currency']}</dd>
+						</div>
+						<div>
+							<dt class="text-xs text-gray-500">Základní odhad</dt>
+							<dd class="font-semibold text-gray-900">{$valuation['fairValueBase']|number:2} {$valuation['currency']}</dd>
+						</div>
+					</dl>
+					<p class="mb-2 text-xs leading-5 text-gray-500">{$valuation['method']}</p>
+				{/if}
+				<p class="mt-1">{$valuation['summary']}</p>
+
+				<h3 class="mt-5 font-semibold text-gray-900">Hlavní rizika</h3>
+				{include #riskList, risks: $allocation['keyRisks']}
+			</div>
+			<div>
+				<div class="flex flex-wrap items-center gap-2">
+					<h3 class="font-semibold text-gray-900">Bezpečnost dividendy</h3>
+					<span class="rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">
+						{if $dividend['status'] === 'strong'}Vysoká{else}Přijatelná{/if}
+					</span>
+				</div>
+				<p class="mt-1">{$dividend['summary']}</p>
+				<dl class="my-4 flex flex-wrap gap-x-6 gap-y-2 rounded-lg bg-slate-50 p-3 tabular-nums">
+					<div>
+						<dt class="text-xs text-gray-500">Výplatní poměr ze zisku</dt>
+						<dd class="font-semibold text-gray-900">{if $dividend['earningsPayoutRatioPercent'] !== null}{$dividend['earningsPayoutRatioPercent']|percentage}{else}—{/if}</dd>
+					</div>
+					<div>
+						<dt class="text-xs text-gray-500">Výplatní poměr z cash flow</dt>
+						<dd class="font-semibold text-gray-900">{if $dividend['cashFlowPayoutRatioPercent'] !== null}{$dividend['cashFlowPayoutRatioPercent']|percentage}{else}—{/if}</dd>
+					</div>
+				</dl>
+				<dl class="space-y-4">
+					<div>
+						<dt class="font-semibold text-gray-900">Historie dividend</dt>
+						<dd class="mt-1">{$dividend['dividendHistory']}</dd>
+					</div>
+					<div>
+						<dt class="font-semibold text-gray-900">Zadlužení</dt>
+						<dd class="mt-1">{$dividend['debtAssessment']}</dd>
+					</div>
+					<div>
+						<dt class="font-semibold text-gray-900">Krytí dividendy v kontextu odvětví</dt>
+						<dd class="mt-1">{$dividend['sectorAppropriateCoverage']}</dd>
+					</div>
+				</dl>
+			</div>
+		</div>
+	</div>
+{/define}

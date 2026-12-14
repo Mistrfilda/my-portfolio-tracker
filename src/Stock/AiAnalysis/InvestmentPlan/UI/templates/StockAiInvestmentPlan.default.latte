@@ -1,29 +1,79 @@
 {templateType App\Stock\AiAnalysis\InvestmentPlan\UI\StockAiInvestmentPlanTemplate}
 
+{block #headingButtons}
+	<a n:href="StockAiAnalysis:default" class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 shadow-xs hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+		{renderSvg App\UI\Icon\SvgIcon::MAGNIFYING_GLASS->value, ['class' => 'size-4', 'aria-hidden' => 'true']}
+		AI analýzy
+	</a>
+{/block}
+
 {block #content}
-	<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div>
-			<p class="max-w-3xl text-sm leading-6 text-gray-600">
-				Vytvořte samostatné doporučení, jak investovat celou zadanou částku. Plán porovná stávající pozice,
-				watchlist i podobné dividendové akcie a rozdělí celý rozpočet mezi nejvýše tři společnosti bez hotovostní rezervy.
-			</p>
+	<section aria-labelledby="new-plan" class="mb-8 rounded-xl border border-gray-200 bg-white p-5 shadow-xs sm:p-6">
+		<div class="flex items-start gap-3">
+			<span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+				{renderSvg App\UI\Icon\SvgIcon::BRIEFCASE->value, ['class' => 'size-6', 'aria-hidden' => 'true']}
+			</span>
+			<div>
+				<h2 id="new-plan" class="text-lg font-semibold text-gray-900">Nový investiční plán</h2>
+				<p class="mt-1 text-sm leading-5 text-gray-600">Codex navrhne, jak rozdělit celou částku mezi nejvýše tři dividendové akcie. Zváží portfolio, watchlist i další společnosti.</p>
+			</div>
 		</div>
-		<a n:href="StockAiAnalysis:default" class="inline-flex shrink-0 items-center text-sm font-semibold text-blue-600 hover:text-blue-800">
-			Zpět na AI analýzy
-		</a>
-	</div>
 
-	<div class="mb-8">
-		{control investmentPlanForm}
-	</div>
+		<form n:name="investmentPlanForm" class="mt-6">
+			{if $form->hasErrors()}
+				<div role="alert" class="mb-4 space-y-1 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
+					{foreach $form->getErrors() as $error}<p>{$error}</p>{/foreach}
+				</div>
+			{/if}
+			{if $form['referenceAnalysisRun']->getItems() === []}
+				<div class="rounded-lg bg-blue-50 p-4 text-sm leading-6 text-blue-900">
+					Pro první plán potřebujete dokončenou komplexní analýzu portfolia.
+					<a n:href="StockAiAnalysis:default#new-analysis" class="font-semibold underline underline-offset-2 hover:text-blue-700">Vytvořit analýzu</a>
+				</div>
+			{else}
+				<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_auto] xl:items-end">
+					<div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
+						<div>
+							{label requestedAmount class => 'mb-1.5 block text-sm font-medium text-gray-800' /}
+							<input n:name="requestedAmount" class="block h-11 w-full rounded-lg border-gray-300 px-3 tabular-nums shadow-xs placeholder:text-gray-400 focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+						</div>
+						<div>
+							{label requestedCurrency class => 'mb-1.5 block text-sm font-medium text-gray-800' /}
+							<select n:name="requestedCurrency" class="block h-11 w-full rounded-lg border-gray-300 text-sm font-medium shadow-xs focus:border-blue-500 focus:ring-blue-500"></select>
+						</div>
+					</div>
+					<div class="min-w-0">
+						{label referenceAnalysisRun class => 'mb-1.5 block text-sm font-medium text-gray-800' /}
+						<select n:name="referenceAnalysisRun" class="block h-11 w-full truncate rounded-lg border-gray-300 pr-9 text-sm shadow-xs focus:border-blue-500 focus:ring-blue-500"></select>
+					</div>
+					<details n:attr="open: $form['additionalInstructions']->getValue() !== '' || $form['consideredCompanies']->getValue() !== ''" class="group md:col-span-2 xl:col-span-3 xl:row-start-2">
+						<summary class="flex w-fit cursor-pointer list-none items-center gap-2 py-1 text-sm font-medium text-gray-600 hover:text-blue-700 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
+							{renderSvg App\UI\Icon\SvgIcon::ADJUSTMENTS->value, ['class' => 'size-4', 'aria-hidden' => 'true']}
+							Vlastní pokyny a další společnosti
+							{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 shrink-0 transition-transform group-open:rotate-180', 'aria-hidden' => 'true']}
+						</summary>
+						<div class="mt-4 grid gap-4 border-t border-gray-100 pt-4 md:grid-cols-2">
+							<div>
+								{label additionalInstructions class => 'mb-1.5 block text-sm font-medium text-gray-800' /}
+								<textarea n:name="additionalInstructions" class="block w-full rounded-lg border-gray-300 text-sm shadow-xs placeholder:text-gray-400 focus:border-blue-500 focus:ring-blue-500"></textarea>
+							</div>
+							<div>
+								{label consideredCompanies class => 'mb-1.5 block text-sm font-medium text-gray-800' /}
+								<textarea n:name="consideredCompanies" class="block w-full rounded-lg border-gray-300 text-sm shadow-xs placeholder:text-gray-400 focus:border-blue-500 focus:ring-blue-500"></textarea>
+							</div>
+						</div>
+					</details>
+					<button n:name="submit" class="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 md:col-span-2 md:justify-self-start xl:col-span-1 xl:col-start-3 xl:row-start-1">
+						{renderSvg App\UI\Icon\SvgIcon::FILE_NEW->value, ['class' => 'size-5', 'aria-hidden' => 'true']}
+						Vytvořit plán
+					</button>
+				</div>
+			{/if}
+		</form>
+	</section>
 
-	<section aria-labelledby="investment-plan-history" class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-900/5">
-		<div class="border-b border-gray-100 px-5 py-4 sm:px-6">
-			<h2 id="investment-plan-history" class="text-base font-semibold text-gray-900">Předchozí investiční plány</h2>
-			<p class="mt-1 text-sm text-gray-500">Každý plán zachovává částku, hodnotu portfolia a zdrojovou analýzu z okamžiku vytvoření.</p>
-		</div>
-		<div class="p-5 sm:p-6">
-			{control investmentPlanGrid}
-		</div>
+	<section aria-labelledby="investment-plan-history">
+		<h2 id="investment-plan-history" class="mb-4 text-lg font-semibold text-gray-900">Historie plánů</h2>
+		{control investmentPlanGrid}
 	</section>
 {/block}

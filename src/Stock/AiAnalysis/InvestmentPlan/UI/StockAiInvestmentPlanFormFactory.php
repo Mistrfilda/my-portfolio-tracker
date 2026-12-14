@@ -9,6 +9,8 @@ use App\Stock\AiAnalysis\InvestmentPlan\StockAiInvestmentPlanFacade;
 use App\Stock\AiAnalysis\StockAiAnalysisRunRepository;
 use App\UI\Control\Form\AdminForm;
 use App\UI\Control\Form\AdminFormFactory;
+use App\UI\Filter\DatetimeFormatFilter;
+use App\Utils\Datetime\DatetimeConst;
 use App\Utils\TypeValidator;
 use Nette\Forms\Form;
 use Nette\Utils\ArrayHash;
@@ -30,15 +32,11 @@ class StockAiInvestmentPlanFormFactory
 	public function create(callable $onSuccess): AdminForm
 	{
 		$form = $this->adminFormFactory->create();
-		$form->setHeading(
-			'Nový plán pro volnou hotovost',
-			'Částka se přepočítá do CZK a porovná s aktuální hodnotou otevřených akciových pozic.',
-		);
 		$referenceOptions = $this->createReferenceOptions();
 
 		$referenceSelect = $form->addSelect(
 			'referenceAnalysisRun',
-			'Referenční komplexní analýza',
+			'Výchozí analýza portfolia',
 			$referenceOptions,
 		)
 			->setPrompt(AdminForm::SELECT_PLACEHOLDER)
@@ -48,24 +46,25 @@ class StockAiInvestmentPlanFormFactory
 		}
 
 		$form->addText('requestedAmount', 'Částka k investování')
+			->setHtmlAttribute('inputmode', 'decimal')
 			->setHtmlAttribute('placeholder', 'např. 40000')
 			->addRule(Form::Float, 'Částka musí být číslo.')
 			->addRule(Form::Min, 'Částka musí být větší než nula.', 0.01)
 			->setRequired('Zadejte částku k investování.');
 
-		$form->addSelect('requestedCurrency', 'Měna částky', CurrencyEnum::getOptionsForAdminSelect())
+		$form->addSelect('requestedCurrency', 'Měna', CurrencyEnum::getOptionsForAdminSelect())
 			->setDefaultValue(CurrencyEnum::CZK->value)
 			->setRequired('Vyberte měnu částky.');
 
-		$form->addTextArea('additionalInstructions', 'Vlastní doplnění promptu (volitelné)')
-			->setHtmlAttribute('rows', 4)
+		$form->addTextArea('additionalInstructions', 'Vlastní pokyny')
+			->setHtmlAttribute('rows', 3)
 			->setHtmlAttribute(
 				'placeholder',
 				'Např. upřednostni stabilitu dividendy a neinvestuj do tabákových společností.',
 			);
 
-		$form->addTextArea('consideredCompanies', 'Další zvažované společnosti (volitelné)')
-			->setHtmlAttribute('rows', 4)
+		$form->addTextArea('consideredCompanies', 'Další společnosti ke zvážení')
+			->setHtmlAttribute('rows', 3)
 			->setHtmlAttribute('placeholder', "Jedna společnost na řádek, např.\nRealty Income (O)\nVisa (V)");
 
 		$form->addSubmit('submit', 'Vytvořit investiční plán');
@@ -100,8 +99,11 @@ class StockAiInvestmentPlanFormFactory
 		foreach ($this->stockAiAnalysisRunRepository->findCompletedPortfolioEvaluations() as $run) {
 			$options[$run->getId()->toString()] = sprintf(
 				'%s · %s',
-				$run->getProcessedAt()?->format('d. m. Y H:i') ?? $run->getCreatedAt()->format('d. m. Y H:i'),
-				$run->getId()->toString(),
+				DatetimeFormatFilter::formatValue(
+					$run->getProcessedAt() ?? $run->getCreatedAt(),
+					DatetimeConst::SYSTEM_DATETIME_FORMAT_WITHOUT_SECONDS,
+				),
+				$run->getScopeLabel(),
 			);
 		}
 
