@@ -314,6 +314,21 @@ class StockAiAnalysisRun implements Entity
 		return $this->includesMarketOverview;
 	}
 
+	public function getScopeLabel(): string
+	{
+		if ($this->stockTicker !== null) {
+			return sprintf('Akcie: %s (%s)', $this->stockTicker, $this->stockName);
+		}
+
+		$parts = array_filter([
+			$this->includesPortfolio ? 'Portfolio' : null,
+			$this->includesWatchlist ? 'Watchlist' : null,
+			$this->includesMarketOverview ? 'Trhy' : null,
+		], static fn (string|null $part): bool => $part !== null);
+
+		return $parts === [] ? '---' : implode(', ', $parts);
+	}
+
 	public function getPortfolioPromptType(): StockAiAnalysisPortfolioPromptTypeEnum|null
 	{
 		return $this->portfolioPromptType;
@@ -412,6 +427,14 @@ class StockAiAnalysisRun implements Entity
 	public function getGeminiProcessingError(): string|null
 	{
 		return $this->geminiProcessingError;
+	}
+
+	public function canBeDeleted(): bool
+	{
+		return $this->rawResponse === null
+			&& $this->processedAt === null
+			&& ($this->geminiProcessingStatus === null
+				|| $this->geminiProcessingStatus === StockAiAnalysisGeminiProcessingStatusEnum::FAILED);
 	}
 
 	public function canBeQueuedForGeminiProcessing(): bool

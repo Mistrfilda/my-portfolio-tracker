@@ -24,6 +24,7 @@ use App\UI\Control\Form\AdminForm;
 use App\UI\Response\PdfResponse;
 use App\Utils\TypeValidator;
 use Nette\Application\AbortException;
+use Nette\Application\Attributes\Requires;
 use Nette\Application\Responses\CallbackResponse;
 use Nette\Application\Responses\FileResponse;
 use Nette\Application\UI\Form;
@@ -39,6 +40,8 @@ use Throwable;
  */
 class StockAiAnalysisPresenter extends BaseAdminPresenter
 {
+
+	private const string DELETE_UNAVAILABLE = 'Analýzu nelze smazat. Už má výsledek, čeká ve frontě nebo se zpracovává.';
 
 	private StockAiAnalysisRun|null $run = null;
 
@@ -91,6 +94,30 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 	{
 		$this->run = $this->stockAiAnalysisFacade->getRun($id);
 		$this->template->run = $this->run;
+	}
+
+	public function renderDelete(string $id): void
+	{
+		$run = $this->stockAiAnalysisFacade->getRun($id);
+		if (!$run->canBeDeleted()) {
+			$this->flashMessage(self::DELETE_UNAVAILABLE, 'danger');
+			$this->redirect('default');
+		}
+
+		$this->template->heading = 'Smazat AI analýzu';
+		$this->template->run = $run;
+	}
+
+	#[Requires(methods: 'POST', actions: 'delete')]
+	public function handleDelete(string $id): void
+	{
+		if ($this->stockAiAnalysisFacade->deleteRun($id)) {
+			$this->flashMessage('AI analýza byla smazána.', 'success');
+		} else {
+			$this->flashMessage(self::DELETE_UNAVAILABLE, 'danger');
+		}
+
+		$this->redirect('default');
 	}
 
 	protected function createComponentSettingsForm(): AdminForm

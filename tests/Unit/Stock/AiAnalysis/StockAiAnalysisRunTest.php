@@ -23,6 +23,7 @@ class StockAiAnalysisRunTest extends TestCase
 		self::assertTrue($run->includesPortfolio());
 		self::assertFalse($run->includesWatchlist());
 		self::assertTrue($run->includesMarketOverview());
+		self::assertSame('Portfolio, Trhy', $run->getScopeLabel());
 		self::assertNull($run->getPortfolioPromptType());
 		self::assertNull($run->getRawResponse());
 		self::assertNull($run->getMarketOverviewSummary());
@@ -30,6 +31,22 @@ class StockAiAnalysisRunTest extends TestCase
 		self::assertNull($run->getMarketOverviewGeopoliticalContext());
 		self::assertNull($run->getProcessedAt());
 		self::assertCount(0, $run->getResults());
+		self::assertTrue($run->canBeDeleted());
+	}
+
+	public function testOnlyFailedGeminiRunsCanBeDeletedAfterQueueing(): void
+	{
+		$now = new ImmutableDateTime();
+		$run = new StockAiAnalysisRun($this->createStub(AppAdmin::class), 'Test prompt', true, false, true, null, $now);
+
+		$run->markGeminiQueued($now);
+		self::assertFalse($run->canBeDeleted());
+		$run->markGeminiProcessing($now);
+		self::assertFalse($run->canBeDeleted());
+		$run->markGeminiFailed($now, 'Processing failed');
+		self::assertTrue($run->canBeDeleted());
+		$run->markGeminiCompleted($now);
+		self::assertFalse($run->canBeDeleted());
 	}
 
 	public function testSetResponse(): void
@@ -84,6 +101,7 @@ class StockAiAnalysisRunTest extends TestCase
 		self::assertSame('Sleduj výnosy dluhopisů', $run->getDailyBriefImportantAlerts());
 		self::assertSame('Projdi earnings kalendář na další dva dny', $run->getDailyBriefNextDaysChecklist());
 		self::assertSame($processedAt, $run->getProcessedAt());
+		self::assertFalse($run->canBeDeleted());
 	}
 
 	public function testSetResponseWithNullMarketOverview(): void

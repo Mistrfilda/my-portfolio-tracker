@@ -1,0 +1,18 @@
+{templateType App\Stock\AiAnalysis\UI\StockAiAnalysisTemplate}
+
+{block #content}
+	{if $run !== null}
+		<section class="max-w-xl rounded-xl bg-white p-5 shadow-xs ring-1 ring-gray-200 sm:p-6">
+			<h2 class="text-base font-semibold text-gray-900">{$run->getScopeLabel()}</h2>
+			<p class="mt-1 text-sm text-gray-500">Vytvořeno {$run->getCreatedAt()|datetimeFormat}</p>
+			<p class="mt-4 text-sm text-gray-700">Analýza se trvale smaže včetně promptu a případných doplňujících dotazů. Tuto akci nelze vrátit.</p>
+			<form method="post" action="{link delete!, id: $run->getId()->toString()}" class="mt-5 flex items-center gap-4">
+				<button type="submit" class="inline-flex items-center gap-2 rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-xs hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
+					{renderSvg App\UI\Icon\SvgIcon::BIN->value, ['class' => 'h-5 w-5']}
+					Trvale smazat
+				</button>
+				<a n:href="default" class="text-sm font-semibold text-gray-700 hover:text-gray-900">Zrušit</a>
+			</form>
+		</section>
+	{/if}
+{/block}

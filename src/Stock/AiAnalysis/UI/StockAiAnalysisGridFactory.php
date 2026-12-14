@@ -38,30 +38,7 @@ class StockAiAnalysisGridFactory
 		$grid->addColumnText(
 			'scope',
 			'Rozsah analýzy',
-			static function (StockAiAnalysisRun $run): string {
-				if ($run->getStockTicker() !== null) {
-					return sprintf('Akcie: %s (%s)', $run->getStockTicker(), (string) $run->getStockName());
-				}
-
-				$parts = [];
-				if ($run->includesPortfolio()) {
-					$parts[] = 'Portfolio';
-				}
-
-				if ($run->includesWatchlist()) {
-					$parts[] = 'Watchlist';
-				}
-
-				if ($run->includesMarketOverview()) {
-					$parts[] = 'Trhy';
-				}
-
-				if ($parts === []) {
-					return '---';
-				}
-
-				return implode(', ', $parts);
-			},
+			static fn (StockAiAnalysisRun $run): string => $run->getScopeLabel(),
 		);
 
 		$grid->addColumnText(
@@ -94,6 +71,15 @@ class StockAiAnalysisGridFactory
 			SvgIcon::EYE,
 			TailwindColorConstant::BLUE,
 		);
+
+		$grid->addAction(
+			'delete',
+			'Smazat',
+			'StockAiAnalysis:delete',
+			[new DatagridActionParameter('id', 'id')],
+			SvgIcon::BIN,
+			TailwindColorConstant::RED,
+		)->setConditionCallback(static fn (StockAiAnalysisRun $run): bool => $run->canBeDeleted());
 
 		return $grid;
 	}

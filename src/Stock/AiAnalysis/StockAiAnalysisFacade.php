@@ -99,6 +99,19 @@ class StockAiAnalysisFacade
 		return $this->stockAiAnalysisRunRepository->getById(Uuid::fromString($id));
 	}
 
+	public function deleteRun(string $runId): bool
+	{
+		return $this->entityManager->wrapInTransaction(function () use ($runId): bool {
+			$run = $this->stockAiAnalysisRunRepository->getById(Uuid::fromString($runId), LockMode::PESSIMISTIC_WRITE);
+			if (!$run->canBeDeleted() || !$run->getResults()->isEmpty()) {
+				return false;
+			}
+
+			$this->entityManager->remove($run);
+			return true;
+		});
+	}
+
 	public function getRunForProcessing(string $id): StockAiAnalysisRun
 	{
 		return $this->stockAiAnalysisRunRepository->getByIdForProcessing(Uuid::fromString($id));

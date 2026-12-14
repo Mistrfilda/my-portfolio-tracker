@@ -192,6 +192,31 @@ class AiAnalysisOwnershipTest extends IntegrationTestCase
 		);
 	}
 
+	public function testDeleteRunRemovesOnlyAnAnalysisWithoutAResponse(): void
+	{
+		$this->currentAdmin->setApiAppAdmin($this->fixture->admins[0]);
+		$facade = $this->getService(StockAiAnalysisFacade::class);
+		$pending = $facade->createRun(false, false, true);
+		$completed = $facade->createRun(false, false, true);
+		$completed->setV2Response('{}', [], StockAiAnalysisProcessingSourceEnum::CODEX, new ImmutableDateTime());
+		$this->em->flush();
+
+		self::assertFalse($facade->deleteRun($completed->getId()->toString()));
+		self::assertTrue($facade->deleteRun($pending->getId()->toString()));
+		self::assertSame([$completed], $this->getService(StockAiAnalysisRunRepository::class)->findAll());
+	}
+
+	public function testCannotDeleteAnotherOwnersPendingRun(): void
+	{
+		$facade = $this->getService(StockAiAnalysisFacade::class);
+		$this->currentAdmin->setApiAppAdmin($this->fixture->admins[0]);
+		$run = $facade->createRun(false, false, true);
+		$this->currentAdmin->setApiAppAdmin($this->fixture->admins[1]);
+
+		$this->expectException(NoEntityFoundException::class);
+		$facade->deleteRun($run->getId()->toString());
+	}
+
 	public function testResultsQuestionsPlansAndExportsRejectForeignIds(): void
 	{
 		$facade = $this->getService(StockAiAnalysisFacade::class);

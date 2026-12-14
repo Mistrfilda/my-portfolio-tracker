@@ -6,6 +6,11 @@
 			{renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN->value, ['class' => 'h-5 w-5']}
 			Stáhnout PDF
 		</a>
+	{elseif !$pdfExport && $run !== null && $run->canBeDeleted()}
+		<a n:href="delete, id: $run->getId()->toString()" class="inline-flex items-center gap-2 rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-xs hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
+			{renderSvg App\UI\Icon\SvgIcon::BIN->value, ['class' => 'h-5 w-5']}
+			Smazat analýzu
+		</a>
 	{/if}
 {/block}
 
