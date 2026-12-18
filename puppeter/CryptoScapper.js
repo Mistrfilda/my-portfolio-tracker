@@ -5,7 +5,8 @@ export class CryptoScapper extends PuppeteerScraperBase {
 		const { id, name, currency } = entry;
 
 		const selectors = [
-			"::-p-xpath(/html/body/div[2]/div[3]/main/section/section/section/section/section[1]/div/div[3]/div/table)",
+			'main table:has([data-testid-cell="full_day_price"])',
+			'main table:has([data-field="regularMarketPrice"])',
 		];
 
 		let element = null;
@@ -21,8 +22,6 @@ export class CryptoScapper extends PuppeteerScraperBase {
 				break;
 			} catch (selectorError) {
 				console.log(`Selector failed for ${name}: ${selector} - ${selectorError.message}`);
-				const html = await page.content();
-				console.log(html);
 				continue;
 			}
 		}

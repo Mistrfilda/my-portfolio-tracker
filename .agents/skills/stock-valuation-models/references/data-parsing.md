@@ -11,10 +11,10 @@ Use this reference when changing valuation JSON imports, metrics, parsers, or no
 
 ## Numeric and currency normalization
 
-- Yahoo imports use `StockValuationDataNumericHelper::parseYahooValue()` with explicit US decimal notation and `K`, `M`, `B`, `T` suffixes. In particular, `1.234` means 1.234, not 1234. The generic `parseNumericValue()` retains its legacy mixed-format behavior for other callers.
+- Web imports use `StockValuationDataNumericHelper::parseWebValue()` with explicit US decimal notation and `K`, `M`, `B`, `T` suffixes. For example, `1.234` means 1.234. The generic `parseNumericValue()` retains its legacy mixed-format behavior for other callers.
 - Percent signs are stripped without dividing by `100`; valuation percentages are stored in percentage points.
 - Do not divide financial statement amounts by 100 merely because the listing uses GBP. Apply GBP/GBp normalization only to quotes known to be in pence. Legacy key-statistics rows carry the configured asset currency, not independently verified reporting currency; disclose this limitation. The evaluator rejects monetary inputs stored in another currency.
-- Import time is not the date of the underlying financial statement or PEG calculation. `MOST_RECENT_QUARTER` stores Yahoo's reported period when available. Previous snapshots compare changes, including missing values, and are not an annual financial series.
+- Import time is separate from the date of the underlying financial statement or PEG calculation. `MOST_RECENT_QUARTER` stores the reported period when available. Previous snapshots compare changes, including missing values, across imports. Do not treat them as an annual financial series.
 - Match metric labels precisely. `Revenue (ttm)` must not accidentally match `Enterprise Value/Revenue`; tolerate minor markup differences without broad substring matches that capture another metric.
 
 ## Adding or changing a metric

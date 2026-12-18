@@ -81,7 +81,7 @@ class StockAiAnalysisCompanyDataProvider
 			'sector' => $asset->getIndustry()?->getName(),
 			'currentPrice' => $this->finiteValue($asset->getAssetCurrentPrice()->getPrice()),
 			'priceDownloadedAt' => $asset->getPriceDownloadedAt()?->format(DATE_ATOM),
-			'fundamentalDataSource' => 'Yahoo Finance imports',
+			'fundamentalDataSource' => 'Imported stock statistics and analyst estimates',
 		];
 		$metadata = [];
 		foreach (self::FUNDAMENTALS as $key => $type) {

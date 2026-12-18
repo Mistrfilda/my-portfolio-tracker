@@ -1,53 +1,29 @@
 import { PuppeteerScraperBase } from './PuppeteerScraperBase.js';
 
 export class PricesScraper extends PuppeteerScraperBase {
-	async processEntry(page, entry, index) {
+	async processEntry(page, entry) {
 		const { id, name, currency } = entry;
-
-		const selectors = [
-			'[data-testid="qsp-price"]',
-			"::-p-xpath(/html/body/div[1]/div[4]/main/section/section/section/section/section[1]/div[2]/div[1]/section/div/section/div[1]/span[1])",
-			"::-p-xpath(/html/body/div[2]/main/section/section/section/section/section[1]/div[2]/div[1]/section/div/section/div[1]/div[1]/span)",
-			"::-p-xpath(/html/body/div[2]/div[3]/main/section/section/section/section/section[1]/div[2]/div[1]/section/div/section/div[1]/div[1]/span)",
-			"::-p-xpath(/html/body/div[2]/div[3]/main/section/section/section/section/section[1]/div[2]/div[1]/section/div/section/div[1]/span[1])"
-		];
-
-		let element = null;
-		let usedSelector = null;
-
-		for (const selector of selectors) {
-			try {
-				console.log(`Trying selector for ${name}: ${selector}`);
-				element = await page.waitForSelector(selector, { timeout: 5000 });
-				usedSelector = selector;
-				console.log(`Success with selector: ${selector}`);
-				break;
-			} catch (selectorError) {
-				console.log(`Selector failed for ${name}: ${selector} - ${selectorError.message}`);
-				continue;
-			}
-		}
-
-		if (!element) {
-			console.error(`Failed to find price element for ${name} with any selector`);
-			return null;
-		}
+		const usedSelector = '[data-testid="qsp-price"]';
 
 		try {
-			const price = await page.evaluate(element => element.textContent, element);
+			const element = await page.waitForSelector(usedSelector, { timeout: 5000 });
+			const quote = await page.evaluate(el => {
+				// The animated quote includes a style element with digits alongside the price.
+				const value = el.querySelector('number-flow-svelte > span') ?? el;
+				return value.textContent.trim();
+			}, element);
 
-			console.log(entry);
-			console.log(`Price for ${name} (using ${usedSelector}):`, price);
+			const price = quote.replaceAll(',', '');
+			const amount = Number(price);
+			if (!/^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/.test(quote) || !Number.isFinite(amount) || amount <= 0) {
+				console.error(`Invalid stock price for ${name}`);
+				return null;
+			}
 
-			return {
-				id,
-				name,
-				currency,
-				price,
-				usedSelector // Pro debug účely
-			};
+			console.log(`Price for ${name}: ${price}`);
+			return { id, name, currency, price, usedSelector };
 		} catch (error) {
-			console.error(`Failed to extract price from element for ${name}:`, error);
+			console.error(`Failed to extract price for ${name}: ${error.message}`);
 			return null;
 		}
 	}

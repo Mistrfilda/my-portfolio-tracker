@@ -5,6 +5,7 @@ export class FinancialsScraper extends PuppeteerScraperBase {
 		const { id, name, currency } = entry;
 
 		const selectors = [
+			'[data-testid="qsp-financials"]:has(table)',
 			"::-p-xpath(/html/body/div[2]/main/section/section/section/section/article/section/div/div)",
 			"::-p-xpath(/html/body/div[1]/main/section/section/section/section/article/section/div/div)"
 		];

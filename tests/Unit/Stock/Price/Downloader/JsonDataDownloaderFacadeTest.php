@@ -20,8 +20,11 @@ use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Mockery;
+use Nette\Utils\Json;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
+use RuntimeException;
 
 class JsonDataDownloaderFacadeTest extends UpdatedTestCase
 {
@@ -86,7 +89,20 @@ class JsonDataDownloaderFacadeTest extends UpdatedTestCase
 		$this->assertCount(0, $result);
 	}
 
-	public function testGetPriceForAssetsCreatesNewPriceRecord(): void
+	/** @return iterable<string, array{string, CurrencyEnum, float}> */
+	public static function providePrices(): iterable
+	{
+		yield 'currency prefix' => ['$123.45', CurrencyEnum::USD, 123.45];
+		yield 'decimal quote' => ['36.50', CurrencyEnum::EUR, 36.5];
+		yield 'London quote in pence' => ['5,940.00 ', CurrencyEnum::GBP, 59.4];
+	}
+
+	#[DataProvider('providePrices')]
+	public function testGetPriceForAssetsCreatesNewPriceRecord(
+		string $price,
+		CurrencyEnum $currency,
+		float $expectedPrice,
+	): void
 	{
 		$stockAssetId = Uuid::uuid4();
 		$today = new ImmutableDateTime('2024-01-15');
@@ -96,20 +112,20 @@ class JsonDataDownloaderFacadeTest extends UpdatedTestCase
 		$jsonData = [
 			[
 				'id' => $stockAssetId->toString(),
-				'currency' => 'USD',
-				'price' => '$123.45',
+				'currency' => $currency->value,
+				'price' => $price,
 			],
 		];
 
 		file_put_contents(
 			$this->jsonDataFolderService->getResultsFolder() . JsonDataSourceProviderFacade::STOCK_ASSET_PRICE_FILENAME,
-			json_encode($jsonData),
+			Json::encode($jsonData),
 		);
 
 		// Mock stock asset
 		$stockAsset = Mockery::mock(StockAsset::class);
 		$stockAsset->shouldReceive('getName')->andReturn('Test Stock');
-		$stockAsset->shouldReceive('getCurrency')->andReturn(CurrencyEnum::USD);
+		$stockAsset->shouldReceive('getCurrency')->andReturn($currency);
 		$stockAsset->shouldReceive('setCurrentPrice')->once();
 
 		$this->stockAssetRepository->shouldReceive('getById')
@@ -139,6 +155,44 @@ class JsonDataDownloaderFacadeTest extends UpdatedTestCase
 		$this->assertIsArray($result);
 		$this->assertCount(1, $result);
 		$this->assertInstanceOf(StockAssetPriceRecord::class, $result[0]);
+		$this->assertSame($expectedPrice, $result[0]->getAssetPrice()->getPrice());
+	}
+
+	/** @return iterable<string, array{string}> */
+	public static function provideInvalidPrices(): iterable
+	{
+		yield 'animated quote styles' => [
+			':where(number-flow-svelte){line-height:1}number-flow-svelte > span{padding:'
+			. 'calc(round(nearest, calc(var(--number-flow-mask-height, 0.25em) / 2), 1px) * 2) 0}36.50',
+		];
+
+		yield 'price and change' => ['36.50 +1.25%'];
+		yield 'decimal comma' => ['36,50'];
+		yield 'negative price' => ['-36.50'];
+		yield 'zero price' => ['0.00'];
+		yield 'missing quote' => ['--'];
+		yield 'overflow' => [str_repeat('9', 400)];
+	}
+
+	#[DataProvider('provideInvalidPrices')]
+	public function testRejectsInvalidPriceBeforeUpdatingTheAsset(string $price): void
+	{
+		file_put_contents(
+			$this->jsonDataFolderService->getResultsFolder() . JsonDataSourceProviderFacade::STOCK_ASSET_PRICE_FILENAME,
+			Json::encode([['id' => Uuid::uuid4()->toString(), 'currency' => 'EUR', 'price' => $price]]),
+		);
+		$stockAsset = Mockery::mock(StockAsset::class);
+		$stockAsset->shouldReceive('getCurrency')->andReturn(CurrencyEnum::EUR);
+		$stockAsset->shouldReceive('getName')->andReturn('Test Stock');
+		$stockAsset->shouldNotReceive('setCurrentPrice');
+		$this->stockAssetRepository->shouldReceive('getById')->andReturn($stockAsset);
+		$this->datetimeFactory->shouldReceive('createToday')->andReturn(new ImmutableDateTime('2026-12-17'));
+		$this->datetimeFactory->shouldReceive('createNow')->andReturn(new ImmutableDateTime('2026-12-17 16:00:00'));
+		$this->logger->shouldReceive('info');
+
+		$this->expectException(RuntimeException::class);
+		$this->expectExceptionMessageIs('Invalid downloaded stock price for Test Stock.');
+		$this->jsonDataDownloaderFacade->getPriceForAssets();
 	}
 
 	public function testGetPriceForAssetsUpdatesExistingPriceRecord(): void

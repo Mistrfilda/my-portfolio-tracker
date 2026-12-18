@@ -139,6 +139,46 @@ class CryptoAssetJsonDownloaderFacadeTest extends TestCase
 		self::assertSame($existingRecord, $result[1]);
 	}
 
+	public function testReadsOnlyTheQuoteFromTheFullDayPriceCell(): void
+	{
+		FileSystem::write($this->file, Json::encode([['html' => <<<'HTML'
+			<tbody>
+			<tr data-testid-row="btc">
+				<td data-testid-cell="ticker"><a href="/quote/BTC-USD/">BTC</a></td>
+				<td data-testid-cell="full_day_price">
+					<div><span data-testid="change">45,347.89</span>
+					<div class="hide-desktop"><fin-streamer data-field="fulldayChange" data-value="-983.6367">-983.64</fin-streamer></div></div>
+				</td>
+			</tr>
+			<tr data-testid-row="eth">
+				<td><a href="/quote/ETH-USD/">ETH</a></td>
+				<td data-testid-cell="full_day_price"><span data-testid="change">--</span></td>
+				<td data-testid-cell="full_day_change"><span data-testid="change">123.45</span></td>
+			</tr>
+			<tr data-testid-row="xrp">
+				<td><a href="/quote/XRP-USD/">XRP</a></td>
+				<td><fin-streamer data-symbol="XRP-USD" data-field="regularMarketPrice" data-value="1.23%"></fin-streamer></td>
+			</tr>
+			</tbody>
+			HTML]]));
+		$today = new ImmutableDateTime('2026-12-18');
+		$clock = $this->createStub(DatetimeFactory::class);
+		$clock->method('createToday')->willReturn($today);
+		$clock->method('createNow')->willReturn($today);
+		$bitcoin = $this->createMock(CryptoAsset::class);
+		$bitcoin->method('getCurrency')->willReturn(CurrencyEnum::USD);
+		$bitcoin->expects(self::once())->method('setCurrentPrice');
+		$assets = $this->createMock(CryptoAssetRepository::class);
+		$assets->expects(self::once())->method('findByTicker')->with('BTC')->willReturn($bitcoin);
+		$prices = $this->createStub(CryptoAssetPriceRecordRepository::class);
+		$prices->method('findByCryptoAssetAndDate')->willReturn(null);
+
+		$result = $this->createDownloader($clock, $prices, $assets)->processResults();
+
+		self::assertCount(1, $result);
+		self::assertSame(45_347.89, $result[0]->getPrice());
+	}
+
 	private function createDownloader(
 		DatetimeFactory $datetimeFactory,
 		CryptoAssetPriceRecordRepository|null $priceRecordRepository = null,

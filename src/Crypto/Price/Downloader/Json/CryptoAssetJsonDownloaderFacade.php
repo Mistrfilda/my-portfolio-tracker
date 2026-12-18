@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Crypto\Price\Downloader\Json;
 
+use App\Asset\Price\Downloader\WebPriceParser;
 use App\Crypto\Asset\CryptoAssetRepository;
 use App\Crypto\Price\CryptoAssetPriceRecord;
 use App\Crypto\Price\CryptoAssetPriceRecordRepository;
@@ -12,11 +13,13 @@ use App\System\SystemValueEnum;
 use App\System\SystemValueFacade;
 use App\Utils\TypeValidator;
 use Doctrine\ORM\EntityManagerInterface;
+use Dom\HTMLDocument;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Nette\Utils\FileSystem;
 use Nette\Utils\Json;
 use Nette\Utils\Strings;
 use Psr\Log\LoggerInterface;
+use const LIBXML_NOERROR;
 
 class CryptoAssetJsonDownloaderFacade
 {
@@ -54,50 +57,40 @@ class CryptoAssetJsonDownloaderFacade
 		$today = $this->datetimeFactory->createToday();
 		$now = $this->datetimeFactory->createNow();
 
-		// Projít všechny položky v JSON
 		foreach ($parsedJson as $item) {
 			if (!is_array($item) || !isset($item['html'])) {
 				continue;
 			}
 
-			preg_match_all(
-				'/<tr[^>]*data-testid-row="[^"]*"[^>]*>(.*?)<\/tr>/s',
-				TypeValidator::validateString($item['html']),
-				$rowMatches,
+			$document = HTMLDocument::createFromString(
+				'<table>' . TypeValidator::validateString($item['html']) . '</table>',
+				LIBXML_NOERROR,
+				'UTF-8',
 			);
 
-			foreach ($rowMatches[1] as $rowHtml) {
-				if (preg_match('/href="\/quote\/([^\/]+)\/"/i', $rowHtml, $tickerMatch) === false) {
-					continue;
-				}
-
-				if (array_key_exists(1, $tickerMatch) === false) {
+			foreach ($document->querySelectorAll('tr[data-testid-row]') as $row) {
+				$href = $row->querySelector('a[href^="/quote/"]')?->getAttribute('href');
+				if (preg_match('~^/quote/([^/]+)/$~', $href ?? '', $tickerMatch) !== 1) {
 					continue;
 				}
 
 				$fullTicker = $tickerMatch[1];
-				if (preg_match(
-					'/data-symbol="' . preg_quote(
-						$fullTicker,
-						'/',
-					) . '"[^>]*data-field="regularMarketPrice"[^>]*data-value="([^"]+)"/s',
-					$rowHtml,
-					$priceMatch,
-				) === false) {
+				$streamer = $row->querySelector('[data-field="regularMarketPrice"]');
+				if ($streamer?->getAttribute('data-symbol') === $fullTicker) {
+					$value = $streamer->getAttribute('data-value');
+				} else {
+					// The rest of the price cell also contains the daily change on mobile.
+					$value = $row->querySelector(
+						'[data-testid-cell="full_day_price"] [data-testid="change"]',
+					)?->textContent;
+				}
+
+				$price = WebPriceParser::parse($value ?? '');
+				if ($price === null) {
 					continue;
 				}
 
-				if (array_key_exists(1, $priceMatch) === false) {
-					continue;
-				}
-
-				$price = (float) $priceMatch[1];
-
-				$ticker = Strings::before($fullTicker, '-');
-				if ($ticker === null) {
-					$ticker = $fullTicker; // fallback pro případy bez -
-				}
-
+				$ticker = Strings::before($fullTicker, '-') ?? $fullTicker;
 				$cryptoAsset = $this->cryptoAssetRepository->findByTicker($ticker);
 				if ($cryptoAsset === null) {
 					continue;

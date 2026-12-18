@@ -7,6 +7,7 @@ namespace App\Stock\Price\Downloader\Json;
 use App\Asset\Price\AssetPriceDownloader;
 use App\Asset\Price\AssetPriceRecord;
 use App\Asset\Price\Downloader\JsonDataFolderService;
+use App\Asset\Price\Downloader\WebPriceParser;
 use App\Stock\Asset\Download\StockAssetDataImportGuard;
 use App\Stock\Asset\Download\StockAssetDataType;
 use App\Stock\Asset\Download\StockAssetDownloadFiles;
@@ -16,6 +17,7 @@ use App\Stock\Price\StockAssetPriceRecord;
 use App\Stock\Price\StockAssetPriceRecordRepository;
 use App\System\SystemValueEnum;
 use App\System\SystemValueFacade;
+use App\Utils\TypeValidator;
 use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Nette\Utils\FileSystem;
@@ -64,15 +66,16 @@ class JsonDataDownloaderFacade implements AssetPriceDownloader
 		/** @var object{id: string, currency: string, price: string}&stdClass $parsedStockAsset */
 		foreach ($parsedJson as $parsedStockAsset) {
 			$stockAsset = $this->stockAssetRepository->getById(Uuid::fromString($parsedStockAsset->id));
-			$priceValue = $stockAsset->getCurrency()->processFromWeb($this->processPrice($parsedStockAsset->price));
+			$price = WebPriceParser::parse(TypeValidator::validateString($parsedStockAsset->price ?? null));
+			if ($price === null) {
+				throw new RuntimeException(sprintf('Invalid downloaded stock price for %s.', $stockAsset->getName()));
+			}
+
+			$priceValue = $stockAsset->getCurrency()->processFromWeb($price);
 
 			$this->logger->info(
 				sprintf('Processing price for stock asset %s', $stockAsset->getName()),
 			);
-
-			if (!is_finite($priceValue) || $priceValue <= 0) {
-				throw new RuntimeException('Downloaded stock price must be positive.');
-			}
 
 			$downloadedAt = StockAssetDownloadFiles::downloadedAt($parsedStockAsset, $now);
 			$this->importGuard->import(
@@ -123,11 +126,6 @@ class JsonDataDownloaderFacade implements AssetPriceDownloader
 		}
 
 		return $priceRecords;
-	}
-
-	private function processPrice(string $price): float
-	{
-		return (float) preg_replace('/[^0-9.]/', '', $price);
 	}
 
 }

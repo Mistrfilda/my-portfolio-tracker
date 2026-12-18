@@ -23,7 +23,7 @@ class StockValuationDataNumericHelperTest extends TestCase
 		}
 	}
 
-	public function testYahooNumbersHaveExplicitDecimalAndMagnitudeRules(): void
+	public function testWebValuesHaveExplicitDecimalAndMagnitudeRules(): void
 	{
 		$examples = [
 			'2.33k' => 2330.0,
