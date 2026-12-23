@@ -18,8 +18,10 @@ class TaxTreatyRateProvider
 		'AT' => 0.10,
 		'GB' => 0.00,
 		'IE' => 0.15,
+		'CY' => 0.05,
 		'NL' => 0.10,
 		'FR' => 0.10,
+		'GR' => 0.05, // Greek domestic dividend rate, as Article 10 of the treaty sets no percentage cap.
 		'NO' => 0.15,
 		'SE' => 0.15,
 		'ES' => 0.15,
@@ -40,8 +42,10 @@ class TaxTreatyRateProvider
 		'AT' => 'Rakousko',
 		'GB' => 'Velká Británie',
 		'IE' => 'Irsko',
+		'CY' => 'Kypr',
 		'NL' => 'Nizozemsko',
 		'FR' => 'Francie',
+		'GR' => 'Řecko',
 		'NO' => 'Norsko',
 		'SE' => 'Švédsko',
 		'ES' => 'Španělsko',
@@ -55,17 +59,21 @@ class TaxTreatyRateProvider
 		'UNKNOWN' => 'Neznámý stát',
 	];
 
-	public function resolveCountryCodeFromStockAsset(StockAsset $stockAsset): string
+	/** @return array<string, string> */
+	public function getCountryOptions(): array
 	{
-		$isin = $stockAsset->getIsin();
-		if ($isin !== null && strlen($isin) >= 2) {
-			$prefix = strtoupper(substr(trim($isin), 0, 2));
-			if (preg_match('/^[A-Z]{2}$/', $prefix) === 1) {
-				return $prefix;
-			}
+		$options = [];
+		foreach (array_keys(self::TREATY_MAX_RATES) as $code) {
+			$options[$code] = sprintf('%s (%s)', $this->getCountryName($code), $code);
 		}
 
-		return match ($stockAsset->getExchange()) {
+		asort($options);
+		return $options;
+	}
+
+	public function resolveCountryCodeFromStockAsset(StockAsset $stockAsset): string
+	{
+		return $this->resolveIssuerCountryCode($stockAsset) ?? match ($stockAsset->getExchange()) {
 			StockAssetExchange::PRAGUE_STOCK_EXCHANGE => 'CZ',
 			StockAssetExchange::NYSE,
 			StockAssetExchange::NASDAQ => 'US',
@@ -75,6 +83,7 @@ class TaxTreatyRateProvider
 			StockAssetExchange::LSE => 'GB',
 			StockAssetExchange::EURONEXT_AMSTERDAM => 'NL',
 			StockAssetExchange::EURONEXT_PARIS => 'FR',
+			StockAssetExchange::EURONEXT_ATHENS => 'GR',
 			StockAssetExchange::EURONEXT_OSLO => 'NO',
 			StockAssetExchange::NASDAQ_STOCKHOLM => 'SE',
 			StockAssetExchange::MADRID_STOCK_EXCHANGE => 'ES',
@@ -83,9 +92,7 @@ class TaxTreatyRateProvider
 
 	public function isCountryInferredWithoutIsin(StockAsset $stockAsset): bool
 	{
-		$isin = $stockAsset->getIsin();
-
-		return $isin === null || strlen(trim($isin)) < 2;
+		return $this->resolveIssuerCountryCode($stockAsset) === null;
 	}
 
 	public function getTreatyMaxRate(string $countryCode): float|null
@@ -105,6 +112,18 @@ class TaxTreatyRateProvider
 	public function isCzechDomestic(string $countryCode): bool
 	{
 		return strtoupper($countryCode) === 'CZ';
+	}
+
+	private function resolveIssuerCountryCode(StockAsset $stockAsset): string|null
+	{
+		$countryCode = $stockAsset->getIssuerTaxCountryCode();
+		if ($countryCode !== null) {
+			return $countryCode;
+		}
+
+		$isin = trim($stockAsset->getIsin() ?? '');
+		$prefix = strtoupper(substr($isin, 0, 2));
+		return preg_match('/^[A-Z]{2}$/', $prefix) === 1 ? $prefix : null;
 	}
 
 }

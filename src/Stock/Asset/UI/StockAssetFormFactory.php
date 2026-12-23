@@ -13,6 +13,7 @@ use App\Stock\Asset\StockAssetFacade;
 use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Dividend\StockAssetDividendSourceEnum;
 use App\Stock\Price\StockAssetPriceDownloaderEnum;
+use App\Tax\Rules\TaxTreatyRateProvider;
 use App\UI\Control\Form\AdminForm;
 use App\UI\Control\Form\AdminFormFactory;
 use App\Utils\TypeValidator;
@@ -32,6 +33,7 @@ class StockAssetFormFactory
 		private StockAssetRepository $stockAssetRepository,
 		private StockAssetIndustryRepository $stockAssetIndustryRepository,
 		private LoggerInterface $logger,
+		private readonly TaxTreatyRateProvider $treatyRateProvider,
 	)
 	{
 	}
@@ -74,6 +76,14 @@ class StockAssetFormFactory
 		$form->addText('isin', 'ISIN')->setNullable();
 
 		$form->addSelect(
+			'issuerTaxCountryCode',
+			'Daňová rezidence emitenta',
+			$this->treatyRateProvider->getCountryOptions(),
+		)
+			->setPrompt('Automaticky podle ISIN nebo burzy')
+			->setRequired(false);
+
+		$form->addSelect(
 			'stockAssetDividendSource',
 			'Zdroj dat pro dividendy',
 			StockAssetDividendSourceEnum::getOptionsForAdminSelect(),
@@ -106,6 +116,7 @@ class StockAssetFormFactory
 		$form->onSuccess[] = function (Form $form) use ($id, $onSuccess): void {
 			$values = $form->getValues(ArrayHash::class);
 			assert($values instanceof ArrayHash);
+			$issuerTaxCountryCode = TypeValidator::validateNullableString($values->issuerTaxCountryCode);
 			$downloadQueueFailed = false;
 
 			if ($id !== null) {
@@ -128,6 +139,7 @@ class StockAssetFormFactory
 					TypeValidator::validateBool($values->shouldDownloadValuation),
 					TypeValidator::validateBool($values->watchlist),
 					TypeValidator::validateNullableString($values->industry),
+					$issuerTaxCountryCode,
 				);
 			} else {
 				$asset = $this->stockAssetFacade->create(
@@ -148,6 +160,7 @@ class StockAssetFormFactory
 					TypeValidator::validateBool($values->shouldDownloadValuation),
 					TypeValidator::validateBool($values->watchlist),
 					TypeValidator::validateNullableString($values->industry),
+					$issuerTaxCountryCode,
 				);
 				if ($asset->shouldBeUpdated() || $asset->shouldDownloadValuation()) {
 					try {
@@ -183,6 +196,7 @@ class StockAssetFormFactory
 			'exchange' => $stockAsset->getExchange()->value,
 			'currency' => $stockAsset->getCurrency()->value,
 			'isin' => $stockAsset->getIsin(),
+			'issuerTaxCountryCode' => $stockAsset->getIssuerTaxCountryCode(),
 			'stockAssetDividendSource' => $stockAsset->getStockAssetDividendSource()?->value,
 			'dividendTax' => $stockAsset->getDividendTax(),
 			'brokerDividendCurrency' => $stockAsset->getBrokerDividendCurrency()?->value,

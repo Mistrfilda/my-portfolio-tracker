@@ -12,6 +12,7 @@ use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Dividend\StockAssetDividendSourceEnum;
 use App\Stock\Price\StockAssetPriceDownloaderEnum;
 use App\Test\Integration\IntegrationTestCase;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 
 #[AllowMockObjectsWithoutExpectations]
@@ -123,7 +124,12 @@ class StockAssetFacadeTest extends IntegrationTestCase
 			false,
 			false,
 			null,
+			issuerTaxCountryCode: 'CY',
 		);
+
+		$entityManager = $this->getService(EntityManagerInterface::class);
+		$entityManager->clear();
+		self::assertSame('CY', $this->stockAssetRepository->getById($stockAsset->getId())->getIssuerTaxCountryCode());
 
 		$updatedAsset = $this->stockAssetFacade->update(
 			$stockAsset->getId(),
@@ -140,8 +146,12 @@ class StockAssetFacadeTest extends IntegrationTestCase
 			true,
 			true,
 			null,
+			issuerTaxCountryCode: null,
 		);
 
+		$entityManager->clear();
+		$updatedAsset = $this->stockAssetRepository->getById($updatedAsset->getId());
+		self::assertNull($updatedAsset->getIssuerTaxCountryCode());
 		$this->assertSame('Updated Name', $updatedAsset->getName());
 		$this->assertSame(StockAssetPriceDownloaderEnum::WEB_SCRAP, $updatedAsset->getAssetPriceDownloader());
 		$this->assertSame(StockAssetExchange::NASDAQ, $updatedAsset->getExchange());
@@ -175,6 +185,7 @@ class StockAssetFacadeTest extends IntegrationTestCase
 
 		$this->assertSame('Minimal Company', $stockAsset->getName());
 		$this->assertNull($stockAsset->getIsin());
+		self::assertNull($stockAsset->getIssuerTaxCountryCode());
 		$this->assertNull($stockAsset->getStockAssetDividendSource());
 		$this->assertNull($stockAsset->getDividendTax());
 		$this->assertNull($stockAsset->getBrokerDividendCurrency());

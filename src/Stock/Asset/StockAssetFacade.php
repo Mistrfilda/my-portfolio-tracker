@@ -46,6 +46,7 @@ class StockAssetFacade
 		bool $shouldDownloadValuation,
 		bool $watchlist,
 		string|null $industryId,
+		string|null $issuerTaxCountryCode = null,
 	): StockAsset
 	{
 		if ($this->stockAssetRepository->findByTicker($ticker) !== null) {
@@ -60,6 +61,7 @@ class StockAssetFacade
 			$currency,
 			$this->datetimeFactory->createNow(),
 			isin: $isin,
+			issuerTaxCountryCode: $issuerTaxCountryCode,
 			stockAssetDividendSource: $stockAssetDividendSource,
 			dividendTax: $dividendTax,
 			brokerDividendCurrency: $brokerDividendCurrency,
@@ -102,6 +104,7 @@ class StockAssetFacade
 		bool $shouldDownloadValuation,
 		bool $watchlist,
 		string|null $industryId,
+		string|null $issuerTaxCountryCode = null,
 	): StockAsset
 	{
 		$stockAsset = $this->stockAssetRepository->getById($id);
@@ -112,6 +115,7 @@ class StockAssetFacade
 			$exchange,
 			$currency,
 			isin: $isin,
+			issuerTaxCountryCode: $issuerTaxCountryCode,
 			now: $this->datetimeFactory->createNow(),
 			dividendTax: $dividendTax,
 			stockAssetDividendSource: $stockAssetDividendSource,

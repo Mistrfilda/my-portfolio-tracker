@@ -74,6 +74,9 @@ class StockAsset implements Entity, Asset
 	#[ORM\Column(type: Types::STRING, nullable: true)]
 	private string|null $isin;
 
+	#[ORM\Column(type: Types::STRING, length: 2, nullable: true)]
+	private string|null $issuerTaxCountryCode;
+
 	/** @var ArrayCollection<int, StockPosition> */
 	#[ORM\OneToMany(targetEntity: StockPosition::class, mappedBy: 'stockAsset')]
 	#[ORM\OrderBy(['orderDate' => OrderBy::ASC->value])]
@@ -128,6 +131,7 @@ class StockAsset implements Entity, Asset
 		bool $shouldDownloadValuation,
 		bool $watchlist,
 		StockAssetIndustry|null $industry = null,
+		string|null $issuerTaxCountryCode = null,
 	)
 	{
 		$this->id = Uuid::uuid4();
@@ -137,6 +141,7 @@ class StockAsset implements Entity, Asset
 		$this->exchange = $exchange;
 		$this->currency = $currency;
 		$this->isin = $isin;
+		$this->issuerTaxCountryCode = $issuerTaxCountryCode;
 		$this->stockAssetDividendSource = $stockAssetDividendSource;
 		$this->dividendTax = $dividendTax;
 		$this->brokerDividendCurrency = $brokerDividendCurrency;
@@ -171,6 +176,7 @@ class StockAsset implements Entity, Asset
 		bool $shouldDownloadValuation,
 		bool $watchlist,
 		StockAssetIndustry|null $industry = null,
+		string|null $issuerTaxCountryCode = null,
 	): void
 	{
 		$this->name = $name;
@@ -179,6 +185,7 @@ class StockAsset implements Entity, Asset
 		$this->exchange = $exchange;
 		$this->currency = $currency;
 		$this->isin = $isin;
+		$this->issuerTaxCountryCode = $issuerTaxCountryCode;
 		$this->stockAssetDividendSource = $stockAssetDividendSource;
 		$this->dividendTax = $dividendTax;
 		$this->brokerDividendCurrency = $brokerDividendCurrency;
@@ -423,6 +430,11 @@ class StockAsset implements Entity, Asset
 	public function getIsin(): string|null
 	{
 		return $this->isin;
+	}
+
+	public function getIssuerTaxCountryCode(): string|null
+	{
+		return $this->issuerTaxCountryCode;
 	}
 
 	/**

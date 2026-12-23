@@ -4,6 +4,8 @@ declare(strict_types = 1);
 
 namespace App\Test\Unit\Tax;
 
+use App\Stock\Asset\StockAsset;
+use App\Stock\Asset\StockAssetExchange;
 use App\Tax\Calculator\BusinessIncomeCalculator;
 use App\Tax\Calculator\DividendTaxCalculator;
 use App\Tax\Calculator\HealthInsuranceCalculator;
@@ -21,6 +23,7 @@ use App\Tax\Rules\TaxYearRulesProvider;
 use App\Tax\TaxYearReportJson;
 use App\Test\UpdatedTestCase;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
+use PHPUnit\Framework\Attributes\TestWith;
 
 class TaxCalculatorsVerificationTest extends UpdatedTestCase
 {
@@ -488,6 +491,52 @@ class TaxCalculatorsVerificationTest extends UpdatedTestCase
 		self::assertTrue($res2025->exceededTimeTestCap);
 		self::assertFalse($res2026->exceededTimeTestCap);
 		self::assertSame(1, $res2025->notification38vItemCount);
+	}
+
+	public function testEuronextAthensWithoutIsinUsesGreeceForDividends(): void
+	{
+		$asset = self::createStub(StockAsset::class);
+		$asset->method('getIsin')->willReturn(null);
+		$asset->method('getExchange')->willReturn(StockAssetExchange::EURONEXT_ATHENS);
+
+		$countryCode = $this->treatyRateProvider->resolveCountryCodeFromStockAsset($asset);
+		self::assertSame('GR', $countryCode);
+		self::assertTrue($this->treatyRateProvider->isCountryInferredWithoutIsin($asset));
+		self::assertSame('Řecko', $this->treatyRateProvider->getCountryName($countryCode));
+		self::assertSame(0.05, $this->treatyRateProvider->getTreatyMaxRate($countryCode));
+	}
+
+	public function testEuronextAthensUsesIsinBeforeExchange(): void
+	{
+		$asset = self::createStub(StockAsset::class);
+		$asset->method('getIsin')->willReturn('AT0000652011');
+		$asset->method('getExchange')->willReturn(StockAssetExchange::EURONEXT_ATHENS);
+
+		$countryCode = $this->treatyRateProvider->resolveCountryCodeFromStockAsset($asset);
+		self::assertSame('AT', $countryCode);
+		self::assertFalse($this->treatyRateProvider->isCountryInferredWithoutIsin($asset));
+	}
+
+	#[TestWith(['BE0974338700'])]
+	#[TestWith([null])]
+	public function testIssuerTaxResidenceTakesPrecedenceOverIsinAndExchange(string|null $isin): void
+	{
+		$asset = self::createStub(StockAsset::class);
+		$asset->method('getIssuerTaxCountryCode')->willReturn('CY');
+		$asset->method('getIsin')->willReturn($isin);
+		$asset->method('getExchange')->willReturn(StockAssetExchange::EURONEXT_ATHENS);
+
+		$countryCode = $this->treatyRateProvider->resolveCountryCodeFromStockAsset($asset);
+		self::assertSame('CY', $countryCode);
+		self::assertFalse($this->treatyRateProvider->isCountryInferredWithoutIsin($asset));
+		self::assertSame('Kypr', $this->treatyRateProvider->getCountryName($countryCode));
+		self::assertSame(0.05, $this->treatyRateProvider->getTreatyMaxRate($countryCode));
+
+		$dividends = $this->dividendTaxCalculator->calculate([
+			$this->createDividendInput('cy', $countryCode, 10_000, 0),
+		], TaxDividendModeEnum::SEPARATE_BASE_16A);
+		self::assertSame(0, $dividends->foreignCreditableTaxCzk);
+		self::assertSame(1_500, $dividends->separateBaseTaxAfterCreditCzk);
 	}
 
 	public function testDividendsFiveCountriesAndSeparate16aMode(): void

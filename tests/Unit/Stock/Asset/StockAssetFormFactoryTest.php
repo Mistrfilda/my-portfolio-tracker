@@ -13,6 +13,7 @@ use App\Stock\Asset\StockAssetFacade;
 use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Asset\UI\StockAssetFormFactory;
 use App\Stock\Price\StockAssetPriceDownloaderEnum;
+use App\Tax\Rules\TaxTreatyRateProvider;
 use App\UI\Control\Form\AdminForm;
 use App\UI\Control\Form\AdminFormFactory;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -63,6 +64,7 @@ class StockAssetFormFactoryTest extends TestCase
 			$this->createStub(StockAssetRepository::class),
 			$this->createStub(StockAssetIndustryRepository::class),
 			$logger,
+			new TaxTreatyRateProvider(),
 		);
 		$reported = null;
 		$form = $factory->create(null, static function (bool $failed) use (&$reported): void {
