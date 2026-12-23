@@ -29,6 +29,8 @@ enum StockAssetExchange: string implements DatagridRenderableEnum
 
 	case EURONEXT_PARIS = 'PA';
 
+	case EURONEXT_ATHENS = 'AT';
+
 	case NASDAQ_STOCKHOLM = 'STO';
 
 	case MADRID_STOCK_EXCHANGE = 'MC';
@@ -48,6 +50,7 @@ enum StockAssetExchange: string implements DatagridRenderableEnum
 			StockAssetExchange::EURONEXT_PARIS => 'PA',
 			StockAssetExchange::NASDAQ_STOCKHOLM => 'STO',
 			StockAssetExchange::MADRID_STOCK_EXCHANGE => 'MC',
+			StockAssetExchange::EURONEXT_ATHENS => 'AT',
 		};
 	}
 
@@ -69,6 +72,7 @@ enum StockAssetExchange: string implements DatagridRenderableEnum
 			self::EURONEXT_PARIS->value => 'PA',
 			self::NASDAQ_STOCKHOLM->value => 'STO',
 			self::MADRID_STOCK_EXCHANGE->value => 'MC',
+			self::EURONEXT_ATHENS->value => 'AT',
 		];
 	}
 
