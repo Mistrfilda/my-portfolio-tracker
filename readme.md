@@ -57,8 +57,6 @@ It is a monorepo: the web application and API stay at the root, the macOS deskto
 
 The [OAuth2 server skill](.agents/skills/oauth2-server/SKILL.md) covers maintenance rules, scopes, sensor compatibility, and per-account API ownership. Its [client setup reference](.agents/skills/oauth2-server/references/client-setup.md) describes deployment, registration commands, and mobile/desktop integration.
 
-The [user data isolation plan](doc/user-data-isolation-plan.md) tracks the agreed implementation steps, completed work, remaining modules, verification, and database migrations.
-
 ## Core functionality
 
 ### Investments
@@ -254,7 +252,7 @@ parameters:
 		ownerUsername: another-account
 ```
 
-Existing income-goal calculations use the same configured owner until goals gain their own ownership in step 7 of the [isolation plan](doc/user-data-isolation-plan.md).
+Income goals use the income records of the account that owns each goal.
 
 ### Browser smoke tests
 

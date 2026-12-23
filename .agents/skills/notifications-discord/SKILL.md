@@ -48,7 +48,8 @@ Webhook URLs come from the existing secret-injection configuration. Keep public 
 
 - `webhooks` handles shared messages and personal messages for `legacyRecipientUsername` only. Other accounts require `userWebhooks.<username>` with the same channel keys. A user map replaces the shared map completely; an empty map disables personal messages, and missing keys never fall back to another account.
 - `goals_updates` takes precedence over the legacy `goals_update` alias, including explicit null. A missing trend-period key may fall back to that account's `trend_alert_default`; explicit null disables it.
-- Stock/Crypto trend prices are shared; Portu values are personal and grouped by portfolio owner. Until goals gain ownership, their notifications explicitly use `LegacyPortfolioOwnerProvider`; follow [the isolation plan](../../../doc/user-data-isolation-plan.md).
+- Stock and crypto price trends are shared. Group personal Portu trends by portfolio owner.
+- Send goal notifications to the goal owner returned by `PortfolioGoal::getAppAdmin()` using `NotificationFacade::createForRecipient()`.
 - Retry loads the stored recipient, never the current web user. `SENT` is skipped; disabled channels retain the existing completed-state behavior. This does not guarantee exactly-once delivery across a crash after HTTP delivery.
 
 ### Adding a new notification type
