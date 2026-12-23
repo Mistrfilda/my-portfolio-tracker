@@ -38,7 +38,7 @@ jobs:
                     tools: composer:v2, phpize, pie:1.5.5
 
             -   name: Install PhpRedis
-                run: sudo -n pie install --no-interaction phpredis/phpredis:6.4.0RC1
+                run: sudo -n pie install --no-interaction phpredis/phpredis:6.4.0
 
             -   name: Install Composer dependencies
                 run: |

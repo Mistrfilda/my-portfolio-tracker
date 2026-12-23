@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y \
 RUN docker-php-ext-install simplexml pdo_mysql intl sockets zip calendar mbstring
 
 COPY --from=ghcr.io/php/pie:1.5.5-bin /pie /usr/local/bin/pie
-RUN pie install --no-interaction --no-cache phpredis/phpredis:6.4.0RC1
+RUN pie install --no-interaction --no-cache phpredis/phpredis:6.4.0
 
 FROM php-base AS dev
 
