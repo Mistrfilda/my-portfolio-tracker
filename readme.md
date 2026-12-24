@@ -18,7 +18,7 @@ It is a monorepo: the web application and API stay at the root, the macOS deskto
 ## Technology Stack
 
 ### Backend
-- **PHP 8.5** with **Nette Framework 3.1**
+- **PHP 8.6** with **Nette Framework 3.1**
 - **Doctrine ORM**
 - **Symfony Console**
 - **RabbitMQ** through [mistrfilda/amqp](https://packagist.org/packages/mistrfilda/amqp)
@@ -94,7 +94,7 @@ The [OAuth2 server skill](.agents/skills/oauth2-server/SKILL.md) covers maintena
 ## Local development
 
 ### Requirements
-- PHP 8.5+ with `ext-redis` 6.3+ within 6.x. On PHP 8.6, use PhpRedis 6.4.0 or later within 6.x.
+- PHP 8.6 with the latest security patches and PhpRedis (`ext-redis`) 6.4.0 or later within 6.x.
 - Composer
 - Node.js 26 and npm 11.10+ within npm 11 (required for the 5-day `min-release-age` install policy); the root `.nvmrc` selects Node 26 for all three npm projects.
 - Docker

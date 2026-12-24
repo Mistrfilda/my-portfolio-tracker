@@ -7,6 +7,8 @@ description: Locate the owning module and relevant skills when a task crosses do
 
 Use the map to locate the owning code and load only the guidance needed for the task. When a known file and its surrounding implementation already establish the owner, continue there.
 
+The PHP backend targets PHP 8.6. Use the latest 8.6 patch release for Composer updates and PHP checks.
+
 ### High-level map
 
 - `clients/desktop/` — macOS Electron + React client with independent npm dependencies, build, and tests.
