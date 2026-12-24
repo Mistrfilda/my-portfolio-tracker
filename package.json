@@ -32,6 +32,11 @@
     "typescript-eslint": "^8.72.0",
     "vite": "^8.3.5"
   },
+  "overrides": {
+    "@tailwindcss/typography": {
+      "postcss-selector-parser@6.0.10": "^6.1.6"
+    }
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build-docker": "npm run build-prod",

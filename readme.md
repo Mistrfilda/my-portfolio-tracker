@@ -107,7 +107,7 @@ Tailwind scans `src/` and `assets/`. Keep class names assembled by PHP in the `@
 
 Naja 3 handles AJAX and snippet history. Chart canvases remain outside AJAX snippets, as enforced by `ChartControl`, so their data refresh can use `complete` independently of snippet update timing. Code that needs updated snippet DOM must use `snippetHandler`'s `afterUpdate` event.
 
-Puppeteer 25 uses Chromium 156, pinned in the PHP Dockerfile. The scraper package approves its version-specific browser download script through npm's `allowScripts`; review and renew that entry when upgrading Puppeteer. Docker still skips the download and uses `/usr/bin/chromium`.
+Puppeteer 25.19 downloads Chrome for Testing 158 locally. The PHP Dockerfile skips the download and pins Chromium 156 at `/usr/bin/chromium`. When upgrading Puppeteer, review and renew the version-specific `allowScripts` entry in `puppeter/package.json` and check compatibility with the pinned Chromium.
 
 ### Useful commands
 - Frontend watch mode: `npm run watch-dev`

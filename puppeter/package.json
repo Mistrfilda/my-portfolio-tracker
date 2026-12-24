@@ -16,7 +16,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "puppeteer": "^25.16.0"
+    "puppeteer": "^25.19.0"
   },
   "type": "module",
   "engines": {
@@ -24,6 +24,6 @@
     "npm": ">=11.10.0 <12"
   },
   "allowScripts": {
-    "puppeteer@25.16.0": true
+    "puppeteer@25.19.0": true
   }
 }
