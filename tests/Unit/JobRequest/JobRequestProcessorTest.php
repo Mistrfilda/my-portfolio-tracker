@@ -9,7 +9,6 @@ use App\Goal\PortfolioGoalUpdateFacade;
 use App\JobRequest\JobRequestProcessor;
 use App\JobRequest\JobRequestTypeEnum;
 use App\Statistic\PeriodStatistic\PortfolioPeriodStatisticFacade;
-use App\Stock\AiAnalysis\StockAiAnalysisGeminiProcessorFacade;
 use App\Stock\Asset\Download\StockAssetDataDownloadFacade;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecastRecordFacade;
 use App\Tax\TaxYearReportFacade;
@@ -33,7 +32,6 @@ class JobRequestProcessorTest extends UpdatedTestCase
 			$this->createStub(StockAssetDataDownloadFacade::class),
 			$forecasts,
 			$this->createStub(PortfolioGoalUpdateFacade::class),
-			$this->createStub(StockAiAnalysisGeminiProcessorFacade::class),
 			$this->createStub(PortfolioPeriodStatisticFacade::class),
 			$this->createStub(TaxYearReportFacade::class),
 		);
@@ -55,7 +53,6 @@ class JobRequestProcessorTest extends UpdatedTestCase
 			$this->createStub(StockAssetDataDownloadFacade::class),
 			$this->createStub(StockAssetDividendForecastRecordFacade::class),
 			$forecasts,
-			$this->createStub(StockAiAnalysisGeminiProcessorFacade::class),
 			$this->createStub(PortfolioPeriodStatisticFacade::class),
 			$this->createStub(TaxYearReportFacade::class),
 		);
@@ -76,7 +73,6 @@ class JobRequestProcessorTest extends UpdatedTestCase
 			$this->createStub(StockAssetDataDownloadFacade::class),
 			$this->createStub(StockAssetDividendForecastRecordFacade::class),
 			$this->createStub(PortfolioGoalUpdateFacade::class),
-			$this->createStub(StockAiAnalysisGeminiProcessorFacade::class),
 			$this->createStub(PortfolioPeriodStatisticFacade::class),
 			$this->createStub(TaxYearReportFacade::class),
 		);
@@ -93,7 +89,6 @@ class JobRequestProcessorTest extends UpdatedTestCase
 			$downloader,
 			$this->createStub(StockAssetDividendForecastRecordFacade::class),
 			$this->createStub(PortfolioGoalUpdateFacade::class),
-			$this->createStub(StockAiAnalysisGeminiProcessorFacade::class),
 			$this->createStub(PortfolioPeriodStatisticFacade::class),
 			$this->createStub(TaxYearReportFacade::class),
 		);
@@ -105,7 +100,6 @@ class JobRequestProcessorTest extends UpdatedTestCase
 		$expenseTagFacadeMock = Mockery::mock(ExpenseTagFacade::class);
 		$stockAssetDividendForecastRecordFacadeMock = Mockery::mock(StockAssetDividendForecastRecordFacade::class);
 		$portfolioGoalUpdateFacadeMock = Mockery::mock(PortfolioGoalUpdateFacade::class);
-		$stockAiAnalysisGeminiProcessorFacadeMock = Mockery::mock(StockAiAnalysisGeminiProcessorFacade::class);
 		$portfolioPeriodStatisticFacadeMock = Mockery::mock(PortfolioPeriodStatisticFacade::class);
 
 		$jobRequestProcessor = new JobRequestProcessor(
@@ -113,7 +107,6 @@ class JobRequestProcessorTest extends UpdatedTestCase
 			$this->createStub(StockAssetDataDownloadFacade::class),
 			$stockAssetDividendForecastRecordFacadeMock,
 			$portfolioGoalUpdateFacadeMock,
-			$stockAiAnalysisGeminiProcessorFacadeMock,
 			$portfolioPeriodStatisticFacadeMock,
 			$this->createStub(TaxYearReportFacade::class),
 		);
@@ -130,42 +123,11 @@ class JobRequestProcessorTest extends UpdatedTestCase
 		$this->assertTrue(true);
 	}
 
-	public function testProcessStockAiAnalysisGeminiProcess(): void
-	{
-		$expenseTagFacadeMock = Mockery::mock(ExpenseTagFacade::class);
-		$stockAssetDividendForecastRecordFacadeMock = Mockery::mock(StockAssetDividendForecastRecordFacade::class);
-		$portfolioGoalUpdateFacadeMock = Mockery::mock(PortfolioGoalUpdateFacade::class);
-		$stockAiAnalysisGeminiProcessorFacadeMock = Mockery::mock(StockAiAnalysisGeminiProcessorFacade::class);
-		$portfolioPeriodStatisticFacadeMock = Mockery::mock(PortfolioPeriodStatisticFacade::class);
-
-		$jobRequestProcessor = new JobRequestProcessor(
-			$expenseTagFacadeMock,
-			$this->createStub(StockAssetDataDownloadFacade::class),
-			$stockAssetDividendForecastRecordFacadeMock,
-			$portfolioGoalUpdateFacadeMock,
-			$stockAiAnalysisGeminiProcessorFacadeMock,
-			$portfolioPeriodStatisticFacadeMock,
-			$this->createStub(TaxYearReportFacade::class),
-		);
-
-		$stockAiAnalysisGeminiProcessorFacadeMock
-			->shouldReceive('process')
-			->with('run-id')
-			->once();
-
-		$jobRequestProcessor->process(JobRequestTypeEnum::STOCK_AI_ANALYSIS_GEMINI_PROCESS, [
-			'runId' => 'run-id',
-		]);
-
-		$this->assertTrue(true);
-	}
-
 	public function testProcessPortfolioPeriodStatistic(): void
 	{
 		$expenseTagFacadeMock = Mockery::mock(ExpenseTagFacade::class);
 		$stockAssetDividendForecastRecordFacadeMock = Mockery::mock(StockAssetDividendForecastRecordFacade::class);
 		$portfolioGoalUpdateFacadeMock = Mockery::mock(PortfolioGoalUpdateFacade::class);
-		$stockAiAnalysisGeminiProcessorFacadeMock = Mockery::mock(StockAiAnalysisGeminiProcessorFacade::class);
 		$portfolioPeriodStatisticFacadeMock = Mockery::mock(PortfolioPeriodStatisticFacade::class);
 
 		$jobRequestProcessor = new JobRequestProcessor(
@@ -173,7 +135,6 @@ class JobRequestProcessorTest extends UpdatedTestCase
 			$this->createStub(StockAssetDataDownloadFacade::class),
 			$stockAssetDividendForecastRecordFacadeMock,
 			$portfolioGoalUpdateFacadeMock,
-			$stockAiAnalysisGeminiProcessorFacadeMock,
 			$portfolioPeriodStatisticFacadeMock,
 			$this->createStub(TaxYearReportFacade::class),
 		);
@@ -199,7 +160,6 @@ class JobRequestProcessorTest extends UpdatedTestCase
 			$this->createStub(StockAssetDataDownloadFacade::class),
 			$this->createStub(StockAssetDividendForecastRecordFacade::class),
 			$this->createStub(PortfolioGoalUpdateFacade::class),
-			$this->createStub(StockAiAnalysisGeminiProcessorFacade::class),
 			$this->createStub(PortfolioPeriodStatisticFacade::class),
 			$taxYearReportFacadeMock,
 		);

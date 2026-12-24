@@ -17,10 +17,6 @@ parameters:
 		apiKey: __FILL_API_KEY__
 		updateStockAssetHoursThreshold: 2
 
-	gemini:
-		apiKey: __FILL_API_KEY__
-		geminiFolder: %appDir%/../resources/gemini
-
 	openAi:
 		apiKey: __FILL_API_KEY__
 
@@ -454,7 +450,6 @@ services:
 	- App\Stock\Asset\UI\Detail\List\StockAssetListSummaryDetailControlFactory
 
 	#AI clients
-	- App\Ai\Gemini\GeminiClient(apiKey: %gemini.apiKey%)
 	- App\Ai\OpenAi\OpenAiClient(apiKey: %openAi.apiKey%)
 
 	#Stock AI analysis
@@ -470,8 +465,6 @@ services:
 	- App\Stock\AiAnalysis\StockAiAnalysisFollowUpPromptGenerator
 	- App\Stock\AiAnalysis\StockAiAnalysisFacade
 	- App\Stock\AiAnalysis\StockAiAnalysisFollowUpQuestionFacade
-	- App\Stock\AiAnalysis\StockAiAnalysisGeminiJsonNormalizer
-	- App\Stock\AiAnalysis\StockAiAnalysisGeminiProcessorFacade(tempDir: %gemini.geminiFolder%)
 	- App\Stock\AiAnalysis\Codex\StockAiAnalysisCodexBundleFactory(tempDir: %tempDir%)
 	- App\Stock\AiAnalysis\ActionChecklist\StockAiAnalysisActionChecklistProvider
 	- App\Stock\AiAnalysis\StockAiAnalysisRunRepository(App\Stock\AiAnalysis\StockAiAnalysisRun)

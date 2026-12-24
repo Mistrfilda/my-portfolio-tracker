@@ -11,7 +11,6 @@ use App\Stock\AiAnalysis\Codex\StockAiAnalysisCodexBundleFactory;
 use App\Stock\AiAnalysis\StockAiAnalysisActionSuggestionEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisFacade;
 use App\Stock\AiAnalysis\StockAiAnalysisFollowUpQuestionFacade;
-use App\Stock\AiAnalysis\StockAiAnalysisGeminiProcessorFacade;
 use App\Stock\AiAnalysis\StockAiAnalysisPortfolioPromptTypeEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisRun;
@@ -41,7 +40,7 @@ use Throwable;
 class StockAiAnalysisPresenter extends BaseAdminPresenter
 {
 
-	private const string DELETE_UNAVAILABLE = 'Analýzu nelze smazat. Už má výsledek, čeká ve frontě nebo se zpracovává.';
+	private const string DELETE_UNAVAILABLE = 'Analýzu nelze smazat, protože už má výsledek.';
 
 	private StockAiAnalysisRun|null $run = null;
 
@@ -50,7 +49,6 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 		private readonly StockAiAnalysisGridFactory $stockAiAnalysisGridFactory,
 		private readonly StockAssetRepository $stockAssetRepository,
 		private readonly StockAiAnalysisActionChecklistProvider $stockAiAnalysisActionChecklistProvider,
-		private readonly StockAiAnalysisGeminiProcessorFacade $stockAiAnalysisGeminiProcessorFacade,
 		private readonly StockAiAnalysisFollowUpQuestionFacade $stockAiAnalysisFollowUpQuestionFacade,
 		private readonly StockAiAnalysisCodexBundleFactory $stockAiAnalysisCodexBundleFactory,
 		private readonly StockAiAnalysisCodexResultFormFactory $stockAiAnalysisCodexResultFormFactory,
@@ -184,26 +182,6 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 		));
 	}
 
-	public function handleEnqueueFollowUpGemini(string $questionId): void
-	{
-		if ($this->run === null) {
-			$this->flashMessage('Nebyla vybrána žádná analýza.', 'danger');
-			return;
-		}
-
-		try {
-			$this->stockAiAnalysisFollowUpQuestionFacade->enqueueGeminiProcessing(
-				$questionId,
-				$this->run->getId()->toString(),
-			);
-			$this->flashMessage('Doplňující dotaz byl zařazen do fronty pro zpracování přes Gemini.', 'success');
-		} catch (Throwable $e) {
-			$this->flashMessage($e->getMessage(), 'danger');
-		}
-
-		$this->redirect('detail', ['id' => $this->run->getId()->toString()]);
-	}
-
 	private function getActionScore(StockAiAnalysisActionSuggestionEnum|null $action): int
 	{
 		if ($action === null) {
@@ -268,8 +246,6 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 		$this->template->quickSummaries = $quickSummaries;
 		$this->template->generatedPromptForDisplay = $this->stockAiAnalysisFacade->getGeneratedPromptForDisplay($run);
 		$this->template->codexStartPrompt = StockAiAnalysisCodexBundleFactory::START_PROMPT;
-		$this->template->geminiResponseTempFileCount = $this->stockAiAnalysisGeminiProcessorFacade
-			->getCachedGeminiResponseFileCount($run);
 		$this->template->dailyBriefActionChecklistItems = $this->stockAiAnalysisActionChecklistProvider->getForRun(
 			$run,
 		);
@@ -390,31 +366,6 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 					TypeValidator::validateString($form->getValues()->rawResponse),
 				);
 				$this->flashMessage('Odpověď byla úspěšně zpracována.', 'success');
-				$this->redirect('detail', ['id' => $this->run->getId()->toString()]);
-			} catch (AbortException $e) {
-				throw $e;
-			} catch (Throwable $e) {
-				$this->flashMessage($e->getMessage(), 'danger');
-			}
-		};
-
-		return $form;
-	}
-
-	protected function createComponentGeminiProcessingForm(): Form
-	{
-		$form = new Form();
-		$form->addSubmit('submit', 'Zařadit ke zpracování přes Gemini');
-
-		$form->onSuccess[] = function (): void {
-			if ($this->run === null) {
-				$this->flashMessage('Nebyla vybrána žádná analýza.', 'danger');
-				return;
-			}
-
-			try {
-				$this->stockAiAnalysisFacade->enqueueGeminiProcessing($this->run->getId()->toString());
-				$this->flashMessage('AI analýza byla zařazena do fronty pro zpracování přes Gemini.', 'success');
 				$this->redirect('detail', ['id' => $this->run->getId()->toString()]);
 			} catch (AbortException $e) {
 				throw $e;

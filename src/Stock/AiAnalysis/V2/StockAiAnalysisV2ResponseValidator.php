@@ -94,39 +94,6 @@ class StockAiAnalysisV2ResponseValidator
 
 	/**
 	 * @param array<string, mixed> $data
-	 * @param array<string, mixed> $schema
-	 * @param array<string, mixed>|null $expectedItem
-	 * @return array<int, string>
-	 */
-	public function validatePartial(
-		array $data,
-		array $schema,
-		string|null $rootKey = null,
-		array|null $expectedItem = null,
-	): array
-	{
-		$errors = $this->validateArrayAgainstSchema($data, $schema);
-		if ($errors !== [] || $rootKey === null || $expectedItem === null) {
-			return $errors;
-		}
-
-		$analysis = $rootKey === 'stockAnalysis'
-			? $data[$rootKey] ?? null
-			: (is_array($data[$rootKey] ?? null) ? ($data[$rootKey][0] ?? null) : null);
-		if (!is_array($analysis)) {
-			return [sprintf('%s does not contain an analysis object.', $rootKey)];
-		}
-
-		$analysis = $this->normalizeObject($analysis);
-
-		$this->validateIdentity($analysis, $expectedItem, $rootKey, $errors);
-		$this->validateValuation($analysis, $expectedItem, $rootKey, $errors);
-
-		return array_values(array_unique($errors));
-	}
-
-	/**
-	 * @param array<string, mixed> $data
 	 * @param array<string, mixed> $snapshot
 	 * @return array<int, string>
 	 */

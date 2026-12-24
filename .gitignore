@@ -36,8 +36,7 @@ puppeter/node_modules/*
 .junie/plans
 .junie/mcp
 
-resources/gemini/*
-!resources/gemini/.gitkeep
+resources/gemini/
 resources/oauth/
 
 .playwright-mcp

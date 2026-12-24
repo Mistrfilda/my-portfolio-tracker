@@ -7,6 +7,7 @@ namespace App\Test\Unit\Stock\AiAnalysis;
 use App\Admin\AppAdmin;
 use App\Stock\AiAnalysis\StockAiAnalysisMarketSentimentEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisPortfolioPromptTypeEnum;
+use App\Stock\AiAnalysis\StockAiAnalysisProcessingSourceEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisRun;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use PHPUnit\Framework\TestCase;
@@ -32,20 +33,28 @@ class StockAiAnalysisRunTest extends TestCase
 		self::assertNull($run->getProcessedAt());
 		self::assertCount(0, $run->getResults());
 		self::assertTrue($run->canBeDeleted());
+		self::assertFalse($run->canImportCodexResponse());
 	}
 
-	public function testOnlyFailedGeminiRunsCanBeDeletedAfterQueueing(): void
+	public function testCompletedGeminiAnalysisKeepsItsSourceAndCannotBeReplaced(): void
 	{
 		$now = new ImmutableDateTime();
-		$run = new StockAiAnalysisRun($this->createStub(AppAdmin::class), 'Test prompt', true, false, true, null, $now);
+		$run = new StockAiAnalysisRun(
+			$this->createStub(AppAdmin::class),
+			'Test prompt',
+			true,
+			false,
+			true,
+			null,
+			$now,
+			analysisSchemaVersion: 2,
+		);
+		self::assertTrue($run->canImportCodexResponse());
 
-		$run->markGeminiQueued($now);
-		self::assertFalse($run->canBeDeleted());
-		$run->markGeminiProcessing($now);
-		self::assertFalse($run->canBeDeleted());
-		$run->markGeminiFailed($now, 'Processing failed');
-		self::assertTrue($run->canBeDeleted());
-		$run->markGeminiCompleted($now);
+		$run->setV2Response('{}', [], StockAiAnalysisProcessingSourceEnum::from('gemini'), $now);
+
+		self::assertSame('Gemini', $run->getProcessingSource()?->getLabel());
+		self::assertFalse($run->canImportCodexResponse());
 		self::assertFalse($run->canBeDeleted());
 	}
 

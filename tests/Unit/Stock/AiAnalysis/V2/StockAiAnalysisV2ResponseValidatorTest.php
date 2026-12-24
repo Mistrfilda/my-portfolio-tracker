@@ -38,17 +38,10 @@ class StockAiAnalysisV2ResponseValidatorTest extends TestCase
 		self::assertNull($snapshot['simpleWatchlist'][0]['currentPrice']);
 		$schemaFactory = new StockAiAnalysisV2SchemaFactory();
 		$partial = ['simpleWatchlistAnalysis' => $response['simpleWatchlistAnalysis']];
-		foreach ([
+		self::assertSame([], $validator->validateArrayAgainstSchema(
+			$partial,
 			$schemaFactory->createCompanyResultSchema(),
-			$schemaFactory->createCompanySchema('simpleWatchlistAnalysis'),
-		] as $schema) {
-			self::assertSame([], $validator->validateArrayAgainstSchema($partial, $schema));
-			$geminiSchema = $schemaFactory->toGeminiResponseSchema($schema);
-			self::assertContains(
-				$action,
-				$geminiSchema['properties']['simpleWatchlistAnalysis']['items']['properties']['recommendation']['properties']['action']['enum'],
-			);
-		}
+		));
 	}
 
 	/** @return array<string, array{string}> */
@@ -112,24 +105,18 @@ class StockAiAnalysisV2ResponseValidatorTest extends TestCase
 
 	/** @param array<string, mixed> $changes */
 	#[DataProvider('provideCompanyValidationCases')]
-	public function testCompanyRulesApplyToFullAndPartialServerResponses(array $changes, bool $valid): void
+	public function testCompanyRulesApplyToFullServerResponses(array $changes, bool $valid): void
 	{
 		$snapshot = $this->createSnapshot();
 		$response = $this->createResponse($snapshot);
 		$response['portfolioAnalysis'][0] = array_replace_recursive($response['portfolioAnalysis'][0], $changes);
 		$validator = $this->createValidator();
-		$partialErrors = $validator->validatePartial(
-			['portfolioAnalysis' => $response['portfolioAnalysis']],
-			new StockAiAnalysisV2SchemaFactory()->createCompanySchema('portfolioAnalysis'),
-			'portfolioAnalysis',
-			$snapshot['portfolio'][0],
-		);
-		self::assertSame($valid, $partialErrors === [], implode('\n', $partialErrors));
 		if (!$valid) {
 			$this->expectException(StockAiAnalysisV2ValidationException::class);
 		}
 
-		$validator->validate(Json::encode($response), $snapshot);
+		$validated = $validator->validate(Json::encode($response), $snapshot);
+		self::assertCount(1, $validated->portfolioAnalysis ?? []);
 	}
 
 	/** @param array<string, mixed> $changes */

@@ -48,8 +48,6 @@ class StockAiAnalysisTemplate extends BaseAdminPresenterTemplate
 	/** @var array<StockAiAnalysisFollowUpQuestion> */
 	public array $followUpQuestions = [];
 
-	public int $geminiResponseTempFileCount = 0;
-
 	/** @var array<string, string> */
 	public array $portfolioPromptTypes = [];
 

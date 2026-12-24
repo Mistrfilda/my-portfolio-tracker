@@ -38,13 +38,6 @@ class JobRequestFacade
 		$this->addToQueue(JobRequestTypeEnum::STOCK_ASSET_DOWNLOAD, ['assetId' => $assetId]);
 	}
 
-	public function addStockAiAnalysisGeminiProcessToQueue(string $runId): void
-	{
-		$this->addToQueue(JobRequestTypeEnum::STOCK_AI_ANALYSIS_GEMINI_PROCESS, [
-			'runId' => $runId,
-		]);
-	}
-
 	public function addPortfolioPeriodStatisticProcessToQueue(string $reportId): void
 	{
 		$this->addToQueue(JobRequestTypeEnum::PORTFOLIO_PERIOD_STATISTIC_PROCESS, [

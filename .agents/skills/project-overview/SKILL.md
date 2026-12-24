@@ -61,7 +61,6 @@ The PHP backend targets PHP 8.6. Use the latest 8.6 patch release for Composer u
 
 - **Stock AI analysis / investment plans**
 	- Start in `src/Stock/AiAnalysis/` and read [stock-ai-analysis](../stock-ai-analysis/SKILL.md) for snapshots, prompts, response contracts, imports, orchestration, and results.
-	- Also use [stock-ai-analysis-gemini](../stock-ai-analysis-gemini/SKILL.md) when changing Gemini requests, schema adaptation, caches, or provider processing.
 
 - **Currencies / exchange rates / LSE pence handling**
 	- Start in `src/Currency/`.

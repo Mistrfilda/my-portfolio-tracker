@@ -5,7 +5,6 @@ declare(strict_types = 1);
 namespace App\Stock\AiAnalysis\V2;
 
 use App\Stock\AiAnalysis\StockAiAnalysisPortfolioPromptTypeEnum;
-use InvalidArgumentException;
 
 class StockAiAnalysisV2SchemaFactory
 {
@@ -104,74 +103,6 @@ class StockAiAnalysisV2SchemaFactory
 			'maxProperties' => 1,
 			'additionalProperties' => false,
 		];
-	}
-
-	/**
-	 * @return array<string, mixed>
-	 */
-	public function createCompanySchema(string $rootKey): array
-	{
-		$property = match ($rootKey) {
-			'portfolioAnalysis' => $this->createAnalysisListSchema(
-				$this->createCompanyAnalysisSchema(['hold', 'consider_selling', 'add_more', 'watch_closely']),
-				1,
-			),
-			'watchlistAnalysis' => $this->createAnalysisListSchema(
-				$this->createCompanyAnalysisSchema(['consider_buying', 'wait', 'not_interesting']),
-				1,
-			),
-			'simpleWatchlistAnalysis' => $this->createAnalysisListSchema(
-				$this->createCompanyAnalysisSchema(['consider_buying', 'watch_closely', 'wait', 'not_interesting']),
-				1,
-			),
-			'stockAnalysis' => $this->createSingleStockAnalysisSchema(),
-			default => throw new InvalidArgumentException(sprintf('Unsupported analysis root key "%s".', $rootKey)),
-		};
-
-		return $this->objectSchema([$rootKey => $property], [$rootKey]);
-	}
-
-	/**
-	 * @param array<string, mixed> $schema
-	 * @return array<string, mixed>
-	 */
-	public function toGeminiResponseSchema(array $schema): array
-	{
-		return $this->convertToGeminiSchema($schema);
-	}
-
-	/**
-	 * @param array<string, mixed> $snapshot
-	 * @return array<string, mixed>
-	 */
-	public function createReduceSchema(array $snapshot): array
-	{
-		$scope = $this->getScope($snapshot);
-		$properties = [];
-		$required = [];
-
-		if ($scope['includesMarketOverview']) {
-			$properties['marketOverview'] = $this->createMarketOverviewSchema();
-			$required[] = 'marketOverview';
-		}
-
-		if (
-			$scope['includesPortfolio']
-			&& $scope['portfolioPromptType'] !== StockAiAnalysisPortfolioPromptTypeEnum::DAILY_BRIEF->value
-		) {
-			$properties['portfolioEvaluation'] = $this->createPortfolioEvaluationSchema();
-			$required[] = 'portfolioEvaluation';
-		}
-
-		if (
-			($scope['includesPortfolio'] || $scope['includesWatchlist'] || $scope['includesSimpleWatchlist'])
-			&& $scope['portfolioPromptType'] === StockAiAnalysisPortfolioPromptTypeEnum::DAILY_BRIEF->value
-		) {
-			$properties['dailyBrief'] = $this->createDailyBriefSchema();
-			$required[] = 'dailyBrief';
-		}
-
-		return $this->objectSchema($properties, $required);
 	}
 
 	/**
@@ -496,88 +427,6 @@ class StockAiAnalysisV2SchemaFactory
 				? $scope['portfolioPromptType']
 				: null,
 		];
-	}
-
-	/**
-	 * @param array<string, mixed> $schema
-	 * @return array<string, mixed>
-	 */
-	private function convertToGeminiSchema(array $schema): array
-	{
-		$result = [];
-		foreach ($schema as $key => $value) {
-			if (
-				$key === 'additionalProperties'
-				|| $key === 'minLength'
-				|| $key === 'minProperties'
-				|| $key === 'maxProperties'
-			) {
-				continue;
-			}
-
-			if ($key === 'type') {
-				if (is_array($value)) {
-					$nonNullTypes = array_values(
-						array_filter($value, static fn (mixed $type): bool => $type !== 'null'),
-					);
-					$type = is_string($nonNullTypes[0] ?? null) ? $nonNullTypes[0] : 'string';
-					$result['type'] = strtoupper($type);
-					$result['nullable'] = in_array('null', $value, true);
-				} elseif (is_string($value)) {
-					$result['type'] = strtoupper($value);
-				}
-
-				continue;
-			}
-
-			if ($key === 'format' && $value === 'uuid') {
-				continue;
-			}
-
-			if ($key === 'enum' && is_array($value)) {
-				$result[$key] = array_values(array_filter($value, static fn (mixed $item): bool => $item !== null));
-				continue;
-			}
-
-			if ($key === 'properties' && is_array($value)) {
-				$properties = [];
-				foreach ($value as $propertyName => $propertySchema) {
-					if (is_string($propertyName) && is_array($propertySchema)) {
-						$properties[$propertyName] = $this->convertToGeminiSchema(
-							$this->normalizeSchemaObject($propertySchema),
-						);
-					}
-				}
-
-				$result[$key] = $properties;
-				continue;
-			}
-
-			if ($key === 'items' && is_array($value)) {
-				$result[$key] = $this->convertToGeminiSchema($this->normalizeSchemaObject($value));
-				continue;
-			}
-
-			$result[$key] = $value;
-		}
-
-		return $result;
-	}
-
-	/**
-	 * @param array<mixed> $schema
-	 * @return array<string, mixed>
-	 */
-	private function normalizeSchemaObject(array $schema): array
-	{
-		$result = [];
-		foreach ($schema as $key => $value) {
-			if (is_string($key)) {
-				$result[$key] = $value;
-			}
-		}
-
-		return $result;
 	}
 
 }

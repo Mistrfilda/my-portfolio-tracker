@@ -233,7 +233,7 @@ class StockAiAnalysisV2PromptGenerator
 	/**
 	 * @param array<string, mixed> $snapshot
 	 */
-	public function generateTaskPrompt(array $snapshot): string
+	public function generateManualPrompt(array $snapshot): string
 	{
 		return implode("\n\n", [
 			'Analyze every requested company and every requested run-level section. Preserve all IDs, names, and tickers exactly.',
@@ -243,14 +243,6 @@ class StockAiAnalysisV2PromptGenerator
 			'Immutable application snapshot:',
 			Json::encode(StockAiAnalysisInvestorPrompt::withoutInstructions($snapshot), pretty: true),
 		]);
-	}
-
-	/**
-	 * @param array<string, mixed> $snapshot
-	 */
-	public function generateManualPrompt(array $snapshot): string
-	{
-		return $this->generateTaskPrompt($snapshot);
 	}
 
 	/**
@@ -277,58 +269,6 @@ class StockAiAnalysisV2PromptGenerator
 				. '`instructions/system.md`; a missing application quote alone does not rule out buying.',
 			'Use the bundled validator for every partial: `node validate-stock-json.mjs schema/company-result.schema.json <partial-file>`.',
 			'Validate the final output with `node validate-stock-json.mjs schema/result.schema.json result.json`.',
-		]);
-	}
-
-	/**
-	 * @param array<string, mixed> $snapshot
-	 * @param array<string, mixed> $stockData
-	 */
-	public function generateCompanyPrompt(array $snapshot, string $rootKey, array $stockData): string
-	{
-		$schema = $this->schemaFactory->createCompanySchema($rootKey);
-
-		return implode("\n\n", [
-			sprintf('Analyze exactly one company and return only the `%s` section.', $rootKey),
-			'Apply the recommendation actions defined by the supplied schema and the system instruction.',
-			'Follow the same research, materiality, uncertainty, valuation, language, and output rules from the system instruction.',
-			'Output must match the relevant property in this JSON Schema:',
-			Json::encode($schema, pretty: true),
-			'Company input:',
-			Json::encode($stockData, pretty: true),
-			'Portfolio context:',
-			Json::encode($snapshot['portfolioContext'] ?? [], pretty: true),
-		]);
-	}
-
-	/**
-	 * @param array<string, mixed> $snapshot
-	 * @param array<int, array<string, mixed>> $portfolioAnalysis
-	 * @param array<int, array<string, mixed>> $watchlistAnalysis
-	 * @param array<int, array<string, mixed>> $simpleWatchlistAnalysis
-	 */
-	public function generateReducePrompt(
-		array $snapshot,
-		array $portfolioAnalysis,
-		array $watchlistAnalysis,
-		array $simpleWatchlistAnalysis,
-	): string
-	{
-		return implode("\n\n", [
-			'Create only the requested run-level summary sections. Do not repeat company analysis sections.',
-			'Use the immutable portfolio context and all partial company analyses. Keep the result concise, practical, and material.',
-			'Output must match this JSON Schema:',
-			Json::encode($this->schemaFactory->createReduceSchema($snapshot), pretty: true),
-			'Portfolio context:',
-			Json::encode($snapshot['portfolioContext'] ?? [], pretty: true),
-			'Run scope:',
-			Json::encode($snapshot['scope'] ?? [], pretty: true),
-			'Partial analyses:',
-			Json::encode([
-				'portfolioAnalysis' => $portfolioAnalysis,
-				'watchlistAnalysis' => $watchlistAnalysis,
-				'simpleWatchlistAnalysis' => $simpleWatchlistAnalysis,
-			], pretty: true),
 		]);
 	}
 

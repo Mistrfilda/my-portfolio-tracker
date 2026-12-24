@@ -121,46 +121,19 @@ class StockAiAnalysisPromptGenerator
 		return implode("\n\n", $parts);
 	}
 
-	public function generateSystemInstruction(
-		bool $includeInvestorInstructions = true,
-		AppAdmin|null $appAdmin = null,
-	): string
+	public function generateSystemInstruction(AppAdmin|null $appAdmin = null): string
 	{
 		$now = $this->datetimeFactory->createNow();
-
 		$instruction = sprintf($this->loadPrompt('common/system'), $now->format('d. m. Y'));
-		if ($includeInvestorInstructions) {
-			$investorContext = StockAiAnalysisInvestorPrompt::generate(
-				$this->settingsFacade->getInvestorInstructions($appAdmin),
-				$this->settingsFacade->getInvestorProfile($appAdmin),
-			);
-			if ($investorContext !== '') {
-				$instruction .= "\n\n" . $investorContext;
-			}
+		$investorContext = StockAiAnalysisInvestorPrompt::generate(
+			$this->settingsFacade->getInvestorInstructions($appAdmin),
+			$this->settingsFacade->getInvestorProfile($appAdmin),
+		);
+		if ($investorContext !== '') {
+			$instruction .= "\n\n" . $investorContext;
 		}
 
 		return $instruction;
-	}
-
-	/**
-	 * @return array<string, mixed>
-	 */
-	public function generateResponseSchema(
-		bool $includesPortfolio,
-		bool $includesWatchlist,
-		bool $includesMarketOverview,
-		StockAiAnalysisPortfolioPromptTypeEnum|null $portfolioPromptType = null,
-		string|null $stockTicker = null,
-		string|null $stockName = null,
-	): array
-	{
-		return $this->convertJsonSchemaToGeminiResponseSchema($this->buildJsonSchema(
-			$includesPortfolio,
-			$includesWatchlist,
-			$includesMarketOverview,
-			$portfolioPromptType,
-			$stockTicker !== null && $stockName !== null,
-		));
 	}
 
 	/**
@@ -225,129 +198,6 @@ class StockAiAnalysisPromptGenerator
 	}
 
 	/**
-	 * @param array<string, mixed> $portfolioItem
-	 */
-	public function generateAutomaticPortfolioStockPrompt(
-		array $portfolioItem,
-		StockAiAnalysisPortfolioPromptTypeEnum|null $portfolioPromptType,
-	): string
-	{
-		return $this->generateAutomaticStockPrompt(
-			'portfolioAnalysis',
-			$this->buildPortfolioAnalysisJsonSchema($portfolioPromptType),
-			$portfolioItem,
-		);
-	}
-
-	/**
-	 * @return array<string, mixed>
-	 */
-	public function generateAutomaticPortfolioStockResponseSchema(
-		StockAiAnalysisPortfolioPromptTypeEnum|null $portfolioPromptType,
-	): array
-	{
-		return $this->convertJsonSchemaToGeminiResponseSchema([
-			'portfolioAnalysis' => $this->buildPortfolioAnalysisJsonSchema($portfolioPromptType),
-		]);
-	}
-
-	/**
-	 * @param array<string, mixed> $watchlistItem
-	 */
-	public function generateAutomaticWatchlistStockPrompt(
-		array $watchlistItem,
-		StockAiAnalysisPortfolioPromptTypeEnum|null $portfolioPromptType,
-	): string
-	{
-		return $this->generateAutomaticStockPrompt(
-			'watchlistAnalysis',
-			$this->buildWatchlistAnalysisJsonSchema($portfolioPromptType),
-			$watchlistItem,
-		);
-	}
-
-	/**
-	 * @return array<string, mixed>
-	 */
-	public function generateAutomaticWatchlistStockResponseSchema(
-		StockAiAnalysisPortfolioPromptTypeEnum|null $portfolioPromptType,
-	): array
-	{
-		return $this->convertJsonSchemaToGeminiResponseSchema([
-			'watchlistAnalysis' => $this->buildWatchlistAnalysisJsonSchema($portfolioPromptType),
-		]);
-	}
-
-	/**
-	 * @param array<mixed> $portfolioAnalysis
-	 * @param array<mixed> $watchlistAnalysis
-	 */
-	public function generateAutomaticReducePrompt(
-		bool $includesPortfolio,
-		bool $includesWatchlist,
-		bool $includesMarketOverview,
-		StockAiAnalysisPortfolioPromptTypeEnum|null $portfolioPromptType,
-		array $portfolioAnalysis,
-		array $watchlistAnalysis,
-	): string
-	{
-		$schema = $this->buildAutomaticReduceJsonSchema(
-			$includesPortfolio,
-			$includesMarketOverview,
-			$portfolioPromptType,
-		);
-
-		return implode("\n\n", [
-			'Z dílčích analýz akcií vytvoř pouze souhrnné části JSON odpovědi podle níže uvedeného '
-				. 'schématu. Neopisuj zpět pole portfolioAnalysis ani watchlistAnalysis.',
-			$this->loadPrompt('common/output_format'),
-			Json::encode($schema, pretty: true),
-			'Dílčí analýzy:',
-			Json::encode([
-				'portfolioAnalysis' => $portfolioAnalysis,
-				'watchlistAnalysis' => $watchlistAnalysis,
-			], pretty: true),
-		]);
-	}
-
-	/**
-	 * @return array<string, mixed>
-	 */
-	public function generateAutomaticReduceResponseSchema(
-		bool $includesPortfolio,
-		bool $includesMarketOverview,
-		StockAiAnalysisPortfolioPromptTypeEnum|null $portfolioPromptType,
-	): array
-	{
-		return $this->convertJsonSchemaToGeminiResponseSchema($this->buildAutomaticReduceJsonSchema(
-			$includesPortfolio,
-			$includesMarketOverview,
-			$portfolioPromptType,
-		));
-	}
-
-	/**
-	 * @param array<mixed> $schema
-	 * @param array<string, mixed> $stockData
-	 */
-	private function generateAutomaticStockPrompt(string $rootKey, array $schema, array $stockData): string
-	{
-		return implode("\n\n", [
-			'Analyzuj pouze jednu níže uvedenou akcii. Použij aktuální webové informace přes Google Search '
-				. 'a vrať pouze validní JSON podle schématu. Při doporučení buď konzervativní: nákupové '
-				. 'varianty použij jen při atraktivní valuaci, silné tezi, přijatelných rizicích a dostatečné '
-				. 'marži bezpečnosti; při nejasných datech, drahé valuaci nebo běžném šumu preferuj hold, '
-				. 'wait nebo watch_closely podle schématu.',
-			$this->loadPrompt('common/output_format'),
-			Json::encode([
-				$rootKey => $schema,
-			], pretty: true),
-			'Data k analýze:',
-			Json::encode($stockData, pretty: true),
-		]);
-	}
-
-	/**
 	 * @return array<string, mixed>
 	 */
 	private function buildJsonSchema(
@@ -382,30 +232,6 @@ class StockAiAnalysisPromptGenerator
 
 		if ($includesWatchlist) {
 			$schema['watchlistAnalysis'] = $this->buildWatchlistAnalysisJsonSchema($portfolioPromptType);
-		}
-
-		return $schema;
-	}
-
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function buildAutomaticReduceJsonSchema(
-		bool $includesPortfolio,
-		bool $includesMarketOverview,
-		StockAiAnalysisPortfolioPromptTypeEnum|null $portfolioPromptType,
-	): array
-	{
-		$schema = [];
-
-		if ($includesMarketOverview) {
-			$schema['marketOverview'] = $this->buildMarketOverviewJsonSchema();
-		}
-
-		if ($includesPortfolio && $portfolioPromptType === StockAiAnalysisPortfolioPromptTypeEnum::DAILY_BRIEF) {
-			$schema['dailyBrief'] = $this->buildDailyBriefJsonSchema();
-		} elseif ($includesPortfolio) {
-			$schema['portfolioEvaluation'] = $this->buildPortfolioEvaluationJsonSchema();
 		}
 
 		return $schema;
@@ -530,86 +356,6 @@ class StockAiAnalysisPromptGenerator
 				'fairPriceCurrency' => 'USD | EUR | CZK | ...',
 			],
 		];
-	}
-
-	/**
-	 * @param array<mixed> $schema
-	 * @return array<string, mixed>
-	 */
-	private function convertJsonSchemaToGeminiResponseSchema(array $schema): array
-	{
-		return $this->convertJsonSchemaValueToGeminiSchema($schema);
-	}
-
-	/**
-	 * @param array<mixed>|string $schema
-	 * @return array<string, mixed>
-	 */
-	private function convertJsonSchemaValueToGeminiSchema(array|string $schema): array
-	{
-		if (is_string($schema)) {
-			return $this->convertJsonSchemaStringToGeminiSchema($schema);
-		}
-
-		if ($this->isJsonListSchema($schema)) {
-			$itemSchema = $schema[0] ?? [];
-			assert(is_array($itemSchema) || is_string($itemSchema));
-
-			return [
-				'type' => 'ARRAY',
-				'items' => $this->convertJsonSchemaValueToGeminiSchema($itemSchema),
-			];
-		}
-
-		$properties = [];
-		foreach ($schema as $key => $value) {
-			if (!is_string($key)) {
-				continue;
-			}
-
-			assert(is_array($value) || is_string($value));
-
-			$properties[$key] = $this->convertJsonSchemaValueToGeminiSchema($value);
-		}
-
-		return [
-			'type' => 'OBJECT',
-			'properties' => $properties,
-			'required' => array_keys($properties),
-		];
-	}
-
-	/**
-	 * @return array<string, mixed>
-	 */
-	private function convertJsonSchemaStringToGeminiSchema(string $schema): array
-	{
-		if ($schema === 'float') {
-			return [
-				'type' => 'NUMBER',
-			];
-		}
-
-		$geminiSchema = [
-			'type' => 'STRING',
-		];
-
-		if (str_contains($schema, ' | ')) {
-			$values = array_filter(explode(' | ', $schema), static fn (string $value): bool => $value !== '...');
-			if ($values !== []) {
-				$geminiSchema['enum'] = array_values($values);
-			}
-		}
-
-		return $geminiSchema;
-	}
-
-	/**
-	 * @param array<mixed> $schema
-	 */
-	private function isJsonListSchema(array $schema): bool
-	{
-		return array_key_exists(0, $schema) && count($schema) === 1;
 	}
 
 	private function loadPrompt(string $name): string

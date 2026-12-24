@@ -35,20 +35,8 @@ class StockAiAnalysisFollowUpQuestion implements Entity
 	#[ORM\Column(type: Types::TEXT, nullable: true)]
 	private string|null $rawResponse = null;
 
-	#[ORM\Column(type: Types::STRING, nullable: true, enumType: StockAiAnalysisFollowUpStatusEnum::class)]
-	private StockAiAnalysisFollowUpStatusEnum|null $geminiProcessingStatus = null;
-
-	#[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
-	private ImmutableDateTime|null $geminiProcessingQueuedAt = null;
-
-	#[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
-	private ImmutableDateTime|null $geminiProcessingStartedAt = null;
-
-	#[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
-	private ImmutableDateTime|null $geminiProcessingFinishedAt = null;
-
-	#[ORM\Column(type: Types::TEXT, nullable: true)]
-	private string|null $geminiProcessingError = null;
+	#[ORM\Column(type: Types::STRING, nullable: true, enumType: StockAiAnalysisProcessingSourceEnum::class)]
+	private StockAiAnalysisProcessingSourceEnum|null $processingSource = null;
 
 	public function __construct(
 		StockAiAnalysisRun $stockAiAnalysisRun,
@@ -68,38 +56,7 @@ class StockAiAnalysisFollowUpQuestion implements Entity
 	public function setResponse(string $rawResponse, ImmutableDateTime $now): void
 	{
 		$this->rawResponse = $rawResponse;
-		$this->updatedAt = $now;
-	}
-
-	public function markGeminiQueued(ImmutableDateTime $now): void
-	{
-		$this->geminiProcessingStatus = StockAiAnalysisFollowUpStatusEnum::QUEUED;
-		$this->geminiProcessingQueuedAt = $now;
-		$this->geminiProcessingError = null;
-		$this->updatedAt = $now;
-	}
-
-	public function markGeminiProcessing(ImmutableDateTime $now): void
-	{
-		$this->geminiProcessingStatus = StockAiAnalysisFollowUpStatusEnum::PROCESSING;
-		$this->geminiProcessingStartedAt = $now;
-		$this->geminiProcessingError = null;
-		$this->updatedAt = $now;
-	}
-
-	public function markGeminiCompleted(ImmutableDateTime $now): void
-	{
-		$this->geminiProcessingStatus = StockAiAnalysisFollowUpStatusEnum::COMPLETED;
-		$this->geminiProcessingFinishedAt = $now;
-		$this->geminiProcessingError = null;
-		$this->updatedAt = $now;
-	}
-
-	public function markGeminiFailed(ImmutableDateTime $now, string $error): void
-	{
-		$this->geminiProcessingStatus = StockAiAnalysisFollowUpStatusEnum::FAILED;
-		$this->geminiProcessingFinishedAt = $now;
-		$this->geminiProcessingError = $error;
+		$this->processingSource = StockAiAnalysisProcessingSourceEnum::MANUAL;
 		$this->updatedAt = $now;
 	}
 
@@ -123,39 +80,9 @@ class StockAiAnalysisFollowUpQuestion implements Entity
 		return $this->rawResponse;
 	}
 
-	public function getGeminiProcessingStatus(): StockAiAnalysisFollowUpStatusEnum|null
+	public function getProcessingSource(): StockAiAnalysisProcessingSourceEnum|null
 	{
-		return $this->geminiProcessingStatus;
-	}
-
-	public function getGeminiProcessingQueuedAt(): ImmutableDateTime|null
-	{
-		return $this->geminiProcessingQueuedAt;
-	}
-
-	public function getGeminiProcessingStartedAt(): ImmutableDateTime|null
-	{
-		return $this->geminiProcessingStartedAt;
-	}
-
-	public function getGeminiProcessingFinishedAt(): ImmutableDateTime|null
-	{
-		return $this->geminiProcessingFinishedAt;
-	}
-
-	public function getGeminiProcessingError(): string|null
-	{
-		return $this->geminiProcessingError;
-	}
-
-	public function canBeQueuedForGeminiProcessing(): bool
-	{
-		return $this->rawResponse === null
-			&& !in_array(
-				$this->geminiProcessingStatus,
-				[StockAiAnalysisFollowUpStatusEnum::QUEUED, StockAiAnalysisFollowUpStatusEnum::PROCESSING],
-				true,
-			);
+		return $this->processingSource;
 	}
 
 }

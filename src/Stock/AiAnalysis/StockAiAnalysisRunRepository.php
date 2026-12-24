@@ -29,21 +29,7 @@ class StockAiAnalysisRunRepository extends BaseRepository
 		LockMode|null $lockMode = null,
 	): StockAiAnalysisRun
 	{
-		return $this->getFromQueryBuilder($this->createQueryBuilder($appAdmin), $id, $lockMode);
-	}
-
-	// Workers derive the owner from the persisted run, independently of the web session.
-	public function getByIdForProcessing(UuidInterface $id): StockAiAnalysisRun
-	{
-		return $this->getFromQueryBuilder($this->doctrineRepository->createQueryBuilder('stockAiAnalysisRun'), $id);
-	}
-
-	private function getFromQueryBuilder(
-		QueryBuilder $qb,
-		UuidInterface $id,
-		LockMode|null $lockMode = null,
-	): StockAiAnalysisRun
-	{
+		$qb = $this->createQueryBuilder($appAdmin);
 		$qb->andWhere($qb->expr()->eq('stockAiAnalysisRun.id', ':id'));
 		$qb->setParameter('id', $id);
 		try {

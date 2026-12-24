@@ -7,12 +7,10 @@ namespace App\Test\Unit\Stock\AiAnalysis;
 use App\Admin\AppAdmin;
 use App\Admin\CurrentAppAdminGetter;
 use App\Currency\CurrencyEnum;
-use App\Stock\AiAnalysis\RabbitMQ\StockAiAnalysisGeminiProcessProducer;
 use App\Stock\AiAnalysis\StockAiAnalysisActionSuggestionEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisConfidenceLevelEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisDailyBriefActionNeededEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisFacade;
-use App\Stock\AiAnalysis\StockAiAnalysisGeminiProcessingStatusEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisMarketSentimentEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisPortfolioPromptTypeEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisProcessingSourceEnum;
@@ -31,7 +29,6 @@ use App\Stock\Asset\StockAssetRepository;
 use App\Test\UpdatedTestCase;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
-use Mistrfilda\Amqp\RabbitMQPublisher;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Mockery;
@@ -81,23 +78,12 @@ class StockAiAnalysisFacadeTest extends TestCase
 		$this->v2ResponseValidator = UpdatedTestCase::createMockWithIgnoreMethods(
 			StockAiAnalysisV2ResponseValidator::class,
 		);
-		$this->createFacade($this->createStub(RabbitMQPublisher::class));
-	}
-
-	private function createFacade(RabbitMQPublisher $rabbitMQPublisher): void
-	{
-		$stockAiAnalysisGeminiProcessProducer = new StockAiAnalysisGeminiProcessProducer(
-			$rabbitMQPublisher,
-			'aiClientsQueue',
-		);
-
 		$this->facade = new StockAiAnalysisFacade(
 			$this->promptGenerator,
 			$this->stockAiAnalysisRunRepository,
 			$this->stockAssetRepository,
 			$this->entityManager,
 			$this->datetimeFactory,
-			$stockAiAnalysisGeminiProcessProducer,
 			$this->v2SnapshotFactory,
 			$this->v2PromptGenerator,
 			$this->v2ResponseValidator,
@@ -202,92 +188,6 @@ class StockAiAnalysisFacadeTest extends TestCase
 			'Old task with duplicate investor instructions',
 			$this->facade->getGeneratedPromptForDisplay($run),
 		);
-	}
-
-	public function testEnqueueGeminiProcessing(): void
-	{
-		$run = new StockAiAnalysisRun(
-			$this->createStub(AppAdmin::class),
-			'Generated prompt text',
-			true,
-			true,
-			false,
-			null,
-			new ImmutableDateTime('2026-05-02 10:00:00'),
-		);
-		$now = new ImmutableDateTime('2026-05-02 11:00:00');
-
-		$this->stockAiAnalysisRunRepository->shouldReceive('getById')
-			->once()
-			->andReturn($run);
-		$this->datetimeFactory->shouldReceive('createNow')
-			->once()
-			->andReturn($now);
-		$this->entityManager->shouldReceive('flush')
-			->once();
-		$rabbitMQPublisher = $this->createMock(RabbitMQPublisher::class);
-		$rabbitMQPublisher->expects(self::once())
-			->method('publish')
-			->with(
-				'aiClientsQueue',
-				self::callback(static function (string $payload) use ($now, $run): bool {
-					$publishedPayload = Json::decode($payload, forceArrays: true);
-					self::assertTrue(Uuid::isValid($publishedPayload['requestId']));
-					self::assertSame($now->getTimestamp(), $publishedPayload['messageQueuedAtTimestamp']);
-					self::assertSame($run->getId()->toString(), $publishedPayload['runId']);
-
-					return true;
-				}),
-			);
-		$this->createFacade($rabbitMQPublisher);
-
-		$this->facade->enqueueGeminiProcessing($run->getId()->toString());
-
-		self::assertSame(StockAiAnalysisGeminiProcessingStatusEnum::QUEUED, $run->getGeminiProcessingStatus());
-		self::assertSame($now, $run->getGeminiProcessingQueuedAt());
-		self::assertNull($run->getGeminiProcessingError());
-	}
-
-	public function testEnqueueGeminiProcessingSkipsAlreadyProcessedRun(): void
-	{
-		$run = new StockAiAnalysisRun(
-			$this->createStub(AppAdmin::class),
-			'Generated prompt text',
-			true,
-			true,
-			false,
-			null,
-			new ImmutableDateTime('2026-05-02 10:00:00'),
-		);
-		$run->setResponse(
-			'{}',
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			new ImmutableDateTime('2026-05-02 11:00:00'),
-		);
-
-		$this->stockAiAnalysisRunRepository->shouldReceive('getById')
-			->once()
-			->andReturn($run);
-		$this->entityManager->shouldNotReceive('flush');
-		$rabbitMQPublisher = $this->createMock(RabbitMQPublisher::class);
-		$rabbitMQPublisher->expects(self::never())
-			->method('publish');
-		$this->createFacade($rabbitMQPublisher);
-
-		$this->facade->enqueueGeminiProcessing($run->getId()->toString());
-
-		self::assertNull($run->getGeminiProcessingStatus());
 	}
 
 	public function testCreateRunWithDailyBriefPromptType(): void

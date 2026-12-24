@@ -51,10 +51,10 @@ Read the current scripts before executing a deployment; their names do not descr
    `filip@192.168.1.245` over SSH. The remote checkout is `/var/kubedev/kubedev`. Check the staged paths against the
    current checkout; the wrapper can retain references to removed manifests. It also sources a local NVM script; respect
    the session's shell-file restrictions when choosing an execution route.
-4. The remote `scripts/deploy-my-portfolio-tracker.sh` applies the OAuth PVC, application CronJobs, and web deployments,
-   deletes and recreates consumer CronJobs, then creates one-off Jobs for database migrations, queue declarations, and
-   Doctrine proxy generation. It does not provision every Service, Ingress, or PVC; changes to those resources need
-   their own targeted application.
+4. The remote `scripts/deploy-my-portfolio-tracker.sh` applies the OAuth PVC and application CronJobs, removes retired
+   CronJobs, and waits for database migrations and queue declarations before rolling out web deployments. It then
+   recreates the two consumer CronJobs and clears the application cache. Services, Ingress, and other PVCs need their
+   own targeted application.
 
 A request to prepare or validate infrastructure changes does not by itself authorize publishing images, pushing Git
 commits, SSH access, or changing the live cluster. Use authorization already given for the current task. For an
@@ -67,14 +67,13 @@ retrying; do not blindly repeat the whole wrapper or migration Jobs.
 - The PHP image installs the application at `/var`; commands generally run from there. Preserve the build inputs
   expected by both Dockerfiles, including generated web assets. Keep desktop/iOS sources and artifacts outside web
   images through `.dockerignore`.
-- Trace path and permission changes through all affected workloads. Current PHP workloads share log, Puppeteer, and
-  Gemini storage at `/var/log`, `/var/puppeter/files`, and `/var/resources/gemini`; verify each workload's actual mounts
-  rather than assuming they are identical.
+- Trace path and permission changes through all affected workloads. Check the log and Puppeteer mounts at
+  `/var/log` and `/var/puppeter/files` for each workload.
 - OAuth keys persist on `my-pt-oauth-pvc` at `/var/resources/oauth`, with a PHP init container setting ownership for
   `www-data`. Preserve existing keys and PVC data during ordinary deployments. For provisioning or path changes, read
   the [OAuth server provisioning reference](../oauth2-server/references/client-setup.md#server-provisioning).
-- Consumer CronJobs currently use `concurrencyPolicy: Forbid` and run `notificationConsumer`, `jobRequestConsumer`, and
-  `aiClientsConsumer`. Match schedule, command, suspension, overlap, and volume changes to the affected job.
+- Consumer CronJobs use `concurrencyPolicy: Forbid` and run `notificationConsumer` and `jobRequestConsumer`.
+  Keep `scripts/consumers-monitoring.sh` and the corresponding Uptime Kuma monitors aligned with active consumers.
   Use [rabbitmq-base](../rabbitmq-base/SKILL.md) when changing the PHP queue contract
   and [doctrine-migrations](../doctrine-migrations/SKILL.md) when changing database migrations.
 - Follow the root secret-access restrictions. Do not inspect private NEON configuration, kubeconfig credentials,

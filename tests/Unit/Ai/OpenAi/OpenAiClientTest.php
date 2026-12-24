@@ -8,7 +8,6 @@ use App\Ai\AiClient;
 use App\Ai\AiClientException;
 use App\Ai\AiModel;
 use App\Ai\DefaultAiModelEnum;
-use App\Ai\Gemini\GeminiModelEnum;
 use App\Ai\OpenAi\OpenAiClient;
 use App\Ai\OpenAi\OpenAiClientException;
 use App\Ai\OpenAi\OpenAiModelEnum;
@@ -189,7 +188,7 @@ class OpenAiClientTest extends TestCase
 		yield 'Astra' => [OpenAiModelEnum::ASTRA, 'gpt-6-astra'];
 	}
 
-	public function testRejectsGeminiModelBeforeSendingRequest(): void
+	public function testRejectsUnsupportedModelBeforeSendingRequest(): void
 	{
 		$httpClient = $this->createMock(ClientInterface::class);
 		$httpClient->expects(self::never())->method('sendRequest');
@@ -197,7 +196,7 @@ class OpenAiClientTest extends TestCase
 		$this->expectException(OpenAiClientException::class);
 		$this->expectExceptionMessage('OpenAI client requires an OpenAI model.');
 
-		$this->createClient($httpClient)->generateContent('Prompt', model: GeminiModelEnum::FLASH);
+		$this->createClient($httpClient)->generateContent('Prompt', model: UnsupportedAiModel::OTHER);
 	}
 
 	#[DataProvider('provideHttpErrorStatuses')]

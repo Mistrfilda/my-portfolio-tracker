@@ -18,24 +18,7 @@ class StockAiAnalysisFollowUpQuestionRepository extends BaseRepository
 
 	public function getById(UuidInterface $id, int|null $lockMode = null): StockAiAnalysisFollowUpQuestion
 	{
-		return $this->getFromQueryBuilder($this->createQueryBuilder(), $id, $lockMode);
-	}
-
-	// Workers derive the recipient and context from the question's parent run.
-	public function getByIdForProcessing(UuidInterface $id): StockAiAnalysisFollowUpQuestion
-	{
-		return $this->getFromQueryBuilder(
-			$this->doctrineRepository->createQueryBuilder('stockAiAnalysisFollowUpQuestion'),
-			$id,
-		);
-	}
-
-	private function getFromQueryBuilder(
-		QueryBuilder $qb,
-		UuidInterface $id,
-		int|null $lockMode = null,
-	): StockAiAnalysisFollowUpQuestion
-	{
+		$qb = $this->createQueryBuilder();
 		$qb->andWhere($qb->expr()->eq('stockAiAnalysisFollowUpQuestion.id', ':id'));
 		$qb->setParameter('id', $id);
 		try {

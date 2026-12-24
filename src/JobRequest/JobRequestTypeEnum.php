@@ -17,8 +17,6 @@ enum JobRequestTypeEnum: string
 
 	case PORTFOLIO_GOAL_UPDATE = 'portfolio_goal_update';
 
-	case STOCK_AI_ANALYSIS_GEMINI_PROCESS = 'stock_ai_analysis_gemini_process';
-
 	case PORTFOLIO_PERIOD_STATISTIC_PROCESS = 'portfolio_period_statistic_process';
 
 	case TAX_YEAR_REPORT_PROCESS = 'tax_year_report_process';

@@ -7,7 +7,6 @@ namespace App\JobRequest;
 use App\Cash\Expense\Tag\ExpenseTagFacade;
 use App\Goal\PortfolioGoalUpdateFacade;
 use App\Statistic\PeriodStatistic\PortfolioPeriodStatisticFacade;
-use App\Stock\AiAnalysis\StockAiAnalysisGeminiProcessorFacade;
 use App\Stock\Asset\Download\StockAssetDataDownloadFacade;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecastRecordFacade;
 use App\Tax\TaxYearReportFacade;
@@ -22,7 +21,6 @@ class JobRequestProcessor
 		private StockAssetDataDownloadFacade $stockAssetDataDownloadFacade,
 		private StockAssetDividendForecastRecordFacade $stockAssetDividendForecastFacade,
 		private PortfolioGoalUpdateFacade $portfolioGoalUpdateFacade,
-		private StockAiAnalysisGeminiProcessorFacade $stockAiAnalysisGeminiProcessorFacade,
 		private PortfolioPeriodStatisticFacade $portfolioPeriodStatisticFacade,
 		private TaxYearReportFacade $taxYearReportFacade,
 	)
@@ -68,11 +66,6 @@ class JobRequestProcessor
 					array_key_exists('appAdminId', $additionalData)
 						? Uuid::fromString(TypeValidator::validateString($additionalData['appAdminId']))
 						: null,
-				);
-				break;
-			case JobRequestTypeEnum::STOCK_AI_ANALYSIS_GEMINI_PROCESS:
-				$this->stockAiAnalysisGeminiProcessorFacade->process(
-					TypeValidator::validateString($additionalData['runId'] ?? null),
 				);
 				break;
 			case JobRequestTypeEnum::PORTFOLIO_PERIOD_STATISTIC_PROCESS:

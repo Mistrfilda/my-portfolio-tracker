@@ -7,8 +7,6 @@ namespace App\Stock\AiAnalysis;
 use App\Admin\CurrentAppAdminGetter;
 use App\Currency\CurrencyEnum;
 use App\Doctrine\NoEntityFoundException;
-use App\Stock\AiAnalysis\RabbitMQ\StockAiAnalysisGeminiProcessMessage;
-use App\Stock\AiAnalysis\RabbitMQ\StockAiAnalysisGeminiProcessProducer;
 use App\Stock\AiAnalysis\V2\StockAiAnalysisV2PromptGenerator;
 use App\Stock\AiAnalysis\V2\StockAiAnalysisV2Response;
 use App\Stock\AiAnalysis\V2\StockAiAnalysisV2ResponseValidator;
@@ -33,7 +31,6 @@ class StockAiAnalysisFacade
 		private StockAssetRepository $stockAssetRepository,
 		private EntityManagerInterface $entityManager,
 		private DatetimeFactory $datetimeFactory,
-		private StockAiAnalysisGeminiProcessProducer $stockAiAnalysisGeminiProcessProducer,
 		private StockAiAnalysisV2SnapshotFactory $v2SnapshotFactory,
 		private StockAiAnalysisV2PromptGenerator $v2PromptGenerator,
 		private StockAiAnalysisV2ResponseValidator $v2ResponseValidator,
@@ -112,11 +109,6 @@ class StockAiAnalysisFacade
 		});
 	}
 
-	public function getRunForProcessing(string $id): StockAiAnalysisRun
-	{
-		return $this->stockAiAnalysisRunRepository->getByIdForProcessing(Uuid::fromString($id));
-	}
-
 	public function getGeneratedPromptForDisplay(StockAiAnalysisRun $run): string
 	{
 		if ($run->isV2() && $run->getInputSnapshot() !== null) {
@@ -141,44 +133,13 @@ class StockAiAnalysisFacade
 		return $this->promptGenerator->generateManualOpenPositionsPrompt();
 	}
 
-	public function enqueueGeminiProcessing(string $runId): void
-	{
-		$run = $this->getRun($runId);
-		if (!$run->canBeQueuedForGeminiProcessing()) {
-			return;
-		}
-
-		$now = $this->datetimeFactory->createNow();
-		$run->markGeminiQueued($now);
-		$this->entityManager->flush();
-
-		$this->stockAiAnalysisGeminiProcessProducer->publish(new StockAiAnalysisGeminiProcessMessage(
-			Uuid::uuid4()->toString(),
-			$now->getTimestamp(),
-			$runId,
-		));
-	}
-
 	public function processResponse(
 		string $runId,
 		string $rawResponse,
 		StockAiAnalysisProcessingSourceEnum $processingSource = StockAiAnalysisProcessingSourceEnum::MANUAL,
 	): void
 	{
-		$this->processRunResponse($this->getRun($runId), $rawResponse, $processingSource);
-	}
-
-	public function processGeminiResponse(StockAiAnalysisRun $run, string $rawResponse): void
-	{
-		$this->processRunResponse($run, $rawResponse, StockAiAnalysisProcessingSourceEnum::GEMINI);
-	}
-
-	private function processRunResponse(
-		StockAiAnalysisRun $run,
-		string $rawResponse,
-		StockAiAnalysisProcessingSourceEnum $processingSource,
-	): void
-	{
+		$run = $this->getRun($runId);
 		if ($run->isV2()) {
 			$this->processV2Response($run, $rawResponse, $processingSource);
 			return;

@@ -7,7 +7,6 @@ namespace App\Test\Integration\Stock;
 use App\Admin\AppAdmin;
 use App\Admin\AppAdminNotLoggedInException;
 use App\Admin\CurrentAppAdminGetter;
-use App\Ai\Gemini\GeminiClient;
 use App\Asset\Price\AssetPriceEmbeddable;
 use App\Currency\CurrencyConversion;
 use App\Currency\CurrencyConversionRepository;
@@ -19,11 +18,9 @@ use App\Stock\AiAnalysis\Codex\StockAiAnalysisCodexBundleFactory;
 use App\Stock\AiAnalysis\InvestmentPlan\StockAiInvestmentPlanFacade;
 use App\Stock\AiAnalysis\InvestmentPlan\StockAiInvestmentPlanRepository;
 use App\Stock\AiAnalysis\InvestmentPlan\UI\StockAiInvestmentPlanPresenter;
-use App\Stock\AiAnalysis\RabbitMQ\StockAiAnalysisGeminiProcessProducer;
 use App\Stock\AiAnalysis\StockAiAnalysisFacade;
 use App\Stock\AiAnalysis\StockAiAnalysisFollowUpQuestionFacade;
 use App\Stock\AiAnalysis\StockAiAnalysisFollowUpQuestionRepository;
-use App\Stock\AiAnalysis\StockAiAnalysisGeminiProcessorFacade;
 use App\Stock\AiAnalysis\StockAiAnalysisPortfolioPromptTypeEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisProcessingSourceEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisRun;
@@ -40,7 +37,6 @@ use App\Stock\Price\StockAssetPriceRecord;
 use App\Test\Integration\Asset\PositionOwnershipFixture;
 use App\Test\Integration\IntegrationTestCase;
 use Doctrine\ORM\EntityManagerInterface;
-use Mistrfilda\Amqp\RabbitMQPublisher;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Nette\Application\IPresenterFactory;
 use Nette\Utils\Json;
@@ -112,16 +108,11 @@ class AiAnalysisOwnershipTest extends IntegrationTestCase
 		);
 		$rates->method('getCurrentCurrencyPairConversion')->willReturnCallback($rate);
 		$rates->method('findCurrencyPairConversionForClosestDate')->willReturnCallback($rate);
-		$this->replaceService(CurrencyConversionRepository::class, $rates);
-		$producer = $this->createMock(RabbitMQPublisher::class);
-		$producer->expects(self::never())->method('publish');
-		$this->replaceService(
-			StockAiAnalysisGeminiProcessProducer::class,
-			new StockAiAnalysisGeminiProcessProducer($producer, 'test-ai'),
-		);
-		$client = $this->createMock(GeminiClient::class);
-		$client->expects(self::never())->method('generateContent');
-		$this->replaceService(GeminiClient::class, $client);
+		foreach ($this->container->findByType(CurrencyConversionRepository::class) as $name) {
+			$this->container->removeService($name);
+			$this->container->addService($name, $rates);
+		}
+
 		$this->currentAdmin = $this->getService(CurrentAppAdminGetter::class);
 		$this->currentAdmin->beginApiRequest();
 	}
@@ -286,7 +277,6 @@ class AiAnalysisOwnershipTest extends IntegrationTestCase
 			self::assertSame([], $questionFacade->getQuestionsForRun($runs[$foreign]));
 			foreach ([
 				static fn () => $facade->getRun($runs[$foreign]->getId()->toString()),
-				static fn () => $facade->enqueueGeminiProcessing($runs[$foreign]->getId()->toString()),
 				static fn () => $facade->processResponse($runs[$foreign]->getId()->toString(), '{}'),
 				static fn () => $questionFacade->getQuestion($questions[$foreign]->getId()->toString()),
 				static fn () => $questionFacade->createQuestion($runs[$foreign]->getId()->toString(), 'Foreign'),
@@ -294,7 +284,6 @@ class AiAnalysisOwnershipTest extends IntegrationTestCase
 					$questions[$foreign]->getId()->toString(),
 					'Foreign',
 				),
-				static fn () => $questionFacade->enqueueGeminiProcessing($questions[$foreign]->getId()->toString()),
 				static fn () => $questionFacade->processManualResponse(
 					$questions[$index]->getId()->toString(),
 					'Wrong parent',
@@ -329,42 +318,23 @@ class AiAnalysisOwnershipTest extends IntegrationTestCase
 		}
 	}
 
-	public function testBackgroundProcessingDerivesOwnerAndUsesImmutableSnapshot(): void
+	public function testManualFollowUpPreservesHistoricalAnalysisSource(): void
 	{
-		$runs = [];
-		foreach ($this->fixture->admins as $index => $owner) {
-			$this->currentAdmin->setApiAppAdmin($owner);
-			$this->getService(StockAiAnalysisSettingsFacade::class)->saveInvestorInstructions(
-				'Private worker ' . $index,
-			);
-			$runs[] = $this->getService(StockAiAnalysisFacade::class)->createRun(false, false, false);
-		}
+		$this->currentAdmin->setApiAppAdmin($this->fixture->admins[0]);
+		$run = $this->getService(StockAiAnalysisFacade::class)->createRun(false, false, true);
+		$run->setV2Response('{}', [], StockAiAnalysisProcessingSourceEnum::GEMINI, new ImmutableDateTime());
+		$this->em->flush();
 
-		$client = $this->createMock(GeminiClient::class);
-		$call = 0;
-		$client->expects(self::exactly(2))->method('generateContent')->willReturnCallback(
-			static function (string $prompt, string $instruction) use ($runs, &$call): string {
-				self::assertStringContainsString('Private worker ' . $call, $instruction);
-				self::assertStringNotContainsString('Private worker ' . (1 - $call), $instruction);
-				$run = $runs[$call++];
-				return Json::encode([
-					'schemaVersion' => 2, 'runId' => $run->getId()->toString(),
-					'analysisAsOf' => $run->getInputSnapshot()['analysisAsOf'],
-				]);
-			},
-		);
-		$this->replaceService(GeminiClient::class, $client);
-		$processor = $this->getService(StockAiAnalysisGeminiProcessorFacade::class);
-		// A is processed while B is current; B is then processed with no session.
-		$processor->process($runs[0]->getId()->toString());
-		$this->currentAdmin->beginApiRequest();
-		$processor->process($runs[1]->getId()->toString());
-		$processor->process($runs[0]->getId()->toString());
-		foreach ($runs as $index => $run) {
-			self::assertNotNull($run->getProcessedAt());
-			self::assertSame($this->fixture->admins[$index], $run->getAppAdmin());
-			self::assertSame(StockAiAnalysisProcessingSourceEnum::GEMINI, $run->getProcessingSource());
-		}
+		$questions = $this->getService(StockAiAnalysisFollowUpQuestionFacade::class);
+		$question = $questions->createQuestion($run->getId()->toString(), 'What changed?');
+		$questions->processManualResponse($question->getId()->toString(), 'New answer', $run->getId()->toString());
+		$this->em->refresh($question);
+		$this->em->refresh($run);
+
+		self::assertSame('New answer', $question->getRawResponse());
+		self::assertSame(StockAiAnalysisProcessingSourceEnum::MANUAL, $question->getProcessingSource());
+		self::assertSame('{}', $run->getRawResponse());
+		self::assertSame(StockAiAnalysisProcessingSourceEnum::GEMINI, $run->getProcessingSource());
 	}
 
 	/** @param class-string<BaseRepository<object>> $repository */
@@ -390,15 +360,6 @@ class AiAnalysisOwnershipTest extends IntegrationTestCase
 		}
 
 		self::fail('Foreign AI data must be inaccessible.');
-	}
-
-	/** @param class-string $type */
-	private function replaceService(string $type, object $service): void
-	{
-		foreach ($this->container->findByType($type) as $name) {
-			$this->container->removeService($name);
-			$this->container->addService($name, $service);
-		}
 	}
 
 }

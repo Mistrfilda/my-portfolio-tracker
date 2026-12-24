@@ -59,7 +59,11 @@ class StockAiAnalysisGridFactory
 
 		$grid->addColumnDatetime('processedAt', 'Zpracováno')->setSortable();
 
-		$grid->addColumnBadge('geminiProcessingStatus', 'Gemini stav', TailwindColorConstant::BLUE);
+		$grid->addColumnText(
+			'processingSource',
+			'Zdroj',
+			static fn (StockAiAnalysisRun $run): string => $run->getProcessingSource()?->getLabel() ?? '—',
+		);
 
 		$grid->addAction(
 			'detail',

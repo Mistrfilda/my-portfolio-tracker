@@ -7,7 +7,7 @@ Use this reference when changing the V2 contract or either provider workflow. Ke
 1. `StockAiAnalysisFacade::createRun()` creates a UUID and fixed `analysisAsOf` timestamp.
 2. `StockAiAnalysisV2SnapshotFactory` captures `schemaVersion: 2`, run metadata, requested scope, conventions, portfolio/full-watchlist/simple-watchlist inputs, portfolio context, and optional single-stock input.
 3. Store the snapshot on `StockAiAnalysisRun` with `analysisSchemaVersion = 2`. Do not rebuild it from live positions while processing the response.
-4. `StockAiAnalysisV2PromptGenerator` derives system, manual, per-company, reduce, and Codex task prompts from this snapshot.
+4. `StockAiAnalysisV2PromptGenerator` derives system, manual, and Codex task prompts from this snapshot.
 
 `StockAiAnalysisV2SnapshotFactory` still reuses the legacy prompt generator only as a data provider for current portfolio and watchlist facts. Do not treat that dependency as ownership of the V2 prompt contract.
 
@@ -49,11 +49,7 @@ Display the V2 system instruction plus the full task prompt. Submit pasted JSON 
 
 Codex reads the bundled `AGENTS.md`, researches each company independently, may place partial results in `output/`, synthesizes run-level sections, validates the complete output, and creates `result.json` in the extracted project root. Do not bundle a pre-created result.
 
-Import only `result.json`, limit it to 10 MiB, and process it with source `CODEX`. Keep the import unavailable while Gemini is queued or processing and after any provider completes the run. Delete temporary server-side ZIP files after sending them.
-
-### Gemini
-
-Use the split/reduce and cache details in the `stock-ai-analysis-gemini` skill. Gemini must produce the same full V2 contract and submit it through `StockAiAnalysisFacade::processResponse()` with source `GEMINI`.
+Import only `result.json`, limit it to 10 MiB, and process it with source `CODEX`. Only incomplete V2 runs accept imports. Delete temporary server-side ZIP files after sending them.
 
 ## Validation and persistence
 
@@ -80,4 +76,4 @@ Use the split/reduce and cache details in the `stock-ai-analysis-gemini` skill. 
 - Keep `StockAiAnalysisRun::isV2()` as the branch between V2 structured rendering and historical V1 fields.
 - Do not migrate or reinterpret old V1 raw responses implicitly.
 - Build action checklists from persisted structured results, not by parsing raw JSON again.
-- Before completion, show the applicable manual, Gemini, and Codex controls. After completion, hide processing controls and render the quick recommendation summary plus structured run/company cards.
+- Before completion, show the applicable manual and Codex controls. After completion, hide processing controls and render the quick recommendation summary plus structured run/company cards.

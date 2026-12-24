@@ -7,7 +7,6 @@ namespace App\Test\Unit\Stock\AiAnalysis\V2;
 use App\Stock\AiAnalysis\StockAiAnalysisSettingsFacade;
 use App\Stock\AiAnalysis\V2\StockAiAnalysisV2PromptGenerator;
 use App\Stock\AiAnalysis\V2\StockAiAnalysisV2SchemaFactory;
-use Nette\Utils\Json;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -69,7 +68,7 @@ class StockAiAnalysisV2PromptGeneratorTest extends TestCase
 		return ['comprehensive' => ['portfolio_evaluation'], 'daily' => ['daily_brief']];
 	}
 
-	public function testManualAndGeminiPromptsPreserveCompanyValuationInput(): void
+	public function testManualPromptPreservesCompanyValuationInput(): void
 	{
 		$snapshot = $this->createSnapshot('portfolio_evaluation');
 		$company = [
@@ -79,14 +78,10 @@ class StockAiAnalysisV2PromptGeneratorTest extends TestCase
 		];
 		$snapshot['portfolio'] = [$company];
 		$generator = new StockAiAnalysisV2PromptGenerator(new StockAiAnalysisV2SchemaFactory());
-		foreach ([
-			$generator->generateManualPrompt($snapshot),
-			$generator->generateTaskPrompt($snapshot),
-			$generator->generateCompanyPrompt($snapshot, 'portfolioAnalysis', $company),
-		] as $prompt) {
-			self::assertStringContainsString('Excluded by the supplied industry rule', $prompt);
-			self::assertStringContainsString('2026-09-01T12:00:00+02:00', $prompt);
-		}
+		$prompt = $generator->generateManualPrompt($snapshot);
+
+		self::assertStringContainsString('Excluded by the supplied industry rule', $prompt);
+		self::assertStringContainsString('2026-09-01T12:00:00+02:00', $prompt);
 	}
 
 	public function testInvestorInstructionsReachEveryProviderAndRespectSnapshot(): void
@@ -372,23 +367,6 @@ class StockAiAnalysisV2PromptGeneratorTest extends TestCase
 		}
 	}
 
-	public function testReduceReceivesNumericPerformanceAndRunScope(): void
-	{
-		$snapshot = $this->createSnapshot('portfolio_evaluation');
-		$snapshot['portfolioContext'] = ['positions' => [[
-			'stockAssetId' => '018f6d0e-7c2a-7f45-8d82-b9e4653cb957',
-			'portfolioPercentage' => 25.0,
-			'performance1Day' => null,
-			'performance7Days' => -3.5,
-			'profitLossPercent' => 12.5,
-		]]];
-		$generator = new StockAiAnalysisV2PromptGenerator(new StockAiAnalysisV2SchemaFactory());
-		$prompt = $generator->generateReducePrompt($snapshot, [], [], []);
-
-		self::assertStringContainsString(Json::encode($snapshot['portfolioContext'], pretty: true), $prompt);
-		self::assertStringContainsString(Json::encode($snapshot['scope'], pretty: true), $prompt);
-	}
-
 	/**
 	 * @return array<string, array{string|null, string}>
 	 */
@@ -412,17 +390,10 @@ class StockAiAnalysisV2PromptGeneratorTest extends TestCase
 	{
 		$generator = new StockAiAnalysisV2PromptGenerator(new StockAiAnalysisV2SchemaFactory());
 		$system = $generator->generateSystemInstruction($snapshot) . "\n";
-		$prompts = [
+		return [
 			'manual' => $system . $generator->generateManualPrompt($snapshot),
 			'codex' => $system . $generator->generateCodexTaskPrompt($snapshot),
-			'gemini full' => $system . $generator->generateTaskPrompt($snapshot),
-			'gemini reduce' => $system . $generator->generateReducePrompt($snapshot, [], [], []),
 		];
-		foreach (['portfolioAnalysis', 'watchlistAnalysis', 'simpleWatchlistAnalysis', 'stockAnalysis'] as $rootKey) {
-			$prompts[$rootKey] = $system . $generator->generateCompanyPrompt($snapshot, $rootKey, []);
-		}
-
-		return $prompts;
 	}
 
 	/**

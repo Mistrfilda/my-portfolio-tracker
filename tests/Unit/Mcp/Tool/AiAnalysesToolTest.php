@@ -114,6 +114,7 @@ class AiAnalysesToolTest extends TestCase
 		self::assertIsArray($result['runs']);
 		self::assertIsArray($result['runs'][0]);
 		self::assertSame(2, $result['runs'][0]['schemaVersion']);
+		self::assertSame('gemini', $result['runs'][0]['processingSource']);
 		self::assertArrayNotHasKey('generatedPrompt', $result['runs'][0]);
 		self::assertArrayNotHasKey('rawResponse', $result['runs'][0]);
 		self::assertSame([
