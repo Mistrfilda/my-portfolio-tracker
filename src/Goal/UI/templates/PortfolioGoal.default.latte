@@ -1,9 +1,154 @@
+{templateType App\Goal\UI\PortfolioGoalPresenterTemplate}
+
 {block #headingButtons}
-    <a n:href="PortfolioGoal:edit" class="inline-flex items-center px-4 py-2 border border-transparent shadow-xs text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-        Přidat cíl
-    </a>
+	<div class="flex flex-wrap gap-3">
+		<nav aria-label="Rok konce cíle" class="inline-flex flex-wrap items-center rounded-lg bg-gray-100 p-1">
+			<a n:foreach="$overview->years as $year" n:href="default, year: $year"
+				n:class="'rounded-md px-3 py-1.5 text-sm font-semibold', $year === $overview->year ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-600 hover:text-blue-700'"
+				aria-current="{$year === $overview->year ? 'page' : 'false'}">{$year}</a>
+		</nav>
+		<a n:href="PortfolioGoal:edit" class="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-blue-500">Přidat cíl</a>
+	</div>
 {/block}
 
 {block #content}
-    {control portfolioGoalGrid}
+	{var $results = $overview->results}
+	{var $annual = $overview->annualResults}
+	<div class="space-y-5">
+		{if !$overview->goals}
+			<section class="rounded-xl bg-white px-5 py-12 text-center shadow-sm ring-1 ring-gray-200">
+				<h2 class="text-lg font-semibold text-gray-900">V roce {$overview->year} zatím nekončí žádný cíl</h2>
+				<a n:href="PortfolioGoal:edit" class="mt-3 inline-block text-sm font-semibold text-blue-700 hover:underline">Vytvořit nový cíl</a>
+			</section>
+		{else}
+			<dl class="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200 shadow-sm ring-1 ring-gray-200 lg:grid-cols-4">
+				<div class="bg-white p-4 sm:p-5">
+					<dt class="text-sm text-gray-600">Splněné z uzavřených</dt>
+					<dd class="mt-1 text-2xl font-bold tracking-tight text-gray-900">{$results->successful} z {$results->closed}</dd>
+					<dd class="mt-1 text-xs text-gray-500">S koncem v roce {$overview->year}</dd>
+				</div>
+				<div class="bg-white p-4 sm:p-5">
+					<dt class="text-sm text-gray-600">Úspěšnost</dt>
+					<dd class="mt-1 text-2xl font-bold tracking-tight text-emerald-700">
+						{if $results->successRate !== null}{$results->successRate|number:1,',',' '} %{else}—{/if}
+					</dd>
+					<dd class="mt-1 text-xs text-gray-500">
+						{if !$results->closed}Zatím bez výsledku{elseif $results->closed === $results->successful}Všechny splněny{else}Nesplněno {$results->closed - $results->successful}{/if}
+					</dd>
+				</div>
+				<div class="bg-white p-4 sm:p-5">
+					<dt class="text-sm text-gray-600">Stále běží</dt>
+					<dd class="mt-1 text-2xl font-bold tracking-tight text-gray-900">{$results->active}</dd>
+					<dd class="mt-1 text-xs text-gray-500">
+						{if $results->active}{$results->activeAboveTarget} z {$results->active} už na cíli{else}Žádný aktivní cíl{/if}
+					</dd>
+				</div>
+				<div class="bg-white p-4 sm:p-5">
+					<dt class="text-sm text-gray-600">Roční cíle</dt>
+					<dd class="mt-1 text-2xl font-bold tracking-tight text-gray-900">
+						{if $annual->active + $annual->closed > 0}
+							{$annual->successful + $annual->activeAboveTarget} z {$annual->active + $annual->closed}
+						{else}—{/if}
+					</dd>
+					<dd class="mt-1 text-xs text-gray-500">Na cíli včetně běžících</dd>
+				</div>
+			</dl>
+
+			{var $months = [1 => 'Led', 'Úno', 'Bře', 'Dub', 'Kvě', 'Čvn', 'Čvc', 'Srp', 'Zář', 'Říj', 'Lis', 'Pro']}
+			<section n:foreach="$overview->monthly as $type => $group" class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-200 sm:p-5">
+				{var $monthly = $group['results']}
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<h2 class="font-semibold text-gray-900">{$type}</h2>
+					<span class="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
+						{if $monthly->successRate !== null}
+							Splněno {$monthly->successful} z {$monthly->closed} · {$monthly->successRate|number:1,',',' '} %
+						{else}Zatím bez uzavřených cílů{/if}
+					</span>
+				</div>
+				<div class="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6 xl:grid-cols-12">
+					<div n:foreach="$months as $month => $label" class="space-y-1">
+						{foreach $group['months'][$month] ?? [] as $goal}
+							{var $closed = App\Goal\PortfolioGoalResults::isClosed($goal)}
+							{var $achieved = $goal->getValueAtEnd() >= $goal->getGoal()}
+							<a n:href="default#vyvoj, year: $overview->year, goalId: $goal->getId()->toString()"
+								n:class="'block rounded-lg px-1 py-2 text-center text-xs hover:ring-2 hover:ring-blue-400',
+									$goal->isActive() ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-300' : (!$closed ? 'bg-gray-100 text-gray-600' : ($achieved ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'))">
+								{$label}
+								<span class="mt-1 block font-semibold">
+									{if $goal->isActive()}Běží{elseif !$closed}Čeká{elseif $achieved}Splněno{else}Nesplněno{/if}
+								</span>
+							</a>
+						{else}
+							<div class="rounded-lg bg-gray-50 px-1 py-2 text-center text-xs text-gray-500">{$label}<span class="mt-1 block">—</span></div>
+						{/foreach}
+					</div>
+				</div>
+				<p class="mt-3 text-xs text-gray-500">
+					{if $group['longestStreak'] > 1}
+						Nejdelší série splněných cílů trvala {$group['longestStreak']} {if $group['longestStreak'] < 5}měsíce{else}měsíců{/if}.
+					{/if}
+					Kliknutím na měsíc zobrazíte průběh plnění.
+				</p>
+			</section>
+
+			<section n:if="$overview->highlights" class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-200 sm:p-5">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<h2 class="font-semibold text-gray-900">{if $results->active}Běžící cíle{else}Uzavřené roční cíle{/if}</h2>
+					<span class="text-xs text-gray-500">Svislá čárka označuje 100 % cíle</span>
+				</div>
+				<div class="mt-5 grid gap-x-8 gap-y-6 lg:grid-cols-2">
+					{foreach $overview->highlights as $goal}
+						{var $progress = $goal->getCompletionPercentage()}
+						{var $remaining = $goal->getRemainingAmount()}
+						<article>
+							<div class="flex flex-wrap items-baseline justify-between gap-x-2">
+								<a n:href="default#vyvoj, year: $overview->year, goalId: $goal->getId()->toString()" class="text-sm font-semibold text-gray-900 hover:text-blue-700 hover:underline">{$goal->getType()->format()}</a>
+								<span n:class="'text-sm font-bold tabular-nums', $remaining <= 0 ? 'text-emerald-700' : 'text-blue-700'">{$progress|number:1,',',' '} %</span>
+							</div>
+							<div class="relative my-2.5 h-2 rounded-full bg-gray-100" aria-hidden="true">
+								<div n:class="'h-full rounded-full', $goal->isActive() ? 'bg-blue-600' : ($remaining <= 0 ? 'bg-emerald-600' : 'bg-red-500')" style="width: {round(min(100, max(0, $progress / 1.5)))}%"></div>
+								<div class="absolute -top-1 left-2/3 h-4 w-0.5 rounded bg-gray-800 ring-1 ring-white"></div>
+							</div>
+							<div class="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-gray-600 tabular-nums">
+								<span>{$goal->getCurrentValue()|currency:$goal->getCurrency()} z {$goal->getGoal()|currency:$goal->getCurrency()}</span>
+								<span>{if $remaining > 0}Do cíle{else}Nad cíl{/if} {abs($remaining)|currency:$goal->getCurrency()}</span>
+							</div>
+							<p class="mt-1 text-xs text-gray-500">
+								Termín {$goal->getEndDate()|datetimeFormat:'j. n. Y'}
+								{if $goal->isActive() && $goal->getEndDate() >= $now} · Zbývá {$goal->getRemainingDays($now)} dní{/if}
+							</p>
+						</article>
+					{/foreach}
+				</div>
+			</section>
+
+			<section id="vyvoj" class="scroll-mt-20 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-200 sm:p-5">
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<h2 class="font-semibold text-gray-900">Vývoj plnění cíle</h2>
+					<select aria-label="Cíl v grafu" x-data="{}" x-on:change="window.location.assign($el.value)"
+						class="w-full max-w-full rounded-lg border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500 sm:w-auto">
+						<option n:if="$chartGoal === null" selected disabled>Vyberte cíl</option>
+						<option n:foreach="$overview->goals as $id => $goal" value="{link default#vyvoj, year: $overview->year, goalId: $id}" n:attr="selected: $goal === $chartGoal">
+							{$goal->getType()->format()} · {if $goal->getRepeatable() === App\Goal\PortfolioGoalRepeatableEnum::MONTHLY}{$goal->getEndDate()|datetimeFormat:'n/Y'}{else}{$goal->getStartDate()|datetimeFormat:'j.n.Y'} – {$goal->getEndDate()|datetimeFormat:'j.n.Y'}{/if}
+						</option>
+					</select>
+				</div>
+				{if $chartGoal !== null && $chartGoal->getStatistics()}
+					<div class="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-gray-600">
+						<span>Na začátku <strong class="text-gray-900">{$chartGoal->getValueAtStart()|currency:$chartGoal->getCurrency()}</strong></span>
+						<span>Dosaženo <strong class="text-gray-900">{$chartGoal->getCurrentValue()|currency:$chartGoal->getCurrency()}</strong></span>
+						<span>Cíl <strong class="text-gray-900">{$chartGoal->getGoal()|currency:$chartGoal->getCurrency()}</strong></span>
+					</div>
+					<div class="mt-3 h-72 sm:h-80">{control goalChart}</div>
+				{else}
+					<p class="mt-4 text-sm text-gray-500">Pro tento cíl zatím nejsou uložené denní hodnoty.</p>
+				{/if}
+			</section>
+
+			<section>
+				<h2 class="mb-3 text-lg font-semibold text-gray-900">Historie a správa cílů · {$overview->year}</h2>
+				{control portfolioGoalGrid}
+			</section>
+		{/if}
+	</div>
 {/block}

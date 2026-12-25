@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Portu\Position\UI;
 
 use App\Doctrine\NoEntityFoundException;
+use App\Portu\Position\PortuPosition;
 use App\Portu\Position\PortuPositionFacade;
 use App\Portu\Position\PortuPositionRepository;
 use App\Portu\Price\PortuAssetPriceRecord;
@@ -37,10 +38,60 @@ class PortuPositionPriceFormFactory
 	): AdminForm
 	{
 		$this->portuPositionRepository->getById($portuPositionId);
+		$form = $this->createForm($portuPositionId, $onSuccess);
+		if ($previousPortuPositionPrice !== null) {
+			$this->setDefaults(
+				$portuPositionId,
+				$this->portuAssetPriceRecordRepository->getById($previousPortuPositionPrice),
+				$form,
+			);
+		}
 
+		return $form;
+	}
+
+	public function createQuick(
+		PortuPosition $position,
+		PortuAssetPriceRecord|null $latest,
+		callable $onSuccess,
+	): AdminForm
+	{
+		$form = $this->createForm($position->getId(), $onSuccess);
+		if ($latest !== null) {
+			$this->setDefaults($position->getId(), $latest, $form);
+		} else {
+			$form->setDefaults([
+				'date' => $this->datetimeFactory->createToday(),
+				'currentValuePrice' => $position->getCurrentTotalAmount()->getPrice(),
+				'totalInvestedToThisDatePrice' => $position->getTotalInvestedAmount()->getPrice(),
+			]);
+		}
+
+		$form->addCheckbox('overwrite', 'Přepsat existující záznam');
+		$form->onValidate[] = function (AdminForm $form) use ($position): void {
+			if ($form->hasErrors()) {
+				return;
+			}
+
+			$values = $form->getValues();
+			if (TypeValidator::validateBool($values->overwrite)) {
+				return;
+			}
+
+			$date = TypeValidator::validateImmutableDatetime($values->date);
+			if ($this->portuAssetPriceRecordRepository->findByPositionAndDate($date, $position) !== null) {
+				$form->addError('Pro tento den už existuje záznam. Potvrďte jeho přepsání.');
+			}
+		};
+
+		return $form;
+	}
+
+	private function createForm(UuidInterface $portuPositionId, callable $onSuccess): AdminForm
+	{
 		$form = $this->adminFormFactory->create();
 
-		$form->addDatePicker('date', 'Datum');
+		$form->addDatePicker('date', 'Datum')->setRequired();
 
 		$form->addText(
 			'currentValuePrice',
@@ -55,15 +106,6 @@ class PortuPositionPriceFormFactory
 		$form
 			->addCheckbox('shouldUpdateWholePosition', 'Aktualizovat cenu celého portfolia')
 			->setDefaultValue(true);
-
-		if ($previousPortuPositionPrice !== null) {
-			$previousPriceRecord = $this->portuAssetPriceRecordRepository->getById($previousPortuPositionPrice);
-			if (!$previousPriceRecord->getPortuPosition()->getId()->equals($portuPositionId)) {
-				throw new NoEntityFoundException();
-			}
-
-			$this->setDefaults($previousPriceRecord, $form);
-		}
 
 		$form->onSuccess[] = function (Form $form) use ($portuPositionId, $onSuccess): void {
 			$values = $form->getValues(ArrayHash::class);
@@ -85,8 +127,16 @@ class PortuPositionPriceFormFactory
 		return $form;
 	}
 
-	private function setDefaults(PortuAssetPriceRecord $previousPriceRecord, AdminForm $form): void
+	private function setDefaults(
+		UuidInterface $portuPositionId,
+		PortuAssetPriceRecord $previousPriceRecord,
+		AdminForm $form,
+	): void
 	{
+		if (!$previousPriceRecord->getPortuPosition()->getId()->equals($portuPositionId)) {
+			throw new NoEntityFoundException();
+		}
+
 		$defaults = [
 			'date' => $this->datetimeFactory->createToday(),
 			'currentValuePrice' => $previousPriceRecord->getCurrentValueAssetPrice()->getPrice(),

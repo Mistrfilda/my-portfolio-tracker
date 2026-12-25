@@ -6,13 +6,16 @@ namespace App\Goal\UI;
 
 use App\Goal\PortfolioGoal;
 use App\Goal\PortfolioGoalRepository;
+use App\Goal\PortfolioGoalResults;
 use App\UI\Control\Datagrid\Action\DatagridActionParameter;
 use App\UI\Control\Datagrid\Datagrid;
 use App\UI\Control\Datagrid\DatagridFactory;
 use App\UI\Control\Datagrid\Datasource\DoctrineDataSource;
-use App\UI\Filter\BooleanFilter;
+use App\UI\Control\Datagrid\Sort\SortDirectionEnum;
+use App\UI\Filter\CurrencyFilter;
 use App\UI\Icon\SvgIcon;
 use App\UI\Tailwind\TailwindColorConstant;
+use Mistrfilda\Datetime\Types\ImmutableDateTime;
 
 class PortfolioGoalGridFactory
 {
@@ -24,30 +27,70 @@ class PortfolioGoalGridFactory
 	{
 	}
 
-	public function create(): Datagrid
+	public function create(int $year): Datagrid
 	{
-		$grid = $this->datagridFactory->create(
-			new DoctrineDataSource(
-				$this->portfolioGoalRepository->createQueryBuilder(),
-			),
-		);
+		$query = $this->portfolioGoalRepository->createQueryBuilder();
+		$query->andWhere('portfolioGoal.endDate >= :from AND portfolioGoal.endDate < :until')
+			->setParameter('from', new ImmutableDateTime($year . '-01-01'))
+			->setParameter('until', new ImmutableDateTime(($year + 1) . '-01-01'));
+		$grid = $this->datagridFactory->create(new DoctrineDataSource($query));
+		$grid->setCompact();
+		$grid->enableColumnSelection();
+		$grid->setActionsInDropdown();
+		$grid->setLimit(30);
 
-		$grid->addColumnDate('startDate', 'Začátek cíle');
-		$grid->addColumnDate('endDate', 'Konec cíle');
-		$grid->addColumnDatetime('updatedAt', 'Aktualizováno');
 		$grid->addColumnText('type', 'Typ cíle');
+		$grid->addColumnDate('startDate', 'Začátek')->setFormat('j.n.Y');
+		$grid->addColumnDate('endDate', 'Konec')->setFormat('j.n.Y')->setSortable(SortDirectionEnum::DESC);
+		$grid->addColumnDatetime('updatedAt', 'Aktualizováno')->setDefaultVisible(false)->setMobileVisible(false);
 		$grid->addColumnBadge(
 			'active',
-			'Aktivní',
-			TailwindColorConstant::CYAN,
-			static fn (PortfolioGoal $portfolioGoal) => BooleanFilter::format($portfolioGoal->isActive()),
+			'Stav',
+			TailwindColorConstant::GRAY,
+			static fn (PortfolioGoal $goal): string => match (true) {
+				$goal->isActive() => 'Běží',
+				!PortfolioGoalResults::isClosed($goal) => 'Nezahájeno',
+				$goal->getValueAtEnd() >= $goal->getGoal() => 'Splněno',
+				default => 'Nesplněno',
+			},
+			static fn (PortfolioGoal $goal): string => match (true) {
+				$goal->isActive() => TailwindColorConstant::BLUE,
+				!PortfolioGoalResults::isClosed($goal) => TailwindColorConstant::GRAY,
+				$goal->getValueAtEnd() >= $goal->getGoal() => TailwindColorConstant::GREEN,
+				default => TailwindColorConstant::RED,
+			},
 		);
 
-		$grid->addColumnBadge('goal', 'Cílová částka', TailwindColorConstant::BLUE);
-		$grid->addColumnBadge('repeatable', 'Opakování', TailwindColorConstant::GREEN);
-		$grid->addColumnBadge('valueAtStart', 'Hodnota na začátku', TailwindColorConstant::YELLOW);
-		$grid->addColumnBadge('currentValue', 'Aktuální hodnota', TailwindColorConstant::BLUE);
-		$grid->addColumnBadge('valueAtEnd', 'Hodnota na konci', TailwindColorConstant::GREEN);
+		$grid->addColumnText(
+			'goal',
+			'Cílová částka',
+			static fn (PortfolioGoal $goal): string => CurrencyFilter::format($goal->getGoal(), $goal->getCurrency()),
+		);
+		$grid->addColumnText(
+			'currentValue',
+			'Dosaženo',
+			static fn (PortfolioGoal $goal): string => CurrencyFilter::format(
+				$goal->getCurrentValue(),
+				$goal->getCurrency(),
+			),
+		);
+		$grid->addColumnText('repeatable', 'Opakování')->setDefaultVisible(false)->setMobileVisible(false);
+		$grid->addColumnText(
+			'valueAtStart',
+			'Hodnota na začátku',
+			static fn (PortfolioGoal $goal): string => CurrencyFilter::format(
+				$goal->getValueAtStart(),
+				$goal->getCurrency(),
+			),
+		)->setDefaultVisible(false)->setMobileVisible(false);
+		$grid->addColumnText(
+			'valueAtEnd',
+			'Hodnota na konci',
+			static fn (PortfolioGoal $goal): string => CurrencyFilter::format(
+				$goal->getValueAtEnd(),
+				$goal->getCurrency(),
+			),
+		)->setDefaultVisible(false)->setMobileVisible(false);
 
 		$grid->addAction(
 			'edit',

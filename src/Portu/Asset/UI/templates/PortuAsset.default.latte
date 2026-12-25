@@ -1,11 +1,134 @@
 {templateType App\Portu\Asset\UI\PortuAssetPresenterTemplate}
 
 {block #headingButtons}
-        <a n:href="PortuAssetEdit:default" class="inline-flex items-center px-4 py-2 border border-transparent shadow-xs text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-        Přidat portu portfolio
-    </a>
+	<div class="flex flex-wrap gap-2">
+		<a n:if="$overview !== null" href="#portfolia" class="rounded-md bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-xs ring-1 ring-gray-300 hover:bg-gray-50">Spravovat portfolia</a>
+		<a n:href="PortuAssetEdit:default" class="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white shadow-xs hover:bg-blue-500">Přidat portfolio</a>
+	</div>
 {/block}
 
 {block #content}
-    {control portuAssetGrid}
+	<div class="mt-6 space-y-6">
+		<nav n:if="count($positions) > 1" aria-label="Výběr pozice" class="flex flex-wrap items-center gap-2">
+			<h2 class="mr-2 font-semibold text-gray-900">Vyberte pozici</h2>
+			<a n:foreach="$positions as $item" n:href="default, positionId: $item->getId()->toString()"
+				n:class="'rounded-lg px-3 py-2 text-sm font-medium ring-1', $overview?->position === $item ? 'bg-blue-50 text-blue-700 ring-blue-300' : 'bg-white text-gray-700 ring-gray-200 hover:bg-gray-50'">
+				{$item->getPortuAsset()->getName()} · od {$item->getStartDate()|datetimeFormat:'j. n. Y'} · {$item->getCurrentTotalAmount()|assetPriceFormat}
+			</a>
+		</nav>
+
+		{if $overview !== null}
+			{var $position = $overview->position}
+			{var $currency = $position->getCurrency()}
+			<div class="grid items-start gap-5 xl:grid-cols-5">
+				<section class="min-w-0 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-200 sm:p-6 xl:col-span-3">
+					<div class="flex items-start justify-between gap-2">
+						<h2 class="text-base font-semibold text-gray-900 sm:text-lg">{$position->getPortuAsset()->getName()}</h2>
+						<a n:href="PortuPosition:positions, id: $position->getPortuAssetId()" class="text-sm font-semibold text-blue-700 hover:underline">Pozice</a>
+					</div>
+					<div class="mt-1 text-sm text-gray-500">
+						<span n:if="$overview->recent">Poslední zápis {$overview->recent[0]->getDate()|datetimeFormat:'j. n. Y'}</span>
+						<span n:class="$overview->recent ? 'sr-only'">Aktuální hodnota pozice</span>
+					</div>
+					<div class="mt-1 flex flex-wrap items-center gap-3 tabular-nums">
+						<strong class="text-2xl tracking-tight text-gray-900 sm:text-3xl">{$position->getCurrentTotalAmount()|assetPriceFormat}</strong>
+						<span n:class="'rounded-md px-2.5 py-1 text-sm font-semibold', $profit->getPriceDifference() >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'">
+							{if $profit->getPriceDifference() >= 0}Zisk{else}Ztráta{/if}
+							{$profit->getPriceDifference()|currency:$currency}
+							{if $position->getTotalInvestedAmount()->getPrice() > 0} · {$profit->getPercentageDifference()|percentage}{/if}
+						</span>
+					</div>
+
+					<form n:name="quickPriceForm" class="mt-4 border-t border-gray-200 pt-4 sm:mt-5 sm:pt-5"
+						data-today="{$today}" data-history="{$historyJson}"
+						x-data="{
+							date: '', today: $el.dataset.today, records: JSON.parse($el.dataset.history),
+							changeDate(day) {
+								const previous = this.records[this.date]
+								this.date = day
+								this.$refs.update.checked = day === this.today
+								this.$refs.overwrite.checked = false
+								const record = this.records[day]
+								if (record || previous) {
+									this.$refs.value.value = record?.value ?? this.$refs.value.defaultValue
+									this.$refs.invested.value = record?.invested ?? this.$refs.invested.defaultValue
+								}
+							}
+						}">
+						<h3 class="font-semibold text-gray-900">Zapsat hodnotu</h3>
+						<ul n:ifcontent class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">
+							<li n:foreach="$form->getErrors() as $error">{$error}</li>
+						</ul>
+						<div class="mt-4 grid gap-4 sm:grid-cols-2">
+							<div>
+								<label n:name="currentValuePrice" class="block text-sm font-medium text-gray-700">Hodnota pozice</label>
+								<div class="relative mt-1.5">
+									<input n:name="currentValuePrice" inputmode="decimal" x-ref="value" autocomplete="off"
+										x-init="() => { if (!location.hash && matchMedia('(pointer: fine)').matches) { $el.focus({ preventScroll: true }); $el.select() } }"
+										class="h-11 w-full rounded-lg border-gray-300 pr-14 tabular-nums shadow-xs focus:border-blue-500 focus:ring-blue-500">
+									<span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">{$currency->value}</span>
+								</div>
+							</div>
+							<div>
+								<label n:name="date" class="block text-sm font-medium text-gray-700">Datum záznamu</label>
+								<input n:name="date" type="date" x-init="date = $el.value" x-on:change="changeDate($el.value)"
+									class="mt-1.5 block h-11 w-full min-w-0 rounded-lg border-gray-300 shadow-xs focus:border-blue-500 focus:ring-blue-500">
+							</div>
+						</div>
+						<div class="mt-4 grid grid-cols-2 items-center gap-3 sm:gap-4">
+							<label n:name="totalInvestedToThisDatePrice" class="text-sm font-medium text-gray-700">Celkem vloženo</label>
+							<div class="relative">
+								<input n:name="totalInvestedToThisDatePrice" inputmode="decimal" x-ref="invested" autocomplete="off"
+									class="block w-full rounded-lg border-gray-300 pr-14 tabular-nums shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+								<span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-gray-500">{$currency->value}</span>
+							</div>
+						</div>
+						<div x-cloak x-show="records[date]" class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" aria-live="polite">
+							<div>Uložená hodnota pro tento den je <strong x-text="records[date]?.value.toLocaleString('cs-CZ')"></strong> {$currency->value}.</div>
+							<label class="mt-2 flex items-center gap-2 font-medium">
+								<input n:name="overwrite" x-ref="overwrite" class="rounded border-amber-400 text-blue-600">
+								Přepsat existující záznam
+							</label>
+						</div>
+						<div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4 sm:mt-5 sm:pt-5">
+							<label class="flex items-center gap-2 text-sm text-gray-700">
+								<input n:name="shouldUpdateWholePosition" x-ref="update" class="rounded border-gray-300 text-blue-600">
+								Aktualizovat i hodnotu pozice
+							</label>
+							<button n:name="submit" class="inline-flex w-full cursor-pointer items-center justify-center gap-3 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-blue-500 sm:w-auto">
+								Uložit hodnotu <kbd class="hidden rounded border border-white/50 px-1.5 font-sans text-xs sm:block">Enter</kbd>
+							</button>
+						</div>
+					</form>
+				</section>
+				<section class="min-w-0 rounded-xl bg-white px-5 py-5 shadow-sm ring-1 ring-gray-200 sm:px-6 xl:col-span-2">
+					<div class="flex items-center justify-between gap-2">
+						<h2 class="font-semibold text-gray-900">Poslední záznamy</h2>
+						<span class="text-sm text-gray-500">Celkem {count($overview->history)}</span>
+					</div>
+					<ol class="mt-3 divide-y divide-gray-100 border-y border-gray-200 tabular-nums">
+						<li n:foreach="$overview->recent as $record" class="flex flex-wrap items-center justify-between gap-x-3 py-3 text-sm">
+							<div>
+								<time class="font-medium text-gray-800">{$record->getDate()|datetimeFormat:'j. n. Y'}</time>
+								<div class="mt-0.5 text-xs text-gray-500">Vloženo {$record->getTotalInvestedAmount()|assetPriceFormat}</div>
+							</div>
+							<strong class="font-semibold text-gray-900">{$record->getCurrentValue()|assetPriceFormat}</strong>
+						</li>
+					</ol>
+					<p n:if="!$overview->recent" class="mt-4 text-sm text-gray-600">Po prvním zápisu se zde objeví historie hodnot.</p>
+					<a n:href="PortuPositionPrice:prices, portuPositionId: $position->getId()->toString()" class="mt-4 inline-block text-sm font-semibold text-blue-700 hover:underline">Celá historie</a>
+				</section>
+			</div>
+
+			<section n:if="$overview->recent" class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-200 sm:p-6">
+				<h2 class="font-semibold text-gray-900">Vývoj hodnoty a vkladů</h2>
+				<div class="mt-2 h-72 sm:h-88">{control positionChart}</div>
+			</section>
+		{/if}
+
+		<section id="portfolia" class="scroll-mt-20">
+			<h2 class="mb-3 text-lg font-semibold text-gray-900">Správa portfolií</h2>
+			{control portuAssetGrid}
+		</section>
+	</div>
 {/block}
