@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Stock\Asset\Watchlist\UI;
 
+use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Asset\Watchlist\StockAssetWatchlistFacade;
 use App\Stock\Asset\Watchlist\StockAssetWatchlistRepository;
 use App\UI\Base\BaseAdminPresenter;
@@ -23,6 +24,7 @@ class StockAssetWatchlistPresenter extends BaseAdminPresenter
 		private readonly StockAssetWatchlistFormFactory $stockAssetWatchlistFormFactory,
 		private readonly StockAssetWatchlistRepository $stockAssetWatchlistRepository,
 		private readonly StockAssetWatchlistFacade $stockAssetWatchlistFacade,
+		private readonly StockAssetRepository $assets,
 	)
 	{
 		parent::__construct();
@@ -31,6 +33,18 @@ class StockAssetWatchlistPresenter extends BaseAdminPresenter
 	public function renderDefault(): void
 	{
 		$this->template->heading = 'Jednoduchý akciový watchlist';
+		$entries = $this->stockAssetWatchlistRepository->findAll();
+		$quotes = new StockAssetWatchlistQuotes($this->assets->findAllActive());
+		$this->template->targets = [];
+		foreach ($entries as $entry) {
+			$currency = $entry->getCurrency();
+			if ($entry->getRecommendedEntryPrice() === null || $currency === null) {
+				continue;
+			}
+
+			$this->template->targets[] = $entry;
+			$this->template->matches[] = $quotes->find($entry->getTicker(), $currency);
+		}
 	}
 
 	public function renderEdit(string|null $id): void

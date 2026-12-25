@@ -1,3 +1,20 @@
+{templateType App\Stock\Dividend\UI\StockAssetDividendDetailTemplate}
 {block #content}
-    {control stockAssetDividendGrid}
+	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+		<div>
+			<h2 class="text-lg font-semibold text-gray-900">Oznámené dividendy</h2>
+			<p class="text-sm text-gray-500">Události firem a částky na akcii. <a n:href="StockAssetDividendRecord:default" class="font-medium text-blue-700">Moje výplaty →</a></p>
+		</div>
+		<nav aria-label="Výběr titulů" class="inline-flex rounded-lg bg-white p-1 text-sm font-semibold shadow-sm">
+			{foreach ['Všechny tituly', 'Moje tituly'] as $index => $label}
+				<a n:href="default, heldOnly: (bool) $index" n:attr="aria-current: $heldOnly === (bool) $index ? 'page'"
+					n:class="'rounded-md px-3 py-2', $heldOnly === (bool) $index ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-50'">
+					{$label}
+				</a>
+			{/foreach}
+		</nav>
+	</div>
+	<div class="max-xl:[&_th]:px-2 max-xl:[&_td]:px-2 max-xl:[&_td:first-child]:whitespace-normal">
+		{control stockAssetDividendGrid}
+	</div>
 {/block}

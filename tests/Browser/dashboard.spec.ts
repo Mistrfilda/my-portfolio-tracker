@@ -22,10 +22,17 @@ test('dashboard loads data after the mobile menu is ready', async ({ page }) => 
 
 		releaseContent();
 		await expect(page.getByRole('heading', { name: 'Celkové hodnoty portfolia' })).toBeVisible({ timeout: 30_000 });
-		await expect(page.getByRole('heading', { name: 'Výkonnost dle roků' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Výkonnost portfolia', exact: true })).toBeVisible();
 		await expect(page.getByRole('status')).toBeHidden();
 
 		// Alpine must initialize the controls inside the asynchronously inserted HTML.
+		const monthMap = page.getByRole('button', { name: 'Mapa měsíců' });
+		await expect(monthMap).toHaveAttribute('aria-pressed', 'true');
+		await page.getByRole('button', { name: 'Roční karty' }).click();
+		await expect(page.getByText('Porovnání výkonnosti po jednotlivých letech')).toBeVisible();
+		await monthMap.click();
+		await expect(monthMap).toHaveAttribute('aria-pressed', 'true');
+
 		const collapseButton = page.getByRole('button', { name: 'Skrýt', exact: true }).first();
 		await expect(collapseButton).toHaveAttribute('aria-expanded', 'true');
 		await collapseButton.click();

@@ -8,7 +8,8 @@
 			<div>
 				<h2 class="text-base font-semibold text-gray-900">Souhrn férových cen</h2>
 				<p class="mt-1 text-sm text-gray-500">
-					Rychlé srovnání ceny, společného odhadu a bezpečnosti dividendy.
+					Rozbalením řádku zobrazíš odhady modelů, analytiků a AI.
+					<a n:href="StockAssetWatchlist:default" class="font-medium text-blue-700 hover:underline">Vstupní ceny ve watchlistu →</a>
 				</p>
 			</div>
 
@@ -42,33 +43,18 @@
 			</div>
 		</div>
 
-		<div class="overflow-hidden bg-white shadow-sm ring-1 ring-gray-900/5 sm:rounded-xl">
-			<div class="relative max-h-[70vh] overflow-auto">
-				<table class="min-w-[72rem] divide-y divide-gray-200">
-					<thead class="bg-gray-50">
-					<tr>
-						<th scope="col" class="sticky left-0 top-0 z-30 min-w-56 bg-gray-50 py-3.5 pl-4 pr-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600 sm:pl-6">
-							Akcie
-						</th>
-						<th scope="col" class="sticky top-0 z-20 min-w-32 bg-gray-50 px-3 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-gray-600">
-							Aktuální cena
-						</th>
-						<th scope="col" class="sticky top-0 z-20 min-w-40 bg-gray-50 px-3 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-gray-600">
-							Férová cena
-						</th>
-						<th scope="col" class="sticky top-0 z-20 min-w-72 bg-gray-50 px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
-							Zdroje odhadu
-						</th>
-						<th scope="col" class="sticky top-0 z-20 min-w-40 bg-gray-50 px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
-							Spolehlivost
-						</th>
-						<th scope="col" class="sticky top-0 z-20 min-w-40 bg-gray-50 px-3 py-3.5 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
-							Dividenda
-						</th>
-						<th scope="col" class="sticky top-0 z-20 w-12 bg-gray-50 py-3.5 pl-3 pr-4 sm:pr-6">
-							<span class="sr-only">Detail</span>
-						</th>
-					</tr>
+		<div class="rounded-xl bg-white shadow-sm ring-1 ring-gray-900/5">
+			<div class="relative">
+				<table class="block w-full text-sm tabular-nums md:table">
+					<thead class="sticky top-0 z-10 hidden bg-gray-50 md:table-header-group">
+						<tr class="text-left text-xs font-semibold text-gray-600">
+							<th scope="col" class="rounded-tl-xl px-4 py-3">Akcie</th>
+							<th scope="col" class="px-2 py-3 text-right">Aktuální cena</th>
+							<th scope="col" class="px-2 py-3 text-right">Férová cena</th>
+							<th scope="col" class="px-3 py-3">Ocenění a spolehlivost</th>
+							<th scope="col" class="px-2 py-3">Dividenda</th>
+							<th scope="col" class="relative w-12 rounded-tr-xl"><span class="sr-only">Detail</span></th>
+						</tr>
 					</thead>
 
 					{foreach $rows as $row}
@@ -82,22 +68,24 @@
 							x-cloak
 							data-search="{$stockAsset->getName()} {$stockAsset->getTicker()}"
 							data-status="{$marginOfSafety->getStatus()->value}"
-							class="border-t border-gray-200 bg-white"
+							class="block border-t border-gray-100 md:table-row-group"
 						>
-						<tr class="group hover:bg-gray-50">
-							<td class="sticky left-0 z-10 bg-white py-4 pl-4 pr-3 text-sm group-hover:bg-gray-50 sm:pl-6">
+						<tr class="grid grid-cols-2 items-center gap-3 p-4 hover:bg-gray-50 md:table-row md:p-0">
+							<td class="col-span-2 row-start-1 col-start-1 pr-12 md:max-w-52 md:px-4 md:py-3">
 								<a
 									n:href="StockAssetDetail:detail id: $stockAsset->getId()->toString()"
 									class="font-medium text-gray-900 hover:text-blue-600"
 								>
 									{$stockAsset->getName()}
 								</a>
-								<div class="mt-0.5 text-xs text-gray-500">{$stockAsset->getTicker()}</div>
+								<div class="mt-0.5 text-xs text-gray-500">{$stockAsset->getTicker()} · {$stockAsset->getExchange()->format()}</div>
 							</td>
-							<td class="whitespace-nowrap px-3 py-4 text-right text-sm font-medium text-gray-900">
+							<td class="font-medium text-gray-900 md:px-2 md:py-3 md:text-right">
+								<span class="block text-xs text-gray-500 md:hidden">Aktuální cena</span>
 								{$stockAsset->getAssetCurrentPrice()|assetPriceFormat}
 							</td>
-							<td class="whitespace-nowrap px-3 py-4 text-right text-sm">
+							<td class="text-right md:px-2 md:py-3">
+								<span class="block text-xs text-gray-500 md:hidden">Férová cena</span>
 								{if $marginOfSafety->getFairPriceEstimate() !== null}
 									<div class="font-semibold text-gray-900">
 										{$marginOfSafety->getFairPriceEstimate()|assetPriceFormat}
@@ -111,14 +99,50 @@
 									<span class="text-gray-400">N/A</span>
 								{/if}
 							</td>
-							<td class="px-3 py-4 text-sm">
-								<dl class="grid grid-cols-3 gap-x-3">
+							<td class="md:px-3 md:py-3">
+								<div class="flex flex-col items-start gap-1.5">
+									<span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset {$marginOfSafety->getStatus()->getBadgeClasses()}">
+										{$marginOfSafety->getStatus()->getLabel()}
+									</span>
+									<span class="text-xs text-gray-500">
+										{$marginOfSafety->getConfidence()->getLabel()}
+									</span>
+								</div>
+							</td>
+							<td class="text-right md:px-2 md:py-3 md:text-left">
+								<div class="flex items-center justify-end gap-1 md:justify-start">
+									<span class="font-semibold text-gray-900"><span class="text-xs font-normal text-gray-500 md:hidden">Dividenda </span>{$dividendSafetyScore->getScore()}</span>
+									<span class="text-xs text-gray-500">/ 100</span>
+								</div>
+								<span class="mt-1 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset {$dividendSafetyScore->getStatus()->getBadgeClass()}">
+									{$dividendSafetyScore->getStatus()->getLabel()}
+								</span>
+							</td>
+							<td class="col-start-2 row-start-1 justify-self-end text-right md:pr-3">
+								<button
+									type="button"
+									x-on:click="detailOpen = !detailOpen"
+									:aria-expanded="detailOpen"
+									aria-label="Zdroje a podrobnosti · {$stockAsset->getTicker()}"
+									class="rounded-md bg-blue-50 p-2 text-blue-700 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+								>
+									<span class="sr-only">Zobrazit podrobnosti</span>
+									<span class="block transition" :class="detailOpen && 'rotate-180'">
+										{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-5']}
+									</span>
+								</button>
+							</td>
+						</tr>
+						<tr x-show="detailOpen" x-cloak class="block md:table-row">
+							<td colspan="6" class="block bg-gray-50 px-4 py-5 md:table-cell md:px-6">
+								<h3 class="mb-3 text-sm font-semibold text-gray-900">Zdroje odhadu</h3>
+								<dl class="mb-5 grid gap-3 sm:grid-cols-3">
 									{foreach $row->getValues() as $value}
-										<div class="min-w-0">
-											<dt class="truncate text-xs text-gray-500">{$value->getLabel()}</dt>
+										<div class="min-w-0 rounded-lg bg-white p-3 ring-1 ring-gray-200">
+											<dt class="text-xs text-gray-500">{$value->getLabel()}</dt>
 											<dd class="mt-1">
 												{if $value->getAssetPrice() !== null}
-													<div class="truncate font-medium text-gray-900">{$value->getAssetPrice()|assetPriceFormat}</div>
+													<div class="font-medium text-gray-900">{$value->getAssetPrice()|assetPriceFormat}</div>
 													{if $value->getDiffPercentage() !== null}
 														<div n:class="'mt-0.5 text-xs font-medium', $value->isPositive() ? 'text-green-700' : 'text-red-700'">
 															{if $value->isPositive()}+{/if}{$value->getDiffPercentage()|number:2} %
@@ -131,42 +155,6 @@
 										</div>
 									{/foreach}
 								</dl>
-							</td>
-							<td class="px-3 py-4 text-sm">
-								<div class="flex flex-col items-start gap-1.5">
-									<span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset {$marginOfSafety->getStatus()->getBadgeClasses()}">
-										{$marginOfSafety->getStatus()->getLabel()}
-									</span>
-									<span class="text-xs text-gray-500">
-										{$marginOfSafety->getConfidence()->getLabel()} · skupiny {$marginOfSafety->getSourceGroupsCount()} · odhady {$marginOfSafety->getInputEstimatesCount()}
-									</span>
-								</div>
-							</td>
-							<td class="px-3 py-4 text-sm">
-								<div class="flex items-center gap-2">
-									<span class="text-lg font-semibold text-gray-900">{$dividendSafetyScore->getScore()}</span>
-									<span class="text-xs text-gray-500">/ 100</span>
-								</div>
-								<span class="mt-1 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset {$dividendSafetyScore->getStatus()->getBadgeClass()}">
-									{$dividendSafetyScore->getStatus()->getLabel()}
-								</span>
-							</td>
-							<td class="py-4 pl-3 pr-4 text-right sm:pr-6">
-								<button
-									type="button"
-									x-on:click="detailOpen = !detailOpen"
-									:aria-expanded="detailOpen"
-									class="rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
-								>
-									<span class="sr-only">Zobrazit podrobnosti</span>
-									<span class="block transition" :class="detailOpen && 'rotate-180'">
-										{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-5']}
-									</span>
-								</button>
-							</td>
-						</tr>
-						<tr x-show="detailOpen" x-cloak>
-							<td colspan="7" class="bg-gray-50 px-4 py-5 sm:px-6">
 								<div class="grid gap-6 lg:grid-cols-2">
 									<div>
 										<h3 class="text-sm font-semibold text-gray-900">Vyvážený odhad</h3>

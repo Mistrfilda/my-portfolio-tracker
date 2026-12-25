@@ -13,4 +13,10 @@ class StockAssetDividendForecastTemplate extends BaseAdminPresenterTemplate
 	/** @var array<int, array<int, StockAssetDividendForecast>> */
 	public array $stockAssetDividendForecastsByYear;
 
+	/** @var array<string, float> */
+	public array $annualNet = [];
+
+	/** @var array<int, float> */
+	public array $defaultNet = [];
+
 }

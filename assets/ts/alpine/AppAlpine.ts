@@ -11,6 +11,7 @@ import {registerExtensions} from "../naja/extension";
 import type {CompleteEvent} from "naja";
 import dragScroll from "./DragScroll";
 import datagrid from "./Datagrid";
+import performanceMap from "./PerformanceMap";
 import positionTable from "./PositionTable";
 import searchableSelect from "./SearchableSelect";
 import expenseTagAction from "./ExpenseTagAction";
@@ -85,6 +86,7 @@ Alpine.data('searchableSelect', searchableSelect);
 
 Alpine.data('datagrid', datagrid);
 Alpine.data('positionTable', positionTable);
+Alpine.data('performanceMap', performanceMap);
 
 Alpine.data('dashboard', dashboard);
 

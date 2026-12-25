@@ -42,6 +42,8 @@ class DatagridTemplate extends BaseControlTemplate
 
 	public bool $columnSelectionEnabled;
 
+	public bool $rowDetails;
+
 	public bool $compact;
 
 	public bool $actionsInDropdown;

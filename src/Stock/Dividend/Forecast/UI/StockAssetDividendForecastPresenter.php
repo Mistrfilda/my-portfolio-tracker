@@ -4,10 +4,13 @@ declare(strict_types = 1);
 
 namespace App\Stock\Dividend\Forecast\UI;
 
+use App\Currency\CurrencyConversionFacade;
 use App\JobRequest\JobRequestFacade;
 use App\JobRequest\JobRequestTypeEnum;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecastFacade;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecastRepository;
+use App\Stock\Dividend\Forecast\StockAssetDividendForecastStateEnum;
+use App\Stock\Dividend\Forecast\StockAssetDividendForecastTotals;
 use App\Stock\Dividend\Forecast\UI\Control\StockAssetDividendForecastDetailControl;
 use App\Stock\Dividend\Forecast\UI\Control\StockAssetDividendForecastDetailControlFactory;
 use App\UI\Base\BaseAdminPresenter;
@@ -27,6 +30,7 @@ class StockAssetDividendForecastPresenter extends BaseAdminPresenter
 		private StockAssetDividendForecastFormFactory $stockAssetDividendForecastFormFactory,
 		private StockAssetDividendForecastFacade $stockAssetDividendForecastFacade,
 		private JobRequestFacade $jobRequestFacade,
+		private CurrencyConversionFacade $conversions,
 	)
 	{
 		parent::__construct();
@@ -38,9 +42,21 @@ class StockAssetDividendForecastPresenter extends BaseAdminPresenter
 
 		$forecastsByYear = [];
 		foreach ($this->stockAssetDividendForecastRepository->findAll() as $stockAssetDividendForecast) {
-			$forecastsByYear[$stockAssetDividendForecast->getForYear()][] = $stockAssetDividendForecast;
+			$year = $stockAssetDividendForecast->getForYear();
+			$forecastsByYear[$year][] = $stockAssetDividendForecast;
+			if ($stockAssetDividendForecast->getState() !== StockAssetDividendForecastStateEnum::FINISHED) {
+				continue;
+			}
+
+			$totals = new StockAssetDividendForecastTotals($stockAssetDividendForecast, $this->conversions);
+			$id = $stockAssetDividendForecast->getId()->toString();
+			$this->template->annualNet[$id] = $totals->czkTotalYear->getPrice();
+			if ($stockAssetDividendForecast->isDefaultForYear()) {
+				$this->template->defaultNet[$year] = $this->template->annualNet[$id];
+			}
 		}
 
+		krsort($forecastsByYear);
 		$this->template->stockAssetDividendForecastsByYear = $forecastsByYear;
 	}
 

@@ -84,6 +84,8 @@ class Datagrid extends BaseControl
 
 	private bool $columnSelectionEnabled = false;
 
+	private bool $rowDetails = false;
+
 	private bool $compact = true;
 
 	private bool $actionsInDropdown = false;
@@ -555,6 +557,7 @@ class Datagrid extends BaseControl
 		$template->actions = $this->actions;
 		$template->rowRenderer = $this->rowRenderer;
 		$template->columnSelectionEnabled = $this->columnSelectionEnabled;
+		$template->rowDetails = $this->rowDetails;
 		$template->compact = $this->compact;
 		$template->actionsInDropdown = $this->actionsInDropdown;
 		$template->inlineActionIds = $this->inlineActionIds;
@@ -665,6 +668,11 @@ class Datagrid extends BaseControl
 	public function enableColumnSelection(): void
 	{
 		$this->columnSelectionEnabled = true;
+	}
+
+	public function enableRowDetails(): void
+	{
+		$this->rowDetails = true;
 	}
 
 	public function setCompact(bool $compact = true): void

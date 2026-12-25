@@ -1,4 +1,5 @@
-{varType App\Statistic\Total\PortfolioStatisticTotalGroup[] $groups}
+{templateType App\Statistic\Total\UI\Control\PortfolioStatisticTotalControlTemplate}
+
 
 {if $renderOnlyYears}
     <div x-data="{ open: true, toggle() { this.open = !this.open } }" class="mt-8 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-900/5">
@@ -27,38 +28,104 @@
             </ul>
         </div>
     </div>
+{elseif $groups}
+	{var $months = [1 => 'Led', 'Úno', 'Bře', 'Dub', 'Kvě', 'Čvn', 'Čvc', 'Srp', 'Zář', 'Říj', 'Lis', 'Pro']}
+	<div x-data="performanceMap($el.dataset.matrix)" data-matrix="{$matrix}" class="space-y-5">
+		<section class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-900/5 sm:p-6">
+			<div class="flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h2 class="text-lg font-semibold tracking-tight text-gray-900">Výkonnost portfolia</h2>
+					<p class="mt-1 text-sm text-gray-500" x-text="view === 'years' ? 'Porovnání výkonnosti po jednotlivých letech' : ['Časově vážený výnos v %', 'Zisk včetně prodejů a dividend v tis. Kč', 'Čisté dividendy v Kč'][metric]"></p>
+				</div>
+				<div x-show="view !== 'years'" class="flex rounded-lg bg-gray-100 p-1" role="group" aria-label="Metrika">
+					{foreach ['Výnos (TWR)', 'Zisk', 'Dividendy'] as $index => $label}
+						<button type="button" class="rounded-md px-3 py-2 text-xs font-semibold sm:text-sm"
+							:class="metric === {$index} ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-600 hover:text-blue-700'"
+							:aria-pressed="metric === {$index}" @click="metric = {$index}">{$label}</button>
+					{/foreach}
+				</div>
+			</div>
+			<div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+				<div class="flex gap-4 text-sm font-medium">
+					{foreach ['map' => 'Mapa měsíců', 'chart' => 'Graf', 'years' => 'Roční karty'] as $key => $label}
+						<button type="button" @click="view = '{$key}'" :aria-pressed="view === '{$key}'" class="border-b-2 py-2"
+							:class="view === '{$key}' ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-900'">{$label}</button>
+					{/foreach}
+				</div>
+				<select x-show="view !== 'years'" :value="year" @change="changeYear(Number($el.value))" aria-label="Vybraný rok"
+					class="rounded-lg border-gray-200 py-1.5 text-sm font-medium text-gray-800">
+					{foreach $groups as $group}
+						<option value="{$group->getYear()}">{$group->getYear()}</option>
+					{/foreach}
+				</select>
+			</div>
+			<div x-cloak x-show="view === 'map'" class="mt-5 space-y-1.5 text-center text-xs tabular-nums">
+				<div class="hidden gap-1 pb-1 font-medium text-gray-500 xl:grid xl:grid-cols-[3rem_repeat(12,minmax(0,1fr))_1.25fr]">
+					<span class="text-left">Rok</span>
+					{foreach $months as $name}<span>{$name}</span>{/foreach}
+					<span>Celkem</span>
+				</div>
+				{foreach $groups as $group}
+					{var $year = $group->getYear()}
+					<div class="grid grid-cols-4 items-stretch gap-1.5 font-semibold xl:grid-cols-[3rem_repeat(12,minmax(0,1fr))_1.25fr] xl:gap-1"
+						:class="year !== {$year} && 'max-xl:hidden'">
+						<button type="button" class="hidden text-left text-sm text-gray-800 hover:text-blue-700 xl:block" @click="select({$year}, 0)">{$year}</button>
+						{foreach $months + [0 => 'Celkem'] as $month => $name}
+							<button type="button" @click="select({$year}, {$month})" :disabled="label({$year}, {$month}) === '—'"
+								:aria-pressed="year === {$year} && month === {$month}"
+								:aria-label="'{$name} {$year} · ' + label({$year}, {$month})"
+								n:class="'rounded-md py-2.5 hover:brightness-95 disabled:cursor-default aria-pressed:ring-2 aria-pressed:ring-blue-600 aria-pressed:ring-offset-1 xl:py-3', !$month ? 'col-span-4 bg-gray-100 text-gray-900 xl:col-span-1'"
+								:class="{$month} ? color({$year}, {$month}) : ''">
+								<span class="block text-[11px] font-normal xl:hidden">{$name}</span>
+								<span x-text="label({$year}, {$month})"></span>
+							</button>
+						{/foreach}
+					</div>
+				{/foreach}
+			</div>
+			<div x-cloak x-show="view === 'chart'" class="mt-5 grid grid-cols-12 gap-1">
+				{foreach $months as $month => $name}
+					<button type="button" @click="month = {$month}" :disabled="!available({$month})" :aria-pressed="month === {$month}"
+						:title="label(year, {$month})" class="min-w-0 rounded-lg py-2 text-[10px] text-gray-600 hover:bg-gray-50 aria-pressed:bg-blue-50 aria-pressed:text-blue-700 sm:text-xs">
+						<span class="hidden font-semibold sm:block" x-text="label(year, {$month})"></span>
+						<span class="relative my-2 block h-44">
+							<span class="absolute inset-x-0 border-t border-gray-200" :class="metric === 2 ? 'bottom-0' : 'bottom-1/2'"></span>
+							<span class="absolute inset-x-[16%] rounded-sm" :style="bar({$month})"></span>
+						</span>
+						{$name}
+					</button>
+				{/foreach}
+			</div>
+			<div x-show="view !== 'years'" class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+				<div x-show="metric !== 2" class="flex items-center gap-1">
+					Ztráta
+					{foreach ['bg-red-300', 'bg-red-200', 'bg-red-50', 'bg-gray-100', 'bg-emerald-50', 'bg-emerald-200', 'bg-emerald-400'] as $color}
+						<span class="h-2.5 w-4 rounded-sm {$color}"></span>
+					{/foreach}
+					Zisk
+				</div>
+				<div x-show="metric === 2" class="flex items-center gap-1">
+					Méně <span class="h-2.5 w-5 rounded-sm bg-blue-50"></span><span class="h-2.5 w-5 rounded-sm bg-blue-200"></span><span class="h-2.5 w-5 rounded-sm bg-blue-600"></span> Více
+				</div>
+				<span>Vyber měsíc pro detail. Pomlčka značí chybějící údaje.</span>
+			</div>
+		</section>
+		<div x-cloak class="grid gap-5 md:grid-cols-2" aria-live="polite">
+			{foreach $groups as $group}
+				{var $year = $group->getYear()}
+				{foreach $group->getValues() as $value}
+					<ul data-month="{$value->getMonth()}" x-show="view !== 'years' && year === {$year} && month === Number($el.dataset.month)">
+						{include #valueCard, value: $value}
+					</ul>
+				{/foreach}
+				<ul x-show="view === 'years' || year === {$year}">
+					{include #valueCard, value: $group->getYearValue()}
+				</ul>
+			{/foreach}
+		</div>
+	</div>
 {else}
-    {foreach $groups as $group}
-        <div x-data="{ open: true, toggle() { this.open = !this.open } }" class="mt-8 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-900/5">
-            <div class="border-b border-gray-100 px-5 py-5 sm:px-6">
-                <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                        <h2 class="text-xl font-semibold tracking-tight text-gray-900">{$group->getYear()}</h2>
-                        <p class="mt-2 text-sm text-gray-500">Roční souhrn a měsíční výkonnost portfolia.</p>
-                    </div>
-                    <button x-on:click="toggle()" type="button"
-                            class="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 transition hover:bg-gray-50"
-                            :aria-expanded="open.toString()">
-                        <span x-text="open ? 'Skrýt' : 'Zobrazit'"></span>
-                        <span :class="open ? 'rotate-180' : ''" class="transition-transform duration-200">
-                            {renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'h-4 w-4 text-gray-500']}
-                        </span>
-                    </button>
-                </div>
-            </div>
-
-            <div x-show="open" x-cloak x-transition class="bg-gray-50/70 px-5 py-5 sm:px-6">
-                <ul role="list" class="mb-5 max-w-md">
-                    {include #valueCard, value: $group->getYearValue()}
-                </ul>
-                <ul role="list" class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                    {foreach $group->getValues() as $monthValue}
-                        {include #valueCard, value: $monthValue}
-                    {/foreach}
-                </ul>
-            </div>
-        </div>
-    {/foreach}
+	<p class="rounded-xl bg-white p-6 text-sm text-gray-500 shadow-sm">Zatím nejsou uložené žádné statistiky.</p>
 {/if}
 
 {define valueCard App\Statistic\Total\PortfolioStatisticTotalValue $value}

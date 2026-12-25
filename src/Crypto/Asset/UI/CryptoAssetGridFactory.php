@@ -34,7 +34,7 @@ class CryptoAssetGridFactory
 
 		$grid->setLimit(30);
 
-		$name = $grid->addColumnText('name', 'Jméno');
+		$name = $grid->addColumnText('name', 'Název');
 		$name->setFilterText();
 		$name->setSortable();
 
@@ -42,12 +42,12 @@ class CryptoAssetGridFactory
 
 		$grid->addColumnText('currency', 'Měna')->setSortable();
 
-		$grid->addColumnDatetime('priceDownloadedAt', 'Poslední aktualizace ceny')
+		$grid->addColumnDatetime('priceDownloadedAt', 'Aktualizováno')
 			->setSortable();
 
 		$grid->addColumnText(
 			'currentPrice',
-			'Aktualní cena',
+			'Aktuální cena',
 			static fn (CryptoAsset $cryptoAsset): string => AssetPriceFilter::format(
 				$cryptoAsset->getAssetCurrentPrice(),
 			),

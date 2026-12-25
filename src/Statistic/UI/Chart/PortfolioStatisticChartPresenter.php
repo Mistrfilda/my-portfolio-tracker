@@ -10,6 +10,9 @@ use App\UI\Control\Chart\ChartControl;
 use App\UI\Control\Chart\ChartControlFactory;
 use App\UI\Control\Chart\ChartType;
 
+/**
+ * @property-read PortfolioStatisticChartTemplate $template
+ */
 class PortfolioStatisticChartPresenter extends BaseAdminPresenter
 {
 
@@ -32,7 +35,7 @@ class PortfolioStatisticChartPresenter extends BaseAdminPresenter
 		$this->template->heading = 'Grafy';
 		$this->template->charts = [
 			new PortfolioStatisticChart(
-				'Vývoj portfolia za posledních 100 dní',
+				'Posledních 100 dní',
 				'Hodnota portfolia a investovaná částka v CZK',
 				'portfolioTotalValueLastMonthChart',
 			),
@@ -52,37 +55,37 @@ class PortfolioStatisticChartPresenter extends BaseAdminPresenter
 				'totalInvestedAmountPieChart',
 			),
 			new PortfolioStatisticChart(
-				'Celkově zisk',
+				'Celkový zisk v Kč',
 				'Hodnota v CZK',
 				'portfolioTotalProfitChart',
 			),
 			new PortfolioStatisticChart(
-				'Celkově zisk',
+				'Celkový zisk v %',
 				'Hodnota v procentech',
 				'portfolioTotalProfitPercentageChart',
 			),
 			new PortfolioStatisticChart(
-				'Obdržené dividendy',
-				'Dividendy podle měsícu v CZK',
+				'Dividendy po měsících',
+				'Dividendy podle měsíců v CZK',
 				'stockDividendsByMonthChart',
 			),
 			new PortfolioStatisticChart(
-				'Obdržené dividendy podle společností',
+				'Firmy po měsících',
 				'Dividendy podle společností a měsíců v CZK',
 				'stockDividendsByCompanyAndMonthChart',
 			),
 			new PortfolioStatisticChart(
-				'Obdržené dividendy podle společností',
+				'Dividendy podle firem',
 				'Dividendy podle společností v CZK',
 				'stockDividendsByCompanyChart',
 			),
 			new PortfolioStatisticChart(
-				'Obdržené dividendy',
+				'Čisté dividendy po letech',
 				'Dividendy podle roků v CZK',
 				'stockDividendsByYearChart',
 			),
 			new PortfolioStatisticChart(
-				'Obdržené dividendy',
+				'Hrubé dividendy po letech',
 				'Dividendy podle roků bez stržené daně v CZK',
 				'stockDividendsByYearWithTaxChart',
 			),

@@ -8,6 +8,9 @@ use App\Statistic\Total\UI\Control\PortfolioStatisticTotalControl;
 use App\Statistic\Total\UI\Control\PortfolioStatisticTotalControlFactory;
 use App\UI\Base\BaseAdminPresenter;
 
+/**
+ * @property-read PortfolioStatisticTotalTemplate $template
+ */
 class PortfolioStatisticTotalPresenter extends BaseAdminPresenter
 {
 

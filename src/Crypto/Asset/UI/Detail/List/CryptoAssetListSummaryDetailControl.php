@@ -76,10 +76,10 @@ class CryptoAssetListSummaryDetailControl extends BaseControl
 		if ($this->assetDetailControlEnum === CryptoAssetListDetailControlEnum::OPEN_POSITIONS) {
 			$fields = array_merge($fields, [
 				'Množství',
-				'Celková hodnota v CZK',
-				'% z portfolia',
-				'% Ziskovost',
-				'Zisk/Ztráta',
+				'Hodnota v Kč',
+				'Váha v kryptu',
+				'Výnos',
+				'Zisk / ztráta',
 			]);
 		}
 

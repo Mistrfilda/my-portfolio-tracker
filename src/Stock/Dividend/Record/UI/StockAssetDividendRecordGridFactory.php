@@ -30,7 +30,7 @@ class StockAssetDividendRecordGridFactory
 	{
 	}
 
-	public function create(UuidInterface|null $id = null): Datagrid
+	public function create(UuidInterface|null $id = null, bool $byExDate = true): Datagrid
 	{
 		$qb = $this->stockAssetDividendRecordRepository->createQueryBuilder();
 
@@ -62,7 +62,7 @@ class StockAssetDividendRecordGridFactory
 
 		$exDate = $grid->addColumnDatetime(
 			'exDate',
-			'Ex date',
+			'Ex-date',
 			static fn (StockAssetDividendRecord $stockAssetDividendRecord): ImmutableDateTime => $stockAssetDividendRecord
 				->getStockAssetDividend()
 				->getExDate(),
@@ -131,20 +131,25 @@ class StockAssetDividendRecordGridFactory
 		)->setAlignment(ColumnAlignmentEnum::CENTER);
 
 		$now = $this->datetimeFactory->createNow();
+		$expected = static function (StockAssetDividendRecord $record) use ($byExDate, $now): bool|null {
+			$event = $record->getStockAssetDividend();
+			$date = $byExDate ? $event->getExDate() : $event->getPaymentDate();
+			return $date === null ? null : $date->format('Y-m-d') > $now->format('Y-m-d');
+		};
 		$status = $grid->addColumnBadge(
 			'status',
 			'Stav',
 			TailwindColorConstant::EMERALD,
-			static fn (StockAssetDividendRecord $stockAssetDividendRecord): string => $stockAssetDividendRecord
-				->getStockAssetDividend()
-				->isPaid($now)
-					? 'Očekávaná'
-					: 'Vyplacená',
-			static fn (StockAssetDividendRecord $stockAssetDividendRecord): string => $stockAssetDividendRecord
-				->getStockAssetDividend()
-				->isPaid($now)
-					? TailwindColorConstant::BLUE
-					: TailwindColorConstant::EMERALD,
+			static fn (StockAssetDividendRecord $record): string => match ($expected($record)) {
+				null => 'Bez data výplaty',
+				true => 'Očekávaná',
+				false => $byExDate ? 'Evidovaná' : 'Vyplacená',
+			},
+			static fn (StockAssetDividendRecord $record): string => match ($expected($record)) {
+				null => TailwindColorConstant::GRAY,
+				true => TailwindColorConstant::BLUE,
+				false => TailwindColorConstant::EMERALD,
+			},
 		);
 		$status->setAlignment(ColumnAlignmentEnum::CENTER);
 

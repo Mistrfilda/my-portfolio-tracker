@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Stock\Dividend\UI;
 
+use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Dividend\StockAssetDividend;
 use App\Stock\Dividend\StockAssetDividendRepository;
 use App\UI\Control\Datagrid\Action\DatagridActionParameter;
@@ -12,6 +13,7 @@ use App\UI\Control\Datagrid\DatagridFactory;
 use App\UI\Control\Datagrid\Datasource\DoctrineDataSource;
 use App\UI\Control\Datagrid\Sort\SortDirectionEnum;
 use App\UI\Filter\CurrencyFilter;
+use App\UI\Filter\DateFormatFilter;
 use App\UI\Icon\SvgIcon;
 use App\UI\Tailwind\TailwindColorConstant;
 use Ramsey\Uuid\UuidInterface;
@@ -22,11 +24,13 @@ class StockAssetDividendGridFactory
 	public function __construct(
 		private StockAssetDividendRepository $stockAssetDividendRepository,
 		private DatagridFactory $datagridFactory,
+		private StockAssetRepository $assets,
+		private DateFormatFilter $dates,
 	)
 	{
 	}
 
-	public function create(UuidInterface|null $stockAssetId = null): Datagrid
+	public function create(UuidInterface|null $stockAssetId = null, bool $heldOnly = false): Datagrid
 	{
 		$qb = $this->stockAssetDividendRepository->createQueryBuilder();
 
@@ -36,6 +40,19 @@ class StockAssetDividendGridFactory
 			);
 
 			$qb->setParameter('stockAsset', $stockAssetId);
+		}
+
+		if ($heldOnly) {
+			$assets = $this->assets->findWithPositionsForCurrentAppAdmin(true);
+			if ($assets === []) {
+				$qb->andWhere('1 = 0');
+			} else {
+				$qb->andWhere($qb->expr()->in('stockAsset.id', ':heldAssets'));
+				$qb->setParameter(
+					'heldAssets',
+					array_map(static fn ($asset): string => $asset->getId()->toString(), $assets),
+				);
+			}
 		}
 
 		$grid = $this->datagridFactory->create(
@@ -58,9 +75,15 @@ class StockAssetDividendGridFactory
 			$stockAsset->setSortable();
 		}
 
-		$grid->addColumnDatetime('exDate', 'Ex date')->setSortable(SortDirectionEnum::DESC);
-		$grid->addColumnDatetime('paymentDate', 'Datum výplaty')->setSortable();
-		$grid->addColumnDatetime('declarationDate', 'Datum deklarace');
+		$grid->addColumnDate('exDate', 'Ex-date')->setSortable(SortDirectionEnum::DESC);
+		$grid->addColumnText(
+			'paymentDate',
+			'Datum výplaty',
+			fn (StockAssetDividend $event): string => $event->getPaymentDate() === null
+				? 'Neoznámeno'
+				: $this->dates->format($event->getPaymentDate()),
+		)->setSortable();
+		$grid->addColumnDate('declarationDate', 'Oznámeno');
 		$grid->addColumnText(
 			'amount',
 			'Částka',

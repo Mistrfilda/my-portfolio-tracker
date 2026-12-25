@@ -99,7 +99,7 @@
                 <div class="bg-white overflow-hidden shadow-sm rounded-lg divide-y divide-gray-200">
                     <div class="px-4 py-5">
                         <h3 class="text-lg leading-6 font-medium text-gray-900">
-                            Hodnota kryptoměny za poslední měsíc
+                            Hodnota kryptoměny · {$chartOptions[$currentChartDays] ?? $currentChartDays . ' dní'}
                         </h3>
                         <p class="mt-1 text-sm text-gray-500">
                         </p>
@@ -107,7 +107,7 @@
                     <div class="px-4 py-5">
                         <div>
                             <div class="sm:block">
-                                <nav class="flex" aria-label="Tabs">
+                                <nav class="flex flex-wrap" aria-label="Období grafu">
                                     {foreach $chartOptions as $value => $label}
                                         <a href="{plink changeDays!, currentChartDays: $value}" n:class="'rounded-md px-3 py-3 text-sm font-medium hover:text-gray-700', $value === $currentChartDays ? 'bg-blue-100 text-blue-700' : 'text-gray-500 hover:text-gray-700'">
                                             {$label}

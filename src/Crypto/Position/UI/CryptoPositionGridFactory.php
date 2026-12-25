@@ -11,10 +11,10 @@ use App\Crypto\Position\CryptoPosition;
 use App\Crypto\Position\CryptoPositionRepository;
 use App\Currency\CurrencyConversionFacade;
 use App\UI\Control\Datagrid\Action\DatagridActionParameter;
+use App\UI\Control\Datagrid\Column\ColumnAlignmentEnum;
 use App\UI\Control\Datagrid\Datagrid;
 use App\UI\Control\Datagrid\DatagridFactory;
 use App\UI\Control\Datagrid\Datasource\DoctrineDataSource;
-use App\UI\Control\Datagrid\Row\BaseRowRenderer;
 use App\UI\Filter\CurrencyFilter;
 use App\UI\Filter\PercentageFilter;
 use App\UI\Icon\SvgIcon;
@@ -43,6 +43,9 @@ class CryptoPositionGridFactory
 		);
 
 		$grid->setLimit(30);
+		$grid->enableColumnSelection();
+		$grid->enableRowDetails();
+		$grid->setActionsInDropdown(inlineActionIds: []);
 
 		$cryptoAsset = $grid->addColumnText(
 			'cryptoAsset',
@@ -54,18 +57,18 @@ class CryptoPositionGridFactory
 		$cryptoAsset->setFilterText();
 		$cryptoAsset->setSortable();
 
-		$grid->addColumnDate('orderDate', 'Datum nákupu')
+		$grid->addColumnDate('orderDate', 'Nákup')
 			->setSortable();
 
 		$grid->addColumnDate(
 			'closedDate',
 			'Uzavřena dne',
 			static fn (CryptoPosition $cryptoPosition): ImmutableDateTime|null => $cryptoPosition->getCryptoClosedPosition()?->getDate(),
-		);
+		)->setDefaultVisible(false)->setMobileVisible(false);
 
 		$grid->addColumnBadge(
 			'isOpen',
-			'Stav pozice',
+			'Stav',
 			TailwindColorConstant::GREEN,
 			static function (CryptoPosition $cryptoPosition): string {
 				if ($cryptoPosition->isPositionClosed()) {
@@ -92,9 +95,9 @@ class CryptoPositionGridFactory
 
 		$grid->addColumnBadge(
 			'orderPiecesCount',
-			'Počet kusů',
+			'Množství',
 			TailwindColorConstant::BLUE,
-		);
+		)->setAlignment(ColumnAlignmentEnum::RIGHT);
 
 		$pricePerPiece = $grid->addColumnText(
 			'pricePerPiece',
@@ -109,17 +112,17 @@ class CryptoPositionGridFactory
 			'pricePerPieceFinal',
 			'Konečná cena za kus',
 			static fn (CryptoPosition $cryptoPosition): float|null => $cryptoPosition->getCryptoClosedPosition()?->getClosePricePerPiece()->getPrice(),
-		);
+		)->setDefaultVisible(false)->setMobileVisible(false);
 		//phpcs:enable
 
-		$pricePerPiece->setSortable();
+		$pricePerPiece->setDefaultVisible(false)->setMobileVisible(false)->setSortable();
 
 		$grid->addColumnText(
 			'currency',
 			'Měna',
 			static fn (CryptoPosition $cryptoPosition): string => $cryptoPosition->getAsset()->getCurrency()->format(),
 			'cryptoAsset.currency',
-		)->setSortable();
+		)->setDefaultVisible(false)->setMobileVisible(false)->setSortable();
 
 		$grid->addColumnText(
 			'totalInvestedAmount',
@@ -127,23 +130,23 @@ class CryptoPositionGridFactory
 			fn (CryptoPosition $cryptoPosition): string => $this->assetPriceRenderer->getGridAssetPriceValue(
 				$cryptoPosition->getTotalInvestedAmount(),
 			),
-		);
+		)->setDefaultVisible(false)->setMobileVisible(false);
 
 		$grid->addColumnText(
-			'totalInvestedAmount',
+			'totalInvestedAmountInBrokerCurrency',
 			'Celková investovaná částka v měně brokera',
 			fn (CryptoPosition $cryptoPosition): string => $this->assetPriceRenderer->getGridAssetPriceValue(
 				$cryptoPosition->getTotalInvestedAmountInBrokerCurrency(),
 			),
-		);
+		)->setDefaultVisible(false)->setMobileVisible(false);
 
 		$grid->addColumnText(
 			'currentTotalAmount',
-			'Aktuální hodnota pozice',
+			'Hodnota',
 			fn (CryptoPosition $cryptoPosition): string => $this->assetPriceRenderer->getGridAssetPriceValue(
 				$cryptoPosition->getCurrentTotalAmount(),
 			),
-		);
+		)->setAlignment(ColumnAlignmentEnum::RIGHT);
 
 		$grid->addColumnText(
 			'totalFinalInvestedAmount',
@@ -157,7 +160,7 @@ class CryptoPositionGridFactory
 
 				return Datagrid::NULLABLE_PLACEHOLDER;
 			},
-		);
+		)->setDefaultVisible(false)->setMobileVisible(false);
 
 		$summaryPriceCallback = fn (CryptoPosition $cryptoPosition): PriceDiff => $this->assetPriceService->getAssetPriceDiff(
 			$this->currencyConversionFacade->getConvertedAssetPrice(
@@ -178,11 +181,11 @@ class CryptoPositionGridFactory
 			},
 			static fn (CryptoPosition $cryptoPosition): string => $summaryPriceCallback($cryptoPosition)->getTrend()->getTailwindColor(),
 			static fn (CryptoPosition $cryptoPosition): SvgIcon => $summaryPriceCallback($cryptoPosition)->getTrend()->getSvgIcon(),
-		);
+		)->setAlignment(ColumnAlignmentEnum::RIGHT);
 
 		$grid->addColumnBadge(
 			'summaryPricePercentage',
-			'Zisk/ztráta v %',
+			'Výnos',
 			TailwindColorConstant::GREEN,
 			static function (CryptoPosition $cryptoPosition) use ($summaryPriceCallback): string {
 				$priceDiff = $summaryPriceCallback($cryptoPosition);
@@ -191,7 +194,7 @@ class CryptoPositionGridFactory
 			},
 			static fn (CryptoPosition $cryptoPosition): string => $summaryPriceCallback($cryptoPosition)->getTrend()->getTailwindColor(),
 			static fn (CryptoPosition $cryptoPosition): SvgIcon => $summaryPriceCallback($cryptoPosition)->getTrend()->getSvgIcon(),
-		);
+		)->setDefaultVisible(false)->setMobileVisible(false);
 
 		$grid->addAction(
 			'edit',
@@ -228,18 +231,6 @@ class CryptoPositionGridFactory
 			TailwindColorConstant::BLUE,
 		)->setConditionCallback(
 			static fn (CryptoPosition $cryptoPosition): bool => $cryptoPosition->isPositionClosed() !== false,
-		);
-
-		$grid->setRowRender(
-			new BaseRowRenderer(
-				static function (CryptoPosition $cryptoPosition): string {
-					if ($cryptoPosition->isPositionClosed()) {
-						return 'bg-emerald-100';
-					}
-
-					return 'bg-gray-100';
-				},
-			),
 		);
 
 		return $grid;

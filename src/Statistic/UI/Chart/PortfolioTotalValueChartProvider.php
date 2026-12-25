@@ -78,7 +78,8 @@ class PortfolioTotalValueChartProvider implements ChartDataProvider
 			$allChartData[] = $chartData;
 		}
 
-		return new ChartDataSet($allChartData, tooltipSuffix: 'Kč');
+		$suffix = $this->types === [PortolioStatisticType::TOTAL_PROFIT_PERCENTAGE] ? '%' : 'Kč';
+		return new ChartDataSet($allChartData, tooltipSuffix: $suffix);
 	}
 
 	public function getIdForChart(): string

@@ -30,7 +30,7 @@ class CryptoAssetClosedPositionDetailPresenter extends BaseAdminPresenter
 	 */
 	public function renderDefault(array $ids = []): void
 	{
-		$this->template->heading = 'Detaily akciových pozic';
+		$this->template->heading = 'Zavřené kryptoměnové pozice';
 	}
 
 	protected function createComponentCryptoAssetSummaryDetailControl(): CryptoAssetListSummaryDetailControl

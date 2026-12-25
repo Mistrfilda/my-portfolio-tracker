@@ -56,9 +56,7 @@ class DashboardPresenter extends BaseAdminPresenter
 
 	protected function createComponentPortfolioStatisticTotalControl(): PortfolioStatisticTotalControl
 	{
-		$control = $this->portfolioStatisticTotalControl->create();
-		$control->renderOnlyYears();
-		return $control;
+		return $this->portfolioStatisticTotalControl->create();
 	}
 
 }

@@ -30,7 +30,8 @@ class StockAssetWatchlistGridFactory
 			new DoctrineDataSource($this->stockAssetWatchlistRepository->createQueryBuilderForCurrentAppAdmin()),
 		);
 
-		$name = $grid->addColumnText('name', 'Jméno');
+		$grid->setActionsInDropdown();
+		$name = $grid->addColumnText('name', 'Název');
 		$name->setFilterText();
 		$name->setSortable();
 
@@ -45,7 +46,7 @@ class StockAssetWatchlistGridFactory
 					$stockAssetWatchlist->getRecommendedEntryPrice() === null
 					|| $stockAssetWatchlist->getCurrency() === null
 				) {
-					return Datagrid::NULLABLE_PLACEHOLDER;
+					return '—';
 				}
 
 				return CurrencyFilter::format(
@@ -54,7 +55,7 @@ class StockAssetWatchlistGridFactory
 				);
 			},
 		);
-		$grid->addColumnDatetime('updatedAt', 'Aktualizováno')->setSortable();
+		$grid->addColumnDate('updatedAt', 'Aktualizováno')->setSortable();
 
 		$grid->addAction(
 			'edit',

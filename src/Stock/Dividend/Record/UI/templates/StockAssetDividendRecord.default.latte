@@ -1,54 +1,104 @@
+{templateType App\Stock\Dividend\Record\UI\StockAssetDividendRecordTemplate}
 {block #content}
-    {control dashboardValueControl}
-
-    <div x-data="{
-            open: true,
-            toggle() {
-                this.open = !this.open
-            }
-        }"
-    >
-
-        <div class="pb-5 border-b border-gray-200 py-6">
-            <div class="flex justify-between">
-                <div>
-                    <h2 class="text-2xl leading-6 font-medium text-gray-900">
-                        <button x-on:click="toggle()">
-                            Přehled všech dividend
-                        </button>
-                    </h2>
-                </div>
-                <div>
-                    <button x-on:click="toggle()" type="button"
-                            class="hover:bg-gray-50 flex items-center w-full text-left rounded-md p-2 gap-x-3 text-sm leading-6 font-semibold text-gray-700"
-                            aria-controls="sub-menu-1" aria-expanded="false">
-                        <svg
-                                :class="open ? 'rotate-90' : ''"
-                                class="text-gray-400 h-5 w-5 shrink-0"
-                                viewBox="0 0 20 20"
-                                fill="currentColor"
-                                aria-hidden="true"
-                        >
-                            <path fill-rule="evenodd"
-                                  d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-                                  clip-rule="evenodd"/>
-                        </svg>
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <div
-                x-show="open"
-                x-cloak="open"
-                x-transition:enter="transition-opacity ease-linear duration-300"
-                x-transition:enter-start="opacity-0"
-                x-transition:enter-end="opacity-100"
-                x-transition:leave="transition-opacity ease-linear duration-300"
-                x-transition:leave-start="opacity-100"
-                x-transition:leave-end="opacity-0"
-        >
-            {control stockAssetDividendRecordGrid}
-        </div>
-    </div>
+	{var $year = $calendar->year}
+	{var $currency = App\Currency\CurrencyEnum::CZK}
+	{var $names = [1 => 'Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec']}
+	{var $short = [1 => 'Led', 'Úno', 'Bře', 'Dub', 'Kvě', 'Čvn', 'Čvc', 'Srp', 'Zář', 'Říj', 'Lis', 'Pro']}
+	<section data-month="{$year === $now->getYear() ? $now->getMonth() : 1}" x-data="{ month: Number($el.dataset.month) }" class="overflow-hidden rounded-2xl bg-white tabular-nums shadow-sm ring-1 ring-gray-900/5">
+		<div class="p-4 sm:p-6">
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<h2 class="text-xl font-semibold tracking-tight text-gray-900">Čisté dividendy</h2>
+				<nav aria-label="Datum pro zařazení dividend" class="inline-flex rounded-lg bg-gray-100 p-1 text-xs font-semibold sm:text-sm">
+					{foreach [1 => 'Podle ex-date', 0 => 'Podle výplaty'] as $index => $label}
+						<a n:href="default, year: $year, byExDate: (bool) $index" n:attr="aria-current: $calendar->byExDate === (bool) $index ? 'page'"
+							n:class="'rounded-md px-3 py-1.5', $calendar->byExDate === (bool) $index ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-600 hover:bg-white'">{$label}</a>
+					{/foreach}
+				</nav>
+				<nav aria-label="Rok přehledu" class="flex items-center gap-1 rounded-lg bg-gray-100 p-1 text-sm font-semibold">
+					<a n:if="$year > 1900" n:href="default, byExDate: $calendar->byExDate, year: $year - 1" class="rounded-md px-3 py-1.5 text-gray-600 hover:bg-white">← {$year - 1}</a>
+					<span class="rounded-md bg-white px-3 py-1.5 text-blue-700 shadow-sm">{$year}</span>
+					<a n:if="$year <= $now->getYear()" n:href="default, byExDate: $calendar->byExDate, year: $year + 1" class="rounded-md px-3 py-1.5 text-gray-600 hover:bg-white">{$year + 1} →</a>
+				</nav>
+			</div>
+			<dl class="mt-5 grid gap-4 text-sm text-gray-500 sm:grid-cols-3 sm:divide-x sm:divide-gray-100">
+				<div>
+					<dt>{if $calendar->byExDate}Evidováno{else}Vyplaceno{/if}</dt>
+					<dd class="mt-1 text-xl font-semibold tracking-tight text-emerald-700 xl:text-2xl">{$calendar->paid|currency:$currency}</dd>
+					<dd class="mt-1 text-xs" n:if="$calendar->growth !== null">
+						{if $calendar->growth > 0}+{/if}{$calendar->growth|percentage} oproti stejnému období {$year - 1}
+					</dd>
+				</div>
+				<div class="sm:pl-5">
+					<dt>Zbývá do konce roku</dt>
+					<dd class="mt-1 text-xl font-semibold tracking-tight text-gray-900 xl:text-2xl">{$calendar->expected|currency:$currency}</dd>
+					<dd class="mt-1 text-xs">{if $hasForecast}Události a odhad{else}Bez odhadů z predikce{/if}</dd>
+				</div>
+				<div class="sm:pl-5">
+					<dt>{if $year < $now->getYear()}Celkem za rok{elseif $hasForecast}Roční výhled{else}Celkem v evidenci{/if}</dt>
+					<dd class="mt-1 text-xl font-semibold tracking-tight text-gray-900 xl:text-2xl">{$calendar->paid + $calendar->expected|currency:$currency}</dd>
+					<dd class="mt-1 text-xs"><a n:href="StockAssetDividendForecast:default" class="font-medium text-blue-700 hover:underline">Predikce a scénáře →</a></dd>
+				</div>
+			</dl>
+			<div class="mt-6 grid grid-cols-12 gap-0.5 sm:gap-2">
+				{foreach $calendar->months as $number => $period}
+					{var $total = $period['paid'] + $period['expected']}
+					<button type="button" class="min-w-0 rounded-lg py-2 text-center text-[10px] text-gray-500 hover:bg-gray-50 aria-pressed:bg-blue-50 aria-pressed:font-semibold aria-pressed:text-blue-700 sm:text-xs"
+						@click="month = {$number}" :aria-pressed="month === {$number}" aria-label="{$names[$number]} · {$total|currency:$currency}" title="{$names[$number]} · {$total|currency:$currency}">
+						<span class="hidden xl:block">{$total|number:0, ',', ' '}</span>
+						<span class="mx-auto my-2 flex h-36 w-2/3 max-w-12 flex-col justify-end overflow-hidden rounded-sm">
+							{if $calendar->maximum > 0}
+								<span class="rounded-t bg-blue-200 bg-[repeating-linear-gradient(-45deg,transparent_0_4px,#93c5fd_4px_8px)]" style="height: {ceil($period['expected'] * 100 / $calendar->maximum)}%"></span>
+								<span class="rounded-t-sm bg-blue-600" style="height: {ceil($period['paid'] * 100 / $calendar->maximum)}%"></span>
+							{/if}
+						</span>
+						{$short[$number]}
+					</button>
+				{/foreach}
+			</div>
+			<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500">
+				<span class="flex items-center gap-1.5"><span class="size-3 rounded-sm bg-blue-600"></span>{if $calendar->byExDate}Evidováno{else}Vyplaceno{/if}</span>
+				<span class="flex items-center gap-1.5"><span class="size-3 rounded-sm bg-blue-200 bg-[repeating-linear-gradient(-45deg,transparent_0_4px,#93c5fd_4px_8px)]"></span>Očekáváno</span>
+				<span class="sm:ml-auto">{if $calendar->byExDate}Včetně dividend bez data výplaty{else}Podle data výplaty{/if} · kurz k ex-date</span>
+			</div>
+			<p n:if="$calendar->unknownDate" class="mt-2 text-xs text-gray-500">Počet záznamů bez data výplaty mimo součet je {$calendar->unknownDate}. <a n:href="default, year: $year, byExDate: true" class="font-medium text-blue-700">Zahrnout podle ex-date →</a></p>
+			<p n:if="$calendar->missingRate" class="mt-2 text-xs text-amber-800">Součty nejsou úplné. Počet chybějících kurzů je {$calendar->missingRate}.</p>
+		</div>
+		<div class="border-t border-gray-100 bg-gray-50/70 px-4 py-4 sm:px-6" aria-live="polite">
+			{foreach $calendar->months as $number => $period}
+				<div x-show="month === {$number}" x-cloak>
+					<h3 class="flex flex-wrap justify-between gap-2 font-semibold text-gray-900">
+						<span>{$names[$number]} {$year}</span>
+						<span>{$period['paid'] + $period['expected']|currency:$currency}</span>
+					</h3>
+					<ul class="mt-2 divide-y divide-gray-200 text-sm">
+						{foreach $period['items'] as $item}
+							<li class="flex flex-wrap items-center justify-between gap-2 py-2">
+								<span>
+									<span class="font-medium text-gray-800">{$item['name']}</span>
+									<span class="block text-xs text-gray-500 sm:ml-2 sm:inline">
+										{if $item['date'] !== null}
+											{if $calendar->byExDate}Ex-date {elseif $item['expected']}Ohlášeno na {else}Vyplaceno {/if}{$item['date']|dateFormat}
+										{else}
+											Odhad z výchozí predikce
+										{/if}
+									</span>
+								</span>
+								<span n:class="'font-medium', $item['expected'] ? 'text-blue-700' : 'text-gray-900'">{$item['amount']|currency:$currency}</span>
+							</li>
+						{else}
+							<li class="py-2 text-gray-500">Pro tento měsíc nejsou evidované výplaty ani odhady.</li>
+						{/foreach}
+					</ul>
+				</div>
+			{/foreach}
+		</div>
+	</section>
+	<details class="mt-5 [&_th]:relative">
+		<summary class="cursor-pointer text-sm font-semibold text-blue-700">Dlouhodobý souhrn, poslední dividendy a ohlášené výplaty</summary>
+		{control dashboardValueControl}
+	</details>
+	<h2 class="mb-4 mt-6 text-lg font-semibold text-gray-900">Přehled všech dividend</h2>
+	<div class="max-xl:[&_th]:px-2 max-xl:[&_td]:px-2 max-xl:[&_td:first-child]:whitespace-normal">
+		{control stockAssetDividendRecordGrid}
+	</div>
 {/block}
