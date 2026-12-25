@@ -27,7 +27,7 @@ class StockAssetPositionDetailPresenter extends BaseAdminPresenter
 	 */
 	public function renderDefault(array $ids = []): void
 	{
-		$this->template->heading = 'Detaily akciových pozic';
+		$this->template->heading = 'Otevřené akciové pozice';
 	}
 
 	protected function createComponentStockAssetSummaryDetailControl(): StockAssetListSummaryDetailControl

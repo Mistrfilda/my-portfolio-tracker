@@ -4,16 +4,16 @@ declare(strict_types = 1);
 
 namespace App\Stock\Position\Closed\UI;
 
-use App\Asset\Price\PriceDiff;
-use App\Stock\Position\Closed\StockAssetClossedPositionDTO;
+use App\Asset\Price\SummaryPrice;
+use App\Stock\Position\Closed\StockClosedPositionOverview;
 use App\UI\Base\BaseControlTemplate;
 
 class StockAssetClosedPositionListControlTemplate extends BaseControlTemplate
 {
 
-	/** @var array<StockAssetClossedPositionDTO> */
-	public array $positions;
+	public StockClosedPositionOverview $overview;
 
-	public PriceDiff $totalPriceDiffInCzk;
+	/** @var array<string, SummaryPrice> */
+	public array $marketDividends;
 
 }

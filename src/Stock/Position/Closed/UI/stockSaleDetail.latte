@@ -1,0 +1,103 @@
+{parameters App\Stock\Position\Closed\StockClosedPositionRow $row, App\Asset\Price\SummaryPrice $marketDividend, ?int $year}
+
+{var $asset = $row->holding->getStockAsset()}
+{var $current = $asset->getAssetCurrentPrice()}
+{var $average = $row->getAveragePurchasePrice()}
+{var $brokerWithDividends = $row->holding->getTotalAmountPriceDiffInBrokerCurrencyWithDividends()}
+
+<div class="w-0 min-w-full px-3 py-4 sm:px-5">
+	<div class="mb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+		<strong class="font-semibold">{$asset->getName()} · {$row->pieces} ks</strong>
+		<span class="text-gray-600">Čisté dividendy <strong class="font-medium text-gray-900">{$row->dividendsInCzk|summaryPriceFormat}</strong>
+			{if $year === null && $row->holding->getDividendsSummary() !== null}
+				({$row->holding->getDividendsSummary()|summaryPriceFormat})
+			{elseif $year !== null}
+				za rok {$year} · mimo výsledek
+			{/if}
+		</span>
+		<a href="{plink StockAssetDetail:detail, id: $asset->getId()->toString()}" class="font-semibold text-blue-700 hover:underline md:hidden">Detail akcie</a>
+	</div>
+	<div class="overflow-x-auto rounded-lg bg-white ring-1 ring-gray-200">
+		<table class="w-full text-right text-xs whitespace-nowrap sm:text-[13px]">
+			<thead class="bg-gray-100 text-xs font-medium text-gray-600">
+				<tr class="[&>th]:px-3 [&>th]:py-2">
+					<th scope="col" class="text-left">Nákup</th>
+					<th scope="col">Prodej</th>
+					<th scope="col">Drženo dní</th>
+					<th scope="col">Ks</th>
+					<th scope="col">Nákup / ks</th>
+					<th scope="col">Prodej / ks</th>
+					<th scope="col">Prodáno za</th>
+					<th scope="col">Zisk z prodeje</th>
+					<th scope="col">Zisk v CZK</th>
+				</tr>
+			</thead>
+			<tbody class="divide-y divide-gray-100">
+				{foreach $row->sales as $sale}
+					{var $position = $sale->position}
+					{var $close = $sale->close}
+					{var $profit = $sale->getGain()}
+					<tr class="[&>td]:px-3 [&>td]:py-2">
+						<td class="text-left">{$position->getOrderDate()|datetimeFormat:'j. n. Y'}</td>
+						<td>{$close->getDate()|datetimeFormat:'j. n. Y'}</td>
+						<td>{$sale->getHoldingDays()}</td>
+						<td>{$position->getOrderPiecesCount()}</td>
+						<td>{$position->getPricePerPiece()|assetPriceFormat}</td>
+						<td>{$close->getClosePricePerPiece()|assetPriceFormat}</td>
+						<td>{$sale->proceeds|assetPriceFormat}</td>
+						<td n:class="$profit >= 0 ? 'text-emerald-700' : 'text-red-700'">{$profit|currency:$position->getCurrency()}</td>
+						<td n:class="'font-medium', $sale->getGainInCzk() >= 0 ? 'text-emerald-700' : 'text-red-700'">{$sale->getGainInCzk()|currency:App\Currency\CurrencyEnum::CZK}</td>
+					</tr>
+				{/foreach}
+			</tbody>
+		</table>
+	</div>
+	<div class="mt-4 grid gap-3 text-xs sm:text-[13px] xl:grid-cols-[3fr_2fr] xl:gap-6">
+		<div class="overflow-x-auto">
+			<table class="w-full text-right whitespace-nowrap">
+				<thead class="text-xs text-gray-600">
+					<tr class="[&>th]:py-1 [&>th]:pr-3">
+						<th scope="col" class="text-left">Souhrn obchodů</th>
+						<th scope="col">Nákup</th>
+						<th scope="col">Prodej</th>
+						<th scope="col">Zisk z prodeje</th>
+						<th scope="col">Výnos</th>
+					</tr>
+				</thead>
+				<tbody>
+					{include summary, name: 'Měna akcie', cost: $row->cost, proceeds: $row->proceeds, gain: $row->gain}
+					{include summary, name: 'Měna brokera', cost: $row->brokerCost, proceeds: $row->brokerProceeds, gain: $row->brokerGain}
+					{include summary, name: 'Přepočet do CZK', cost: $row->costInCzk, proceeds: $row->proceedsInCzk, gain: $row->gainInCzk}
+				</tbody>
+			</table>
+			<p n:if="$year === null && $brokerWithDividends !== null" class="mt-1 text-gray-600">
+				Včetně dividend v měně brokera
+				<strong class="text-gray-900">{$brokerWithDividends->getPriceDifference()|currency:$brokerWithDividends->getCurrencyEnum()}
+					{if $row->brokerCost->getPrice() > 0}({$brokerWithDividends->getPercentageDifference()|percentage}){/if}
+				</strong>
+			</p>
+		</div>
+		<div class="space-y-1 border-t border-gray-200 pt-3 leading-5 text-gray-600 xl:border-t-0 xl:border-l xl:pt-1 xl:pl-5">
+			<p>Poslední cena <strong class="text-gray-900">{$current|assetPriceFormat}</strong>
+				<span n:if="$asset->getPriceDownloadedAt() !== null">· {$asset->getPriceDownloadedAt()|datetimeFormat:'j. n. Y H:i'}</span>
+			</p>
+			<p>Průměrný nákup <strong class="text-gray-900">{$average|currency:$asset->getCurrency()}</strong></p>
+			<p>Dividendy za 365 dní na akcii <strong class="text-gray-900">{$marketDividend|summaryPriceFormat}</strong></p>
+			<p>Výnos z poslední ceny
+				<strong class="text-gray-900">{if $current->getPrice() > 0}{$marketDividend->getPrice()|ruleOfThree:$current->getPrice()|percentage}{else}—{/if}</strong>
+				· z nákupu
+				<strong class="text-gray-900">{if $average > 0}{$marketDividend->getPrice()|ruleOfThree:$average|percentage}{else}—{/if}</strong>
+			</p>
+		</div>
+	</div>
+</div>
+
+{define summary, string $name, App\Asset\Price\SummaryPrice $cost, App\Asset\Price\SummaryPrice $proceeds, App\Asset\Price\PriceDiff $gain}
+	<tr class="[&>*]:py-1 [&>*]:pr-3">
+		<th scope="row" class="text-left font-medium text-gray-600">{$name}</th>
+		<td>{$cost|summaryPriceFormat}</td>
+		<td>{$proceeds|summaryPriceFormat}</td>
+		<td n:class="$gain->getPriceDifference() >= 0 ? 'text-emerald-700' : 'text-red-700'">{$gain->getPriceDifference()|currency:$gain->getCurrencyEnum()}</td>
+		<td>{if $cost->getPrice() > 0}{$gain->getPercentageDifference()|percentage}{else}—{/if}</td>
+	</tr>
+{/define}

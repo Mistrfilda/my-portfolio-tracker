@@ -1,137 +1,191 @@
 {templateType App\Stock\Position\Closed\UI\StockAssetClosedPositionListControlTemplate}
 
-<div class="mt-6">
-	{* Summary cards *}
-	<div class="mb-6 overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-200">
-		<div class="px-5 py-4 bg-gray-50 border-b border-gray-200">
-			<h1 class="text-xl font-semibold text-gray-900">Zavřené akciové pozice</h1>
-		</div>
-		<div class="px-5 py-4">
-			<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-				<div class="bg-white rounded-lg border border-gray-200 p-4">
-					<div class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Počet akcií</div>
-					<div class="text-2xl font-bold text-gray-900">{count($positions)}</div>
-				</div>
-				<div class="bg-white rounded-lg border-2 border-{$totalPriceDiffInCzk->getTrend()->getTailwindColor()}-200 p-4">
-					<div class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Celkový zisk/ztráta CZK</div>
-					<div class="flex items-center gap-2">
-						{renderSvg $totalPriceDiffInCzk->getTrend()->getSvgIcon()->value, ['class' => 'h-5 w-5 text-' . $totalPriceDiffInCzk->getTrend()->getTailwindColor() . '-600']}
-						<span class="text-2xl font-bold text-{$totalPriceDiffInCzk->getTrend()->getTailwindColor()}-700">
-							{$totalPriceDiffInCzk->getPriceDifference()|currency:$totalPriceDiffInCzk->getCurrencyEnum()}
+{var $year = $overview->year}
+{var $historical = $overview->historical}
+{var $count = count($overview->rows)}
+{var $result = $overview->result->getPriceDifference()}
+{var $salesGain = $overview->salesGain->getPriceDifference()}
+
+<div class="mt-6 space-y-6 tabular-nums">
+	<section aria-label="Souhrn výsledků" class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-200">
+		<dl class="grid grid-cols-2 gap-px bg-gray-200 xl:grid-cols-4 max-sm:[&_dt]:text-xs max-sm:[&_dt+dd]:text-[clamp(0.875rem,4.3vw,1.25rem)]">
+			<div class="bg-white p-3 sm:p-5">
+				<dt class="text-sm font-medium text-gray-600">{$year === null ? 'Celkem s dividendami' : 'Výsledek za ' . $year}</dt>
+				<dd n:class="'mt-1 text-lg font-bold tracking-tight sm:text-2xl', $result > 0 ? 'text-emerald-700' : ($result < 0 ? 'text-red-700' : 'text-gray-900')">
+					{include signed, amount: $result}
+				</dd>
+				<dd class="mt-1.5 text-xs text-gray-600 sm:text-sm">
+					{if $overview->cost->getPrice() > 0}
+						<span n:class="'rounded-md px-2 py-1 font-semibold', $result >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'">
+							{if $result > 0}+{/if}{$overview->result->getPercentageDifference()|percentage}
 						</span>
-					</div>
-				</div>
-				<div class="bg-white rounded-lg border-2 border-{$totalPriceDiffInCzk->getTrend()->getTailwindColor()}-200 p-4">
-					<div class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Celkový zisk/ztráta %</div>
-					<div class="flex items-center gap-2">
-						{renderSvg $totalPriceDiffInCzk->getTrend()->getSvgIcon()->value, ['class' => 'h-5 w-5 text-' . $totalPriceDiffInCzk->getTrend()->getTailwindColor() . '-600']}
-						<span class="text-2xl font-bold text-{$totalPriceDiffInCzk->getTrend()->getTailwindColor()}-700">
-							{$totalPriceDiffInCzk->getPercentageDifference()|percentage}
-						</span>
-					</div>
-				</div>
-			</div>
-		</div>
-	</div>
-
-	{* Position cards *}
-	<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-		{foreach $positions as $position}
-			{var $brokerDiff = $position->getTotalAmountPriceDiffInBrokerCurrency()}
-			{var $brokerDiffWithDiv = $position->getTotalAmountPriceDiffInBrokerCurrencyWithDividends()}
-			{var $czkDiff = $position->getTotalAmountPriceDiffInCzk()}
-			{var $czkDiffWithDiv = $position->getTotalAmountPriceDiffInCzkWithDividends()}
-			{var $trend = $brokerDiff->getTrend()}
-
-			<div class="bg-white rounded-xl shadow-sm ring-1 ring-gray-200 overflow-hidden hover:shadow-md transition-shadow">
-				{* Card header *}
-				<div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-					<div>
-						<h3 class="text-sm font-semibold text-gray-900">{$position->getStockAsset()->getName()}</h3>
-						<span class="text-xs text-gray-500">{count($position->getPositions())} {count($position->getPositions()) === 1 ? 'pozice' : 'pozic'}</span>
-					</div>
-					<span class="inline-flex items-center gap-x-1 rounded-full bg-{$trend->getTailwindColor()}-50 px-2.5 py-1 text-sm font-semibold text-{$trend->getTailwindColor()}-700 ring-1 ring-inset ring-{$trend->getTailwindColor()}-600/20">
-						{renderSvg $trend->getSvgIcon()->value, ['class' => 'h-4 w-4']}
-						{$brokerDiff->getPercentageDifference()|percentage}
-					</span>
-				</div>
-
-				{* Card body *}
-				<div class="px-4 py-3 space-y-3">
-					{* Broker currency section *}
-					<div>
-						<div class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1.5">Měna brokera</div>
-						<div class="grid grid-cols-2 gap-2 text-sm">
-							<div>
-								<span class="text-gray-500">Nákup:</span>
-								<span class="font-medium text-gray-900 ml-1">{$position->getTotalInvestedAmountInBrokerCurrency()|summaryPriceFormat}</span>
-							</div>
-							<div>
-								<span class="text-gray-500">Prodej:</span>
-								<span class="font-medium text-gray-900 ml-1">{$position->getTotalAmountInBrokerCurrency()|summaryPriceFormat}</span>
-							</div>
-						</div>
-						<div class="mt-1.5">
-							<span class="inline-flex items-center gap-x-1 rounded-md bg-{$trend->getTailwindColor()}-50 px-2 py-0.5 text-xs font-medium text-{$trend->getTailwindColor()}-700 ring-1 ring-inset ring-{$trend->getTailwindColor()}-600/20">
-								{renderSvg $trend->getSvgIcon()->value, ['class' => 'h-3 w-3']}
-								{$brokerDiff->getPriceDifference()|currency:$brokerDiff->getCurrencyEnum()}
-								({$brokerDiff->getPercentageDifference()|percentage})
-							</span>
-						</div>
-					</div>
-
-					{* Dividends *}
-					{if $position->getDividendsSummary() !== null}
-						<div class="border-t border-gray-100 pt-2">
-							<div class="flex items-center justify-between">
-								<span class="text-xs font-medium text-gray-500 uppercase tracking-wider">Dividendy</span>
-								<span class="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-700/10">
-									{$position->getDividendsSummary()|summaryPriceFormat}
-								</span>
-							</div>
-							{if $brokerDiffWithDiv !== null}
-								<div class="mt-1.5">
-									<span class="text-xs text-gray-500">Zisk/ztráta + div.:</span>
-									<span class="inline-flex items-center gap-x-1 ml-1 rounded-md bg-{$brokerDiffWithDiv->getTrend()->getTailwindColor()}-50 px-2 py-0.5 text-xs font-medium text-{$brokerDiffWithDiv->getTrend()->getTailwindColor()}-700 ring-1 ring-inset ring-{$brokerDiffWithDiv->getTrend()->getTailwindColor()}-600/20">
-										{renderSvg $brokerDiffWithDiv->getTrend()->getSvgIcon()->value, ['class' => 'h-3 w-3']}
-										{$brokerDiffWithDiv->getPriceDifference()|currency:$brokerDiffWithDiv->getCurrencyEnum()}
-										({$brokerDiffWithDiv->getPercentageDifference()|percentage})
-									</span>
-								</div>
-							{/if}
-						</div>
+						<span class="sr-only sm:not-sr-only sm:ml-1">z investice</span>
+					{else}
+						Výnos —
 					{/if}
-
-					{* CZK section *}
-					<div class="border-t border-gray-100 pt-2">
-						<div class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1.5">CZK</div>
-						<div class="grid grid-cols-2 gap-2 text-sm">
-							<div>
-								<span class="text-gray-500">Nákup:</span>
-								<span class="font-medium text-gray-900 ml-1">{$position->getTotalInvestedAmountInBrokerCurrencyInCzk()|summaryPriceFormat}</span>
-							</div>
-							<div>
-								<span class="text-gray-500">Prodej:</span>
-								<span class="font-medium text-gray-900 ml-1">{$position->getTotalAmountInBrokerCurrencyInCzk()|summaryPriceFormat}</span>
-							</div>
-						</div>
-						<div class="mt-1.5 flex flex-wrap items-center gap-2">
-							<span class="inline-flex items-center gap-x-1 rounded-md bg-{$czkDiff->getTrend()->getTailwindColor()}-50 px-2 py-0.5 text-xs font-medium text-{$czkDiff->getTrend()->getTailwindColor()}-700 ring-1 ring-inset ring-{$czkDiff->getTrend()->getTailwindColor()}-600/20">
-								{renderSvg $czkDiff->getTrend()->getSvgIcon()->value, ['class' => 'h-3 w-3']}
-								{$czkDiff->getPriceDifference()|currency:$czkDiff->getCurrencyEnum()}
-								({$czkDiff->getPercentageDifference()|percentage})
+				</dd>
+			</div>
+			<div class="bg-white p-3 sm:p-5">
+				<dt class="text-sm font-medium text-gray-600">{$year === null ? 'Výsledek prodejů' : 'Hodnota prodejů'}</dt>
+				<dd n:class="'mt-1 text-lg font-bold tracking-tight sm:text-2xl', $year !== null || $salesGain == 0 ? 'text-gray-900' : ($salesGain > 0 ? 'text-emerald-700' : 'text-red-700')">
+					{if $year === null}
+						{include signed, amount: $salesGain}
+					{else}
+						{$overview->proceeds|summaryPriceFormat}
+					{/if}
+				</dd>
+				<dd class="mt-1.5 text-xs text-gray-600 sm:text-sm">Zavřených pozic <strong class="text-gray-900">{$overview->cost->getCounter()}</strong></dd>
+			</div>
+			<div class="bg-white p-3 sm:p-5">
+				<dt class="text-sm font-medium text-gray-600">Čisté dividendy</dt>
+				<dd class="mt-1 text-lg font-bold tracking-tight text-gray-900 sm:text-2xl">{$overview->dividends|summaryPriceFormat}</dd>
+				<dd class="mt-1.5 text-xs text-gray-600 sm:text-sm">{$year === null ? 'Za celé období' : 'V roce ' . $year . ' · zvlášť'}</dd>
+			</div>
+			<div class="bg-white p-3 sm:p-5">
+				<dt class="text-sm font-medium text-gray-600">Ziskové tituly</dt>
+				<dd class="mt-1 flex flex-wrap items-baseline gap-x-2 text-lg font-bold tracking-tight text-gray-900 sm:text-2xl">
+					{$overview->profitable} z {$count}
+					<span n:if="$count" class="text-sm font-semibold tracking-normal text-blue-700">{$overview->profitable|ruleOfThree:$count|percentage}</span>
+				</dd>
+				<dd class="mt-1.5 text-xs text-gray-600 sm:text-sm">
+					{if $year === null}Bez dividend {$overview->profitableWithoutDividends} z {$count}{else}Podle výsledku prodeje{/if}
+				</dd>
+			</div>
+		</dl>
+		<div class="grid gap-5 border-t border-gray-200 p-4 sm:p-5 lg:grid-cols-2 lg:gap-8">
+			<div>
+				<div class="mb-2 flex items-center justify-between gap-2">
+					<h2 class="text-sm font-semibold text-gray-900">Zisk z prodejů podle roku</h2>
+					<a href="{plink StockAssetClosedPositionDetail:default, historical: $historical}" n:attr="aria-current: $year === null ? 'page'"
+						n:class="'shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100', $year === null ? 'bg-blue-50'">Všechny roky</a>
+				</div>
+				<div class="max-h-44 overflow-y-auto">
+					{foreach $overview->yearlyGains as $saleYear => $gain}
+						<a href="{plink StockAssetClosedPositionDetail:default, year: $saleYear, historical: $historical}"
+							n:attr="aria-current: $year === $saleYear ? 'page'"
+							n:class="'grid grid-cols-[auto_1fr_8rem] items-center gap-3 rounded-md px-2 py-1 text-[13px] font-medium hover:bg-blue-50', $year === $saleYear ? 'bg-blue-50 ring-1 ring-inset ring-blue-200'">
+							<span class="font-semibold text-blue-700">{$saleYear}</span>
+							<span class="relative h-4 before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-gray-300" aria-hidden="true">
+								<span n:if="$gain != 0" style="width: {round(abs($gain) * 50 / $overview->chartMaximum)}%"
+									n:class="'absolute inset-y-1 min-w-px', $gain > 0 ? 'left-1/2 rounded-r bg-emerald-500' : 'right-1/2 rounded-l bg-red-500'"></span>
 							</span>
-							{if $czkDiffWithDiv !== null}
-								<span class="text-xs text-gray-400">|</span>
-								<span class="inline-flex items-center gap-x-1 rounded-md bg-{$czkDiffWithDiv->getTrend()->getTailwindColor()}-50 px-2 py-0.5 text-xs font-medium text-{$czkDiffWithDiv->getTrend()->getTailwindColor()}-700 ring-1 ring-inset ring-{$czkDiffWithDiv->getTrend()->getTailwindColor()}-600/20">
-									{renderSvg $czkDiffWithDiv->getTrend()->getSvgIcon()->value, ['class' => 'h-3 w-3']}
-									+ div. {$czkDiffWithDiv->getPriceDifference()|currency:$czkDiffWithDiv->getCurrencyEnum()}
-								</span>
-							{/if}
-						</div>
-					</div>
+							<span n:class="'text-right', $gain >= 0 ? 'text-emerald-700' : 'text-red-700'">{include signed, amount: $gain}</span>
+						</a>
+					{/foreach}
 				</div>
 			</div>
-		{/foreach}
-	</div>
+			<div class="lg:border-l lg:border-gray-200 lg:pl-8">
+				<h2 class="mb-2 text-sm font-semibold text-gray-900">Přepočet obchodů do CZK</h2>
+				<div class="inline-flex max-w-full items-stretch rounded-lg bg-gray-100 p-1 text-center text-xs font-medium text-gray-600 sm:text-sm">
+					{foreach ['Kurz při prodeji', 'Kurz při nákupu a prodeji'] as $method => $label}
+						<a href="{plink StockAssetClosedPositionDetail:default, year: $year, historical: (bool) $method}"
+							n:attr="aria-current: $historical === (bool) $method ? 'page'"
+							n:class="'flex items-center rounded-md px-3 py-1.5 hover:text-blue-700', $historical === (bool) $method ? 'bg-white text-blue-700 shadow-sm'">{$label}</a>
+					{/foreach}
+				</div>
+				<p class="mt-3 text-xs leading-5 text-gray-600 sm:text-[13px]">
+					{if $historical}Pro nákup i prodej používáme nejbližší dostupný kurz ke dni daného obchodu.{else}Nákup i prodej přepočítáváme kurzem při prodeji, stejně jako na dashboardu.{/if}
+					{if $year === null}
+						Celkový výsledek zahrnuje dividendy za celý titul, včetně případných otevřených pozic.
+					{else}
+						Dividendy prodaných titulů za rok {$year} jsou mimo výsledek. Počítáme je podle data výplaty, případně ex-date.
+					{/if}
+				</p>
+			</div>
+		</div>
+	</section>
+
+	<section x-data="positionTable('closed', 5)" x-init="table = $el.querySelector('table')">
+		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+			<h2 class="flex items-center gap-2 text-lg font-semibold text-gray-900">
+				Výsledek podle titulu{if $year !== null} · {$year}{/if}
+				<span class="rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-600" aria-live="polite">
+					<span x-text="count">{$count}</span> z {$count}
+				</span>
+			</h2>
+			<div class="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+				<label class="relative min-w-0 flex-1">
+					<span class="sr-only">Hledat společnost nebo ticker</span>
+					{renderSvg App\UI\Icon\SvgIcon::MAGNIFYING_GLASS->value, ['class' => 'pointer-events-none absolute top-3 left-3 size-4 text-gray-400']}
+					<input type="search" x-model="query" placeholder="Název / ticker" class="h-10 w-full rounded-lg border-gray-300 pl-9 text-sm shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:w-56">
+				</label>
+				<select x-model="outcome" aria-label="Filtrovat podle výsledku" class="h-10 rounded-lg border-gray-300 text-sm shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:w-36">
+					<option value="">Všechny</option>
+					<option value="profit">Ziskové</option>
+					<option value="loss">Ztrátové</option>
+					<option value="flat">Na nule</option>
+				</select>
+			</div>
+		</div>
+		<div class="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-gray-200">
+			<table class="w-full border-separate border-spacing-0 text-right text-xs text-gray-900 sm:text-sm">
+				<thead class="bg-gray-50 text-xs font-semibold text-gray-700">
+					<tr>
+						{var $labels = ['Společnost', 'Pozice', 'Poslední prodej', 'Z prodeje', $year === null ? 'Dividendy' : 'Dividendy zvlášť', $year === null ? 'Celkem' : 'Z prodeje', $year === null ? 'Výnos vč. div.' : 'Výnos']}
+						{foreach $labels as $index => $label}
+							<th scope="col" x-bind:aria-sort="sortOrder({$index})"
+								n:class="'border-b border-gray-200 px-2 py-2 sm:px-3', $index === 0 ? 'pl-3 text-left sm:pl-5', in_array($index, [1, 2, 4], true) ? 'hidden md:table-cell', $index === 3 ? ($year === null ? 'hidden md:table-cell' : 'hidden')">
+								{include '../../UI/templates/positionSort.latte', index: $index, label: $label, title: $label}
+							</th>
+						{/foreach}
+						<th scope="col" class="hidden border-b border-gray-200 md:table-cell"><span class="sr-only">Akce</span></th>
+					</tr>
+				</thead>
+				{foreach $overview->rows as $row}
+					{var $asset = $row->holding->getStockAsset()}
+					{var $id = $asset->getId()->toString()}
+					{var $saleGain = $row->gainInCzk->getPriceDifference()}
+					{var $net = round($row->result->getPriceDifference(), 2)}
+					{var $return = $row->getReturnPercentage()}
+					<tbody x-data="{ expanded: false }" data-search="{$asset->getName()} {$asset->getTicker()}" x-show="matches($el)"
+						data-outcome="{$net > 0 ? 'profit' : ($net < 0 ? 'loss' : 'flat')}">
+						<tr class="group hover:bg-blue-50/50 [&>td]:border-b [&>td]:border-gray-100 [&>td]:px-2 [&>td]:py-3 sm:[&>td]:px-3"
+							x-bind:class="{ 'bg-blue-50': expanded }">
+							<td data-sort="{$asset->getName()}" class="text-left">
+								<button type="button" class="flex w-full cursor-pointer items-center gap-1 pl-1 text-left hover:text-blue-700 sm:gap-2 sm:pl-2"
+									x-on:click="expanded = !expanded" x-bind:aria-expanded="expanded" aria-controls="sales-{$id}">
+									<span class="shrink-0 text-blue-700 transition-transform" x-bind:class="expanded ? '' : '-rotate-90'">
+										{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4']}
+									</span>
+									<span>
+										<span class="block font-semibold">{$asset->getName()}</span>
+										<span class="block text-xs text-gray-500">{$asset->getTicker()} · {$asset->getExchange()->format()}</span>
+									</span>
+								</button>
+							</td>
+							<td data-sort="{count($row->sales)}" class="hidden md:table-cell">{count($row->sales)}</td>
+							<td data-sort="{$row->lastSale->getTimestamp()}" class="hidden whitespace-nowrap text-gray-600 md:table-cell">{$row->lastSale|datetimeFormat:'j. n. Y'}</td>
+							<td data-sort="{$saleGain}" n:class="'hidden whitespace-nowrap', $year === null ? 'md:table-cell', $saleGain >= 0 ? 'text-emerald-700' : 'text-red-700'">{include signed, amount: $saleGain}</td>
+							<td data-sort="{$row->dividendsInCzk->getPrice()}" class="hidden whitespace-nowrap text-gray-700 md:table-cell">{$row->dividendsInCzk|summaryPriceFormat}</td>
+							<td data-sort="{$net}" n:class="'font-semibold whitespace-nowrap', $net > 0 ? 'text-emerald-700' : ($net < 0 ? 'text-red-700' : 'text-gray-700')">{include signed, amount: $net}</td>
+							<td n:attr="data-sort: $return" class="whitespace-nowrap">
+								{if $return !== null}
+									<span n:class="'inline-block rounded-md px-1.5 py-1 text-xs font-semibold', $net > 0 ? 'bg-emerald-50 text-emerald-700' : ($net < 0 ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-700')">
+										{if $return > 0}+{/if}{$return|percentage}
+									</span>
+								{else}
+									<span title="Nulová nákupní cena">—</span>
+								{/if}
+							</td>
+							<td class="hidden md:table-cell">
+								<a href="{plink StockAssetDetail:detail, id: $id}" class="pr-2 font-semibold text-blue-700 hover:underline">Detail</a>
+							</td>
+						</tr>
+						<tr id="sales-{$id}" x-show="expanded" x-cloak>
+							<td colspan="8" class="border-b border-blue-100 bg-slate-50 p-0 text-left">
+								{include 'stockSaleDetail.latte', row: $row, marketDividend: $marketDividends[$id], year: $year}
+							</td>
+						</tr>
+					</tbody>
+				{/foreach}
+			</table>
+			<p x-cloak x-show="!count" class="p-6 text-center text-sm text-gray-500">
+				{if !$count}V tomto období nejsou žádné zavřené pozice.{else}Žádný titul neodpovídá filtru.{/if}
+			</p>
+		</div>
+	</section>
 </div>
+
+{define signed, float $amount}
+	{if $amount > 0}+{/if}{$amount|currency:App\Currency\CurrencyEnum::CZK}
+{/define}

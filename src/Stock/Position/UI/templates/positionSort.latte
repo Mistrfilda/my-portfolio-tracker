@@ -1,0 +1,8 @@
+{parameters int $index, string $label, string $title}
+<button type="button" class="inline-flex cursor-pointer items-center gap-0.5 rounded py-1 hover:text-blue-700 focus-visible:outline-blue-600"
+	title="{$title}" aria-label="Řadit podle sloupce {$title}" x-on:click="sort({$index})">
+	{$label}
+	<span x-cloak x-show="column === {$index}" x-bind:class="{ 'rotate-180': !descending }" class="shrink-0 text-blue-700">
+		{renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN->value, ['class' => 'size-3.5']}
+	</span>
+</button>

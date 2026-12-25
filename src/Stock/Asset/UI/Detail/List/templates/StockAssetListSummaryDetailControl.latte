@@ -1,176 +1,143 @@
 {templateType App\Stock\Asset\UI\Detail\List\StockAssetListSummaryDetailControlTemplate}
 
-<div
-        class="mt-8"
-        x-data="{
-        open: false,
-        hiddenColumns: [],
-        toggleDropdown() {
-            this.open = !this.open
-        },
-        closeDropdown() {
-            this.open = false
-        },
-        toggleColumn(value) {
-            if (this.hiddenColumns.includes(value)) {
-                this.hiddenColumns = this.hiddenColumns.filter(v => v !== value)
-            } else {
-                this.hiddenColumns.push(value)
-            }
-        },
-        isHidden(value) {
-            return this.hiddenColumns.includes(value)
-        }
-    }"
->
-    {* Column visibility dropdown *}
-    <div class="mb-4 relative inline-block" x-on:keydown.escape.prevent.stop="closeDropdown()">
-        <button
-                x-on:click="toggleDropdown()"
-                type="button"
-                class="inline-flex items-center gap-x-2 rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-            Sloupce
-            <svg class="h-5 w-5 text-gray-400 transition-transform" :class="open && 'rotate-180'" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/>
-            </svg>
-        </button>
+{var $total = ($totalInvestedAmountInCzk|currency:App\Currency\CurrencyEnum::CZK)}
+{var $labels = ['Společnost', 'Burza', 'Cena / ks', 'Ks', 'Hodnota CZK', 'Váha', 'Z dnešní ceny', 'Z nákupu', 'Procenta', 'Částka']}
+{var $yieldBands = [
+	['label' => 'Velmi nízký', 'class' => 'bg-amber-100 text-amber-900 font-semibold'],
+	['label' => 'Nižší', 'class' => 'bg-amber-50 text-amber-800 font-semibold'],
+	['label' => 'Střední', 'class' => 'bg-blue-100/80 text-blue-800 font-semibold'],
+	['label' => 'Vyšší', 'class' => 'bg-emerald-100 text-emerald-800 font-semibold'],
+	['label' => 'Velmi vysoký', 'class' => 'bg-emerald-200 text-emerald-900 font-bold'],
+]}
+<div x-data="positionTable('open', 4)" x-init="table = $el.querySelector('table')" class="mt-6">
+	<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+		<div class="flex w-full items-center gap-2 sm:w-auto">
+			<label class="relative min-w-0 flex-1">
+				<span class="sr-only">Hledat společnost nebo ticker</span>
+				{renderSvg App\UI\Icon\SvgIcon::MAGNIFYING_GLASS->value, ['class' => 'pointer-events-none absolute top-3 left-3 size-4 text-gray-400']}
+				<input type="search" x-model="query" placeholder="Název / ticker" class="h-10 w-full rounded-lg border-gray-300 pl-9 text-sm shadow-xs focus:border-blue-500 focus:ring-blue-500 sm:w-60">
+			</label>
+			<div class="relative" x-on:click.outside="menuOpen = false" x-on:keydown.escape="menuOpen = false; $refs.columns.focus()">
+				<button type="button" x-ref="columns" x-on:click="menuOpen = !menuOpen" x-bind:aria-expanded="menuOpen" aria-controls="position-columns"
+					class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-white px-3 text-sm font-medium text-gray-800 shadow-xs ring-1 ring-gray-300 hover:bg-gray-50">
+					Sloupce
+					<span class="rounded bg-gray-100 px-1.5 text-xs text-gray-600" x-text="10 - hiddenColumns.length">10</span>
+					{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 text-gray-500']}
+				</button>
+				<div id="position-columns" x-show="menuOpen" x-cloak class="absolute right-0 z-30 mt-2 max-h-[70vh] w-72 max-w-[calc(100vw-2rem)] overflow-auto rounded-xl bg-white p-2 shadow-lg ring-1 ring-gray-200 sm:left-0">
+					<label n:foreach="$fields as $index => $field" class="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm text-gray-700 hover:bg-gray-50">
+						<input type="checkbox" x-bind:checked="visible({$index})" x-on:change="toggleColumn({$index})" class="rounded border-gray-300 text-blue-600">
+						{$field}
+					</label>
+					<button type="button" x-on:click="saveColumns([])" class="mt-1 w-full cursor-pointer rounded-lg bg-blue-50 p-2 text-sm font-medium text-blue-700 hover:bg-blue-100">Obnovit všechny sloupce</button>
+					<label class="mt-2 flex cursor-pointer items-center gap-3 border-t border-gray-200 px-2 pt-3 pb-2 text-sm text-gray-700">
+						<input type="checkbox" x-bind:checked="yieldColors" x-on:change="toggleYieldColors()" class="rounded border-gray-300 text-blue-600">
+						Barvy dividendových výnosů
+					</label>
+				</div>
+			</div>
+		</div>
+		<div x-cloak x-show="yieldColors && (visible(6) || visible(7))" class="hidden items-center gap-2 text-xs text-gray-600 xl:flex"
+			title="Porovnání kladných výnosů v obou sloupcích napříč všemi otevřenými pozicemi">
+			Nižší výnos
+			<span class="flex gap-0.5 overflow-hidden rounded" aria-hidden="true">
+				<span n:foreach="$yieldBands as $band" class="h-3 w-4 {$band['class']}"></span>
+			</span>
+			Vyšší výnos
+		</div>
+		<div class="flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm text-gray-600 sm:w-auto">
+			<span class="whitespace-nowrap" aria-live="polite">Zobrazeno <span x-text="count">{count($sortedStockAssetsPositionsDTOs)}</span> z {count($sortedStockAssetsPositionsDTOs)}</span>
+			<span>Celkem <strong class="ml-1 whitespace-nowrap text-base tabular-nums text-gray-900">{$total}</strong></span>
+		</div>
+	</div>
 
-        <div
-                x-show="open"
-                x-transition:enter="transition ease-out duration-100"
-                x-transition:enter-start="opacity-0 scale-95"
-                x-transition:enter-end="opacity-100 scale-100"
-                x-transition:leave="transition ease-in duration-75"
-                x-transition:leave-start="opacity-100 scale-100"
-                x-transition:leave-end="opacity-0 scale-95"
-                x-on:click.outside="closeDropdown()"
-                class="absolute left-0 z-10 mt-2 w-56 origin-top-left rounded-lg bg-white shadow-lg ring-1 ring-black/5 focus:outline-none"
-                style="display: none;"
-        >
-            <div class="py-1">
-                {foreach $fields as $key => $field}
-                    {var $columnIndex = $iterator->counter0}
-                    <button
-                            type="button"
-                            x-on:click="toggleColumn({$columnIndex})"
-                            class="flex w-full items-center gap-x-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                            :class="isHidden({$columnIndex}) && 'bg-gray-50'"
-                    >
-                        <span class="w-5 h-5 flex-shrink-0" :class="isHidden({$columnIndex}) ? 'text-gray-400' : 'text-blue-600'">
-                            <template x-if="!isHidden({$columnIndex})">
-                                {renderSvg App\UI\Icon\SvgIcon::EYE->value, ['class' => 'h-5 w-5']}
-                            </template>
-                            <template x-if="isHidden({$columnIndex})">
-                                {renderSvg App\UI\Icon\SvgIcon::EYE_CLOSED->value, ['class' => 'h-5 w-5']}
-                            </template>
-                        </span>
-                        <span class="truncate">{$field}</span>
-                    </button>
-                {/foreach}
-            </div>
-        </div>
-    </div>
-
-    <div class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-200">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
-                <tr>
-                    {foreach $fields as $key => $field}
-                        {var $columnIndex = $iterator->counter0}
-                        <th
-                                scope="col"
-                                class="px-2 py-2.5 text-center text-sm font-semibold text-gray-900"
-                                x-show="!isHidden({$columnIndex})"
-                        >
-                            {$field}
-                        </th>
-                    {/foreach}
-                    <th scope="col" class="relative px-2 py-2.5">
-                        <span class="sr-only">Akce</span>
-                    </th>
-                </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200">
-                {foreach $sortedStockAssetsPositionsDTOs as $stockPositionDTO}
-                    {var $lastDaysDividendDetailDTO = $lastDaysDividendDetailDTOs[$stockPositionDTO->getStockAsset()->getId()->toString()]}
-                    <tr class="hover:bg-gray-50 transition-colors">
-                        <td class="whitespace-nowrap px-2 py-2 text-sm font-medium text-gray-900 text-center" x-show="!isHidden(0)">
-                            <a href="#{$stockPositionDTO->getHtmlTarget()}" class="hover:text-blue-600 transition-colors">
-                                {$stockPositionDTO->getStockAsset()->getName()}
-                            </a>
-                        </td>
-                        <td class="whitespace-nowrap px-2 py-2 text-sm font-medium text-gray-900 text-center" x-show="!isHidden(1)">
-                            {$stockPositionDTO->getStockAsset()->getExchange()->format()}
-                        </td>
-                        <td class="whitespace-nowrap px-2 py-2 text-sm text-center" x-show="!isHidden(2)">
-                                <span class="inline-flex items-center rounded-md bg-gray-100 px-2 py-0.5 text-sm font-medium text-gray-700">
-                                    {$stockPositionDTO->getStockAsset()->getAssetCurrentPrice()|assetPriceFormat}
-                                </span>
-                        </td>
-                        {if $assetDetailControlEnum === App\Stock\Asset\UI\Detail\List\StockAssetListDetailControlEnum::OPEN_POSITIONS}
-                            <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-900 text-center" x-show="!isHidden(3)">
-                                {$stockPositionDTO->getPiecesCount()}
-                            </td>
-                            <td class="whitespace-nowrap px-2 py-2 text-sm text-gray-900 text-center" x-show="!isHidden(4)">
-                                {$stockPositionDTO->getCurrentPriceInCzk()|summaryPriceFormat}
-                            </td>
-                            <td class="whitespace-nowrap px-2 py-2 text-center" x-show="!isHidden(5)">
-                                    <span class="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-sm font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">
-                                        {if $assetDetailControlEnum === App\Stock\Asset\UI\Detail\List\StockAssetListDetailControlEnum::CLOSED_POSITIONS}
-                                            0%
-                                        {else}
-                                            {$stockPositionDTO->getCurrentPriceInCzk()->getPrice()|ruleOfThree:$totalInvestedAmountInCzk|percentage}
-                                        {/if}
-                                    </span>
-                            </td>
-                            <td class="whitespace-nowrap px-2 py-2 text-center" x-show="!isHidden(6)">
-                                    <span class="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-sm font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20">
-                                        {$lastDaysDividendDetailDTO->getDividendsSummaryPriceWithTax()->getPrice()|ruleOfThree:$stockPositionDTO->getStockAsset()->getAssetCurrentPrice()->getPrice()|percentage}
-                                    </span>
-                            </td>
-                            <td class="whitespace-nowrap px-2 py-2 text-center" x-show="!isHidden(7)">
-                                    <span class="inline-flex items-center rounded-md bg-green-50 px-2 py-0.5 text-sm font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
-                                        {$lastDaysDividendDetailDTO->getDividendsSummaryPriceWithTax()->getPrice()|ruleOfThree:$stockPositionDTO->getAveragePurchasePrice()|percentage}
-                                    </span>
-                            </td>
-                            <td class="whitespace-nowrap px-2 py-2 text-center" x-show="!isHidden(8)">
-                                {var $trend = $stockPositionDTO->getCurrentPriceDiffInBrokerCurrency()->getTrend()}
-                                <span class="inline-flex items-center gap-x-1 rounded-full bg-{$trend->getTailwindColor()}-50 px-2 py-0.5 text-sm font-medium text-{$trend->getTailwindColor()}-700 ring-1 ring-inset ring-{$trend->getTailwindColor()}-600/20">
-                                        {renderSvg $trend->getSvgIcon()->value, ['class' => 'h-3.5 w-3.5']}
-                                    {$stockPositionDTO->getCurrentPriceDiffInBrokerCurrency()->getPercentageDifference()|percentage}
-                                    </span>
-                            </td>
-                            <td class="whitespace-nowrap px-2 py-2 text-sm text-center" x-show="!isHidden(9)">
-                                    <span class="font-medium text-{$stockPositionDTO->getCurrentPriceDiffInBrokerCurrency()->getTrend()->getTailwindColor()}-700">
-                                        {$stockPositionDTO->getCurrentPriceDiffInBrokerCurrency()->getPriceDifference()|currency:$stockPositionDTO->getCurrentPriceDiffInBrokerCurrency()->getCurrencyEnum()}
-                                    </span>
-                            </td>
-                        {/if}
-                        <td class="whitespace-nowrap px-2 py-2 text-sm text-right">
-                            <a
-                                    href="{plink StockAssetDetail:detail, 'id' => $stockPositionDTO->getStockAsset()->getId()->toString()}"
-                                    class="inline-flex items-center rounded-md bg-blue-600 px-2.5 py-1 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors"
-                            >
-                                Detail
-                            </a>
-                        </td>
-                    </tr>
-                {/foreach}
-                </tbody>
-                {if $assetDetailControlEnum === App\Stock\Asset\UI\Detail\List\StockAssetListDetailControlEnum::OPEN_POSITIONS}
-                    <tfoot class="bg-gray-50">
-                    <tr>
-                        <td colspan="4"></td>
-                        <td class="whitespace-nowrap px-2 py-2 text-sm font-semibold text-gray-900 text-center">
-                            {$totalInvestedAmountInCzk|currency:App\Currency\CurrencyEnum::CZK}
-                        </td>
-                        <td colspan="6"></td>
-                    </tr>
-                    </tfoot>
-                {/if}
-            </table>
-        </div>
-    </div>
+	<div class="overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-gray-200 xl:overflow-clip" role="region" aria-label="Přehled otevřených pozic" tabindex="0">
+		<table class="w-full border-separate border-spacing-0 text-right text-[13px] tabular-nums text-gray-900 lg:max-xl:text-xs 2xl:text-sm"
+			style="--position-count: {max(1, count($sortedStockAssetsPositionsDTOs))}">
+			<thead class="sticky top-0 z-20 bg-gray-50 text-xs font-semibold text-gray-700 max-lg:whitespace-nowrap lg:max-xl:[&_th]:px-1">
+				<tr>
+					{foreach range(0, 5) as $index}
+						<th scope="col" rowspan="2" x-show="visible({$index})" x-bind:aria-sort="sortOrder({$index})"
+							n:class="'border-b border-gray-200 bg-gray-50 px-1.5 py-2 lg:py-1', $index === 0 ? 'sticky left-0 z-10 border-r pl-3 text-left'">
+							{include '../../../../../Position/UI/templates/positionSort.latte', index: $index, label: $labels[$index], title: $fields[$index]}
+						</th>
+					{/foreach}
+					<th scope="colgroup" colspan="2" x-show="visible(6) || visible(7)" x-bind:colspan="Number(visible(6)) + Number(visible(7))"
+						class="border-b border-l border-gray-200 bg-blue-50/60 px-1.5 py-2 text-center lg:py-1">Výnos dividend · 365 dní</th>
+					<th scope="colgroup" colspan="2" x-show="visible(8) || visible(9)" x-bind:colspan="Number(visible(8)) + Number(visible(9))"
+						class="border-b border-l border-gray-200 bg-blue-50/60 px-1.5 py-2 text-center lg:py-1">Zisk / ztráta v měně brokera</th>
+					<th rowspan="2" scope="col" class="border-b border-gray-200"><span class="sr-only">Akce</span></th>
+				</tr>
+				<tr>
+					{foreach range(6, 9) as $index}
+						<th scope="col" x-show="visible({$index})" x-bind:aria-sort="sortOrder({$index})"
+							n:class="'border-b border-gray-200 px-1.5 py-1 lg:py-0', $index === 6 || $index === 8 ? 'border-l'">
+							{include '../../../../../Position/UI/templates/positionSort.latte', index: $index, label: $labels[$index], title: $fields[$index]}
+						</th>
+					{/foreach}
+				</tr>
+			</thead>
+			{foreach $sortedStockAssetsPositionsDTOs as $dto}
+				{var $asset = $dto->getStockAsset()}
+				{var $price = $asset->getAssetCurrentPrice()}
+				{var $yields = $dividendHeatmap->yields[$asset->getId()->toString()]}
+				{var $value = $dto->getCurrentPriceInCzk()->getPrice()}
+				{var $weight = $totalInvestedAmountInCzk > 0 ? ($value|ruleOfThree:$totalInvestedAmountInCzk) : 0}
+				{var $profit = $dto->getCurrentPriceDiffInBrokerCurrency()}
+				<tbody x-show="matches($el)" data-search="{$asset->getName()} {$asset->getTicker()}">
+					{* Reserve space for the page heading, controls, table header and total. Rows grow naturally if content wraps. *}
+					<tr class="group max-xl:whitespace-nowrap hover:bg-blue-50/60 lg:h-[clamp(1.25rem,(100dvh-21.5rem)/var(--position-count),3rem)] lg:leading-4
+						[&>td]:border-b [&>td]:border-gray-100 [&>td]:px-1.5 [&>td]:py-2.5 lg:[&>td]:py-0 lg:max-xl:[&>td]:px-1">
+						<td x-show="visible(0)" data-sort="{$asset->getName()}" class="sticky left-0 z-10 w-28 min-w-28 border-r bg-white text-left font-semibold wrap-anywhere whitespace-normal group-hover:bg-blue-50 sm:w-42 xl:w-46 2xl:w-50">
+							<a href="#{$dto->getHtmlTarget()}" title="Přejít na rozpis nákupů" class="block pl-1.5 text-blue-700 hover:underline">{$asset->getName()}</a>
+						</td>
+						<td x-show="visible(1)" data-sort="{$asset->getExchange()->format()}" class="text-gray-600">{$asset->getExchange()->format()}</td>
+						<td x-show="visible(2)" data-sort="{$price->getPrice()}" data-unit="{$price->getCurrency()->value}">{$price|assetPriceFormat}</td>
+						<td x-show="visible(3)" data-sort="{$dto->getPiecesCount()}">{$dto->getPiecesCount()}</td>
+						<td x-show="visible(4)" data-sort="{$value}" class="font-medium">{$dto->getCurrentPriceInCzk()|summaryPriceFormat}</td>
+						<td x-show="visible(5)" data-sort="{$weight}">
+							{$weight|percentage}
+							<div class="mt-1 h-1 overflow-hidden rounded-full bg-gray-100 lg:mt-px lg:h-0.5" aria-hidden="true">
+								<div class="h-full rounded-full bg-blue-500" style="width: {round($weight)}%"></div>
+							</div>
+						</td>
+						{foreach [6 => $yields['current'], 7 => $yields['onCost']] as $column => $yield}
+							{var $level = $dividendHeatmap->getLevel($yield)}
+							<td x-show="visible({$column})" data-sort="{$yield}" n:class="$column === 6 ? 'border-l'"
+								n:attr="data-dividend-yield: $level !== null ? $yieldBands[$level]['class'], title: $level !== null ? $yieldBands[$level]['label'] . ' výnos v rámci otevřených pozic'"
+								x-bind:class="yieldColors && $el.dataset.dividendYield">
+								{$yield|percentage}
+							</td>
+						{/foreach}
+						<td x-show="visible(8)" data-sort="{$profit->getPercentageDifference()}" class="border-l">
+							<span n:class="'inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-xs font-semibold lg:py-0', $profit->getPriceDifference() >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'">
+								{renderSvg $profit->getTrend()->getSvgIcon()->value, ['class' => 'size-3']}
+								{$profit->getPercentageDifference()|percentage}
+							</span>
+						</td>
+						<td x-show="visible(9)" data-sort="{$profit->getPriceDifference()}" data-unit="{$profit->getCurrencyEnum()->value}"
+							n:class="'font-medium', $profit->getPriceDifference() >= 0 ? 'text-emerald-700' : 'text-red-700'">{$profit->getPriceDifference()|currency:$profit->getCurrencyEnum()}</td>
+						<td><a href="{plink StockAssetDetail:detail, id: $asset->getId()->toString()}" class="pr-1.5 font-semibold text-blue-700 hover:underline">Detail</a></td>
+					</tr>
+				</tbody>
+			{/foreach}
+			<tfoot class="bg-gray-50 font-semibold">
+				<tr>
+					{foreach $fields as $index => $field}
+						<td x-show="visible({$index})" n:class="'px-1.5 py-3 max-xl:whitespace-nowrap lg:py-1.5 lg:max-xl:px-1', $index === 0 ? 'sticky left-0 bg-gray-50 text-left'">
+							{if $index === 0}
+								Celkem ({count($sortedStockAssetsPositionsDTOs)})
+							{elseif $index === 4}
+								{$total}
+							{elseif $index === 5 && $totalInvestedAmountInCzk > 0}
+								100 %
+							{/if}
+						</td>
+					{/foreach}
+					<td></td>
+				</tr>
+			</tfoot>
+		</table>
+		<p x-cloak x-show="!count" class="p-6 text-center text-sm text-gray-500">Žádná odpovídající pozice.</p>
+	</div>
 </div>

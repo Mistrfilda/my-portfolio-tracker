@@ -10,6 +10,7 @@ use App\Stock\Dividend\UI\Detail\StockDividendDetailControl;
 use App\Stock\Dividend\UI\StockAssetDividendDetailService;
 use App\Stock\Position\StockPositionFacade;
 use App\UI\Base\BaseControl;
+use App\UI\Filter\RuleOfThreeFilter;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Ramsey\Uuid\UuidInterface;
 
@@ -43,7 +44,7 @@ class StockAssetListSummaryDetailControl extends BaseControl
 			: $this->stockAssetRepository->findByIds($this->stockAssetIds);
 
 		$stockAssetsPositionDTOs = [];
-		$lastDaysDividendDetailDTOs = [];
+		$dividendYields = [];
 		$totalInvestedAmountInCzk = 0;
 		$lastDaysDividendFrom = $this->datetimeFactory->createNow()->deductDaysFromDatetime(
 			StockDividendDetailControl::DAYS_SINCE,
@@ -59,10 +60,16 @@ class StockAssetListSummaryDetailControl extends BaseControl
 			}
 
 			$stockAssetsPositionDTOs[] = $detailDTO;
-			$lastDaysDividendDetailDTOs[$asset->getId()->toString()] = $this->stockAssetDividendDetailService->getMarketDetailDTOFromDate(
+			$dividend = $this->stockAssetDividendDetailService->getMarketDetailDTOFromDate(
 				$asset,
 				$lastDaysDividendFrom,
-			);
+			)->getDividendsSummaryPriceWithTax()->getPrice();
+			$current = $asset->getAssetCurrentPrice()->getPrice();
+			$average = $detailDTO->getAveragePurchasePrice();
+			$dividendYields[$asset->getId()->toString()] = [
+				'current' => $current > 0 ? RuleOfThreeFilter::getPercentage($dividend, $current) : 0.0,
+				'onCost' => $average > 0 ? RuleOfThreeFilter::getPercentage($dividend, $average) : 0.0,
+			];
 			$totalInvestedAmountInCzk += $detailDTO->getCurrentPriceInCzk()->getPrice();
 		}
 
@@ -78,29 +85,21 @@ class StockAssetListSummaryDetailControl extends BaseControl
 			return 1;
 		});
 
-		$fields = [
+		$template->fields = [
 			'Společnost',
 			'Burza',
-			'Hodnota 1 akcie',
+			'Cena za akcii',
+			'Počet akcií',
+			'Celková hodnota v CZK',
+			'Váha v akciovém portfoliu',
+			'Dividendy za 365 dní / dnešní cena',
+			'Dividendy za 365 dní / nákupní cena',
+			'Zisk v měně brokera v %',
+			'Zisk v měně brokera jako částka',
 		];
-
-		if ($this->assetDetailControlEnum === StockAssetListDetailControlEnum::OPEN_POSITIONS) {
-			$fields = array_merge($fields, [
-				'Počet akcíí',
-				'Celková hodnota v CZK',
-				'% z portfolia',
-				'Dividendový výnos 365 dní / aktuální cena',
-				'Dividendový výnos 365 dní / nákupní cena',
-				'% Ziskovost po započtení měny brokera',
-				'% Ziskovost v měně brokera',
-			]);
-		}
-
-		$template->fields = $fields;
-		$template->lastDaysDividendDetailDTOs = $lastDaysDividendDetailDTOs;
+		$template->dividendHeatmap = new DividendYieldHeatmap($dividendYields);
 		$template->totalInvestedAmountInCzk = $totalInvestedAmountInCzk;
 		$template->sortedStockAssetsPositionsDTOs = $sortedStockAssetsPositionsDTOs;
-		$template->assetDetailControlEnum = $this->assetDetailControlEnum;
 		$template->setFile(__DIR__ . '/templates/StockAssetListSummaryDetailControl.latte');
 		$template->render();
 	}
