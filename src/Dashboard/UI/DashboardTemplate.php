@@ -10,7 +10,11 @@ use App\UI\Base\BaseAdminPresenterTemplate;
 class DashboardTemplate extends BaseAdminPresenterTemplate
 {
 
-	/** @var array<int, DashboardValueGroup> */
-	public array $dashboardValueGroups;
+	public DashboardStockAllocation $stockAllocation;
+
+	public DashboardHistory $history;
+
+	/** @var array<string, DashboardValueGroup> */
+	public array $dashboardValueGroups = [];
 
 }

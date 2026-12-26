@@ -85,12 +85,7 @@ class PortfolioPerformanceCalculator
 
 		$firstMonth = $months[0];
 		$lastMonth = $months[count($months) - 1];
-		$growthFactor = 1.0;
-		foreach ($months as $month) {
-			$growthFactor *= $month->getReturnFactor();
-		}
-
-		$timeWeightedReturn = ($growthFactor - 1) * 100;
+		$timeWeightedReturn = self::calculateTimeWeightedReturn($months);
 		$days = $this->getDaysBetween($firstMonth->getPeriodStartAt(), $lastMonth->getPeriodEndAt());
 
 		return new PortfolioPerformanceSummary(
@@ -101,6 +96,19 @@ class PortfolioPerformanceCalculator
 			$this->calculateMoneyWeightedReturn($months, $days),
 			$this->calculateXirr($months),
 		);
+	}
+
+	/**
+	 * @param array<PortfolioPerformanceMonth> $months
+	 */
+	public static function calculateTimeWeightedReturn(array $months): float
+	{
+		$growthFactor = 1.0;
+		foreach ($months as $month) {
+			$growthFactor *= $month->getReturnFactor();
+		}
+
+		return ($growthFactor - 1) * 100;
 	}
 
 	private function annualizeTimeWeightedReturn(float $timeWeightedReturn, int $days): float|null

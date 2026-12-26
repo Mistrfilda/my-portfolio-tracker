@@ -128,25 +128,9 @@ class DashboardDividendvalueBuilderFacade implements DashboardValueBuilder
 			$positions[] = $remainingForecastValue;
 		}
 
-		foreach ($this->stockAssetDividendRecordFacade->getDividendsByYears($appAdmin) as $yearSummary) {
-			$positions[] = new DashboardValue(
-				sprintf('Obdržená dividenda celkem za rok %s', $yearSummary->getYear()),
-				CurrencyFilter::format(
-					$yearSummary->getSummaryPriceWithoutTax()->getPrice(),
-					$yearSummary->getSummaryPriceWithoutTax()->getCurrency(),
-					0,
-				),
-				TailwindColorConstant::EMERALD,
-				SvgIcon::ARROW_TRENDING_UP,
-				sprintf(
-					'Dividenda bez daně celkem %s',
-					CurrencyFilter::format(
-						$yearSummary->getSummaryPriceWithTax()->getPrice(),
-						$yearSummary->getSummaryPriceWithoutTax()->getCurrency(),
-						0,
-					),
-				),
-			);
+		$years = $this->stockAssetDividendRecordFacade->getDividendsByYears($appAdmin);
+		foreach ($years as $yearSummary) {
+			$positions[] = new DashboardDividendYearValue($yearSummary, $years[$yearSummary->getYear() - 1] ?? null);
 		}
 
 		return new DashboardValueGroup(

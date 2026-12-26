@@ -10,12 +10,14 @@ use App\Asset\Price\SummaryPrice;
 use App\Currency\CurrencyConversionFacade;
 use App\Currency\CurrencyEnum;
 use App\Dashboard\DashboardDividendvalueBuilderFacade;
+use App\Dashboard\DashboardDividendYearValue;
 use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecast;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecastRecord;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecastRepository;
 use App\Stock\Dividend\Forecast\StockAssetDividendRemainingForecastProvider;
 use App\Stock\Dividend\Record\StockAssetDividendRecordFacade;
+use App\Stock\Dividend\Record\StockAssetDividendYearSummaryDTO;
 use App\Stock\Dividend\StockAssetDividendFacade;
 use App\Test\Unit\Dashboard\Support\DashboardLinkGeneratorPresenter;
 use LogicException;
@@ -129,6 +131,26 @@ class DashboardDividendvalueBuilderFacadeTest extends TestCase
 			'Defaultní forecast 2026, před zdaněním 100 CZK',
 			$group->getPositions()[0]->getDescription(),
 		);
+	}
+
+	public function testYearlyComparisonUsesNetDividendsAndKeepsGrossAmount(): void
+	{
+		$year = new StockAssetDividendYearSummaryDTO(
+			2026,
+			new SummaryPrice(CurrencyEnum::CZK, 120),
+			new SummaryPrice(CurrencyEnum::CZK, 150),
+		);
+		$previous = new StockAssetDividendYearSummaryDTO(
+			2025,
+			new SummaryPrice(CurrencyEnum::CZK, 100),
+			new SummaryPrice(CurrencyEnum::CZK, 110),
+		);
+
+		$dividend = new DashboardDividendYearValue($year, $previous);
+		self::assertEqualsWithDelta(20.0, $dividend->change, 0.0001);
+		self::assertSame('120 CZK', $dividend->getValue());
+		self::assertSame('150 CZK', $dividend->gross);
+		self::assertNull((new DashboardDividendYearValue($year, null))->change);
 	}
 
 	private function createLinkGenerator(): LinkGenerator

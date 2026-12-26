@@ -5,13 +5,13 @@ declare(strict_types = 1);
 namespace App\Dashboard\UI;
 
 use App\Dashboard\DashboardValueBuilderFacade;
-use App\Dashboard\UI\DashboardValueControl\DashboardValueControl;
-use App\Dashboard\UI\DashboardValueControl\DashboardValueControlFactory;
 use App\Goal\UI\Control\PortfolioGoalControl;
 use App\Goal\UI\Control\PortfolioGoalControlFactory;
+use App\Statistic\Performance\PortfolioPerformanceMonthRepository;
 use App\Statistic\Total\UI\Control\PortfolioStatisticTotalControl;
 use App\Statistic\Total\UI\Control\PortfolioStatisticTotalControlFactory;
 use App\UI\Base\BaseAdminPresenter;
+use Mistrfilda\Datetime\DatetimeFactory;
 
 /**
  * @property-read DashboardTemplate $template
@@ -21,7 +21,8 @@ class DashboardPresenter extends BaseAdminPresenter
 
 	public function __construct(
 		private readonly DashboardValueBuilderFacade $dashboardValueBuilder,
-		private readonly DashboardValueControlFactory $dashboardValueControlFactory,
+		private readonly PortfolioPerformanceMonthRepository $performanceMonths,
+		private readonly DatetimeFactory $datetimeFactory,
 		private readonly PortfolioGoalControlFactory $portfolioGoalControlFactory,
 		private readonly PortfolioStatisticTotalControlFactory $portfolioStatisticTotalControl,
 	)
@@ -39,14 +40,21 @@ class DashboardPresenter extends BaseAdminPresenter
 		// Release the session lock before calculating data so navigation can continue in parallel.
 		$this->getSession()->close();
 		$this->getHttpResponse()->setHeader('Cache-Control', 'no-store');
+		$this->template->history = new DashboardHistory(
+			$this->performanceMonths->findAllOrdered(),
+			$this->datetimeFactory->createNow(),
+		);
+		foreach ($this->dashboardValueBuilder->buildValues() as $group) {
+			$this->template->dashboardValueGroups[$group->getName()->value] = $group;
+		}
+
+		$this->template->stockAllocation = new DashboardStockAllocation(
+			$this->template->dashboardValueGroups['total_values'],
+			$this->template->dashboardValueGroups['stocks'],
+		);
 		$this->sendJson([
 			'html' => $this->template->renderToString(__DIR__ . '/templates/Dashboard.content.latte'),
 		]);
-	}
-
-	protected function createComponentDashboardValueControl(): DashboardValueControl
-	{
-		return $this->dashboardValueControlFactory->create($this->dashboardValueBuilder);
 	}
 
 	protected function createComponentPortfolioGoalControl(): PortfolioGoalControl

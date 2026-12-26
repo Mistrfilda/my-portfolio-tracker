@@ -296,6 +296,7 @@ class DashboardValueBuilderFacade implements DashboardValueBuilder
 					SvgIcon::CZECH_CROWN,
 					sprintf('Celkový počet pozic %s', $currentValue->getCounter()),
 					PortolioStatisticType::TOTAL_VALUE_IN_CZK,
+					amount: $currentValue->getPrice(),
 				),
 				new DashboardValue(
 					'Nerealizovaný zisk/ztráta ve všech assetech',
@@ -468,6 +469,7 @@ class DashboardValueBuilderFacade implements DashboardValueBuilder
 					TailwindColorConstant::EMERALD,
 					SvgIcon::COLLECTION,
 					sprintf('Celkový počet pozic %s', $stockPositionsSummaryPrice->getCounter()),
+					amount: $stockPositionsSummaryPrice->getPrice(),
 				),
 				new DashboardValue(
 					'Aktuální hodnota portfolia v českých akciích',
@@ -478,6 +480,7 @@ class DashboardValueBuilderFacade implements DashboardValueBuilder
 					TailwindColorConstant::EMERALD,
 					SvgIcon::CZECH_CROWN,
 					sprintf('Celkový počet pozic %s', $czStockPositionsSummaryPrice->getCounter()),
+					amount: $czStockPositionsSummaryPrice->getPrice(),
 				),
 				new DashboardValue(
 					'Aktuální hodnota portfolia v amerických akciích',
@@ -488,6 +491,7 @@ class DashboardValueBuilderFacade implements DashboardValueBuilder
 					TailwindColorConstant::EMERALD,
 					SvgIcon::DOLLAR,
 					sprintf('Celkový počet pozic %s', $usdStockPositionsSummaryPrice->getCounter()),
+					amount: $usdStockPositionsSummaryPrice->getPrice(),
 				),
 				new DashboardValue(
 					'Aktuální hodnota portfolia v UK akciích',
@@ -498,6 +502,7 @@ class DashboardValueBuilderFacade implements DashboardValueBuilder
 					TailwindColorConstant::EMERALD,
 					SvgIcon::BRITISH_POUND,
 					sprintf('Celkový počet pozic %s', $gbpStockPositionsSummaryPrice->getCounter()),
+					amount: $gbpStockPositionsSummaryPrice->getPrice(),
 				),
 				new DashboardValue(
 					'Aktuální hodnota portfolia v EUR akciích',
@@ -508,6 +513,7 @@ class DashboardValueBuilderFacade implements DashboardValueBuilder
 					TailwindColorConstant::EMERALD,
 					SvgIcon::BRITISH_POUND,
 					sprintf('Celkový počet pozic %s', $eurStockPositionsSummaryPrice->getCounter()),
+					amount: $eurStockPositionsSummaryPrice->getPrice(),
 				),
 				new DashboardValue(
 					'Aktuálně zainvestováno v akciích',
@@ -682,6 +688,7 @@ class DashboardValueBuilderFacade implements DashboardValueBuilder
 					TailwindColorConstant::BLACK,
 					SvgIcon::PORTU,
 					sprintf('Celkový počet pozic %s', $currentValue->getCounter()),
+					amount: $currentValue->getPrice(),
 				),
 				new DashboardValue(
 					'Celkový zisk/ztráta v portu',
@@ -741,6 +748,7 @@ class DashboardValueBuilderFacade implements DashboardValueBuilder
 				SvgIcon::CRYPTO_BITCOIN,
 				sprintf('Celkový počet pozic %s', $currentValue->getCounter()),
 				PortolioStatisticType::CRYPTO_TOTAL_VALUE_IN_CZK,
+				amount: $currentValue->getPrice(),
 			),
 			new DashboardValue(
 				'Celkový zisk/ztráta v kryptoměnách',

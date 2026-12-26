@@ -19,8 +19,18 @@ class DashboardValue implements JsonSerializable
 		private readonly string|null $description = null,
 		private readonly PortolioStatisticType|null $type = null,
 		private readonly string|null $helpText = null,
+		public readonly float|null $amount = null,
 	)
 	{
+	}
+
+	public function getPortfolioShare(self $portfolio): float|null
+	{
+		if ($this->amount === null || $portfolio->amount === null || $portfolio->amount <= 0) {
+			return null;
+		}
+
+		return $this->amount / $portfolio->amount * 100;
 	}
 
 	public function getLabel(): string

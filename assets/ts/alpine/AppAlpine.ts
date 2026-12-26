@@ -16,6 +16,7 @@ import positionTable from "./PositionTable";
 import searchableSelect from "./SearchableSelect";
 import expenseTagAction from "./ExpenseTagAction";
 import dashboard from "./Dashboard";
+import dashboardHistory from "./DashboardHistory";
 
 naja.initialize();
 registerExtensions(naja);
@@ -89,6 +90,7 @@ Alpine.data('positionTable', positionTable);
 Alpine.data('performanceMap', performanceMap);
 
 Alpine.data('dashboard', dashboard);
+Alpine.data('dashboardHistory', dashboardHistory);
 
 Alpine.data('stockAiAnalysisDetail', () => ({
 	init() {

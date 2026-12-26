@@ -1,12 +1,9 @@
 {templateType App\Dashboard\UI\DashboardTemplate}
 {layout none}
 
-{control portfolioGoalControl}
-
-<div>
-	{control dashboardValueControl}
-</div>
-
-<div class="mt-8">
+<div class="min-w-0 space-y-5">
+	{control portfolioGoalControl}
+	{include 'dashboardTotals.latte'}
+	{include 'dashboardAssets.latte'}
 	{control portfolioStatisticTotalControl}
 </div>

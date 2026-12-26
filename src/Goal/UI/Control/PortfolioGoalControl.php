@@ -24,10 +24,14 @@ class PortfolioGoalControl extends BaseControl
 		$template = $this->createTemplate(PortfolioGoalControlTemplate::class);
 		assert($template instanceof PortfolioGoalControlTemplate);
 
-		$template->goals = $this->portfolioGoalRepository->findActive(
-			$this->datetimeFactory->createNow(),
-		);
 		$template->now = $this->datetimeFactory->createNow();
+		$template->goals = $this->portfolioGoalRepository->findActive($template->now);
+		foreach ($template->goals as $goal) {
+			if ($goal->getCompletionPercentage() >= 100) {
+				$template->completed++;
+			}
+		}
+
 		$template->setFile(__DIR__ . '/PortfolioGoalControl.latte');
 		$template->render();
 	}

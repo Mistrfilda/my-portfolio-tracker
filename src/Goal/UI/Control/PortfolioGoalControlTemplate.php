@@ -14,6 +14,8 @@ class PortfolioGoalControlTemplate extends BaseControlTemplate
 	/** @var array<PortfolioGoal> */
 	public array $goals;
 
+	public int $completed = 0;
+
 	public ImmutableDateTime $now;
 
 }

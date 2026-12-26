@@ -4,22 +4,39 @@ import colors from 'tailwindcss/colors';
 import { watchFrontendErrors } from './support/consoleErrors';
 import { login } from './support/login';
 
-test('dashboard cards render their PHP icon colors including black for Portu', async ({ page }) => {
+test('dashboard cards show Portu on light green and currency icons in their assigned colors', async ({ page }) => {
 	test.setTimeout(60_000);
 	const frontendErrors = watchFrontendErrors(page);
 
 	try {
 		await login(page);
 		const cards = page.getByRole('main').locator('dl > div:has(dt)');
+		const portuBackground = await page.evaluate(color => {
+			const reference = document.createElement('span');
+			reference.style.backgroundColor = color;
+			document.body.append(reference);
+			const background = getComputedStyle(reference).backgroundColor;
+			reference.remove();
+			return background;
+		}, colors.green[50]);
 		for (const label of ['Aktuální zainvestováno v portu', 'Aktuální hodnota portfolia v portu']) {
 			const card = cards.filter({ has: page.getByText(label, { exact: true }) });
 			await expect(card).toBeVisible({ timeout: 30_000 });
-			await expect(card.locator('div:has(> svg)')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+			await expect(card.locator('div:has(> svg)')).toHaveCSS('background-color', portuBackground);
 		}
 		const transparent = await cards.locator('div:has(> svg)').evaluateAll((icons) => icons
 			.filter((icon) => getComputedStyle(icon).backgroundColor === 'rgba(0, 0, 0, 0)')
 			.map((icon) => icon.className));
 		expect([...new Set(transparent)]).toEqual([]);
+
+		await page.getByText('Další měnové páry').click();
+		for (const pair of ['EUR - CZK', 'PLN - CZK']) {
+			const icon = page.getByText(pair, { exact: true }).locator('svg');
+			await expect(icon).toBeVisible();
+			const color = await icon.evaluate(element => getComputedStyle(element).color);
+			expect(color).not.toBe('rgb(255, 255, 255)');
+			await expect(icon.locator('path').first()).toHaveCSS('fill', color);
+		}
 		frontendErrors.assertNoErrors();
 	} finally {
 		frontendErrors.dispose();
