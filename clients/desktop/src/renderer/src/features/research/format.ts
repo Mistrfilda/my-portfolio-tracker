@@ -3,6 +3,17 @@ import type { Estimate, Valuation } from '../../../../shared/research';
 import { money } from '../dashboard/format';
 import { normalize } from '../stocks/filter';
 
+export const actions = {
+	hold: 'Držet',
+	consider_selling: 'Zvážit prodej',
+	add_more: 'Přikoupit',
+	watch_closely: 'Pozorně sledovat',
+	consider_buying: 'Zvážit nákup',
+	wait: 'Vyčkat',
+	not_interesting: 'Bez zájmu',
+};
+export const confidence = { low: 'Nízká', medium: 'Střední', high: 'Vysoká' };
+
 export const statuses: Record<Valuation['status'], string> = {
 	undervalued: 'Podhodnocená',
 	fair: 'Férově oceněná',

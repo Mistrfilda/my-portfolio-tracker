@@ -165,6 +165,7 @@ Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `sess
 - Stocks and dividends use `reports.closed(year, rates)`, `reports.dividends(year, basis)`, `reports.watchlist()`, `reports.valuations()` and `reports.research(stockId)`.
 - Cryptocurrency, Portu and goals use `reports.crypto()`, `reports.cryptoClosed(rates)`, `reports.portu()` and `reports.goalOverview(year)`.
 - Statistics use `reports.statistics()`, `reports.periodReports(page)` and `reports.periodReport(id)`.
+- Saved AI analyses use `reports.aiAnalyses(page, type)` and `reports.aiAnalysis(id)`.
 - Saved investment plans use `reports.investmentPlans(page)` and `reports.investmentPlan(id)`.
 
 The renderer is ordinary React with no Node access. It cannot choose IPC channels, authentication URLs, API paths, HTTP headers or token values. Main validates every IPC sender and rejects unexpected arguments.
@@ -243,6 +244,12 @@ Deploy these three read-only routes together with [OpenAPI](openapi.yaml). They 
 **Valuace** loads `GET /api/v1/portfolio/valuations` for stocks enabled for valuation. The backend uses the web's model consensus, analyst estimates, dividend safety score and margin calculation. Only the authenticated user's latest AI price can contribute. Incompatible currencies are excluded from the blended price. The percentage is relative to the current quote.
 
 **Detail akcie** opens from holdings, expanded sales, watchlist quotes and valuations. `GET /api/v1/portfolio/stocks/{id}/research` returns the user's open share count, a year of price history, up to eight company dividend events, individual valuation models and up to five recent analyses linked to the stock and owned by the user. The desktop displays selected result fields as plain text. It cannot start a run or retrieve prompts, raw model output or other companies' results through this view.
+
+## AI analyses
+
+**AI analýzy** uses the existing user token with `portfolio:read`. Deploy the two GET routes in [OpenAPI](openapi.yaml) with the desktop update. The history at `/api/v1/portfolio/ai-analyses?page=1` returns the user's runs, newest first, ten per page. The optional `type` filter applies before pagination. Pending runs appear in history and cannot be opened.
+
+The page opens the first completed run on the selected page through `/api/v1/portfolio/ai-analyses/{id}`. The user can read saved summaries, filter the run's companies by ticker, name or AI suggestion, and expand each result. Market and daily summaries can have no company results. Generating and importing analyses remain web operations. Prompts, input snapshots and raw model responses stay on the server.
 
 ## AI investment plans
 

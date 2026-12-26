@@ -143,9 +143,8 @@ test('shows holdings and purchase lots, filters and sorts, and clears personal d
 			.getByRole('combobox', { name: 'Obchodní měna' })
 			.selectOption('EUR');
 		await expect(rows).toHaveCount(1);
-		await page
-			.getByRole('combobox', { name: 'Obchodní měna' })
-			.selectOption('');
+		await page.getByRole('button', { name: 'Vymazat filtry' }).click();
+		await expect(rows).toHaveCount(2);
 		await page
 			.getByRole('combobox', { name: 'Řazení akcií' })
 			.selectOption('profit-asc');
@@ -219,6 +218,17 @@ test('shows holdings and purchase lots, filters and sorts, and clears personal d
 			animations: 'disabled',
 		});
 		await holdings.scrollIntoViewIfNeeded();
+		const positionButton = holdings.getByRole('button', {
+			name: 'Zobrazit pozice Example Technology',
+		});
+		expect(
+			await positionButton.evaluate((button) => {
+				const { left, top, width, height } = button.getBoundingClientRect();
+				return button.contains(
+					document.elementFromPoint(left + width / 2, top + height / 2),
+				);
+			}),
+		).toBe(true);
 		await page.screenshot({
 			path: test.info().outputPath('stock-table-small.png'),
 			animations: 'disabled',

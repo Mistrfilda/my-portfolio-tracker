@@ -3,6 +3,7 @@ import type {
 	PeriodReportPage,
 	PeriodReport,
 } from './statistics';
+import type { AnalysisDetail, AnalysisPage, AnalysisType } from './analyses';
 import type { InvestmentPlan, InvestmentPlanPage } from './plans';
 import type {
 	ClosedCryptoPortfolio,
@@ -26,6 +27,8 @@ export const REPORT_CHANNELS = {
 	statistics: 'reports:statistics',
 	periodReports: 'reports:period-reports',
 	periodReport: 'reports:period-report',
+	aiAnalyses: 'reports:ai-analyses',
+	aiAnalysis: 'reports:ai-analysis',
 	investmentPlans: 'reports:investment-plans',
 	investmentPlan: 'reports:investment-plan',
 	crypto: 'reports:crypto',
@@ -121,6 +124,11 @@ export interface ReportsBridge {
 	statistics: () => Promise<DashboardResult<PortfolioStatistics>>;
 	periodReports: (page: number) => Promise<DashboardResult<PeriodReportPage>>;
 	periodReport: (id: string) => Promise<DashboardResult<PeriodReport>>;
+	aiAnalyses: (
+		page: number,
+		type: AnalysisType,
+	) => Promise<DashboardResult<AnalysisPage>>;
+	aiAnalysis: (id: string) => Promise<DashboardResult<AnalysisDetail>>;
 	investmentPlans: (
 		page: number,
 	) => Promise<DashboardResult<InvestmentPlanPage>>;

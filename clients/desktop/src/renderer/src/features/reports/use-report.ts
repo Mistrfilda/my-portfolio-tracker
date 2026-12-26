@@ -10,7 +10,9 @@ export function useReport<T, M extends string>(
 	return useResource(useCallback(() => load(year, mode), [load, year, mode]));
 }
 
-export function useResource<T>(load: () => Promise<DashboardResult<T>>) {
+export function useResource<T>(
+	load: (() => Promise<DashboardResult<T>>) | null,
+) {
 	const [request, setRequest] = useState(0);
 	const [completed, setCompleted] = useState<{
 		load: typeof load;
@@ -19,6 +21,7 @@ export function useResource<T>(load: () => Promise<DashboardResult<T>>) {
 	} | null>(null);
 
 	useEffect(() => {
+		if (!load) return;
 		let active = true;
 		void load()
 			.catch((): DashboardResult<T> => ({ data: null, issue: 'network' }))
@@ -43,7 +46,7 @@ export function useResource<T>(load: () => Promise<DashboardResult<T>>) {
 	const visible = completed?.load === load ? completed : null;
 	return {
 		view: visible?.view,
-		loading: visible?.request !== request,
+		loading: load !== null && visible?.request !== request,
 		refresh: () => setRequest((value) => value + 1),
 	};
 }

@@ -21,6 +21,7 @@ use App\OAuth2\Http\RevocationController;
 use App\OAuth2\Http\TokenController;
 use App\OAuth2\OAuthScope;
 use App\Statistic\Api\PortfolioStatisticsController;
+use App\Stock\AiAnalysis\Api\AiAnalysisController;
 use App\Stock\AiAnalysis\InvestmentPlan\Api\InvestmentPlanController;
 use App\Stock\Asset\Api\StockAssetController;
 use App\Stock\Asset\Api\StockResearchController;
@@ -77,6 +78,8 @@ class RouterFactory
 			$v1->get('/portfolio/statistics', PortfolioStatisticsController::class . ':statistics');
 			$v1->get('/portfolio/period-reports', PortfolioStatisticsController::class . ':reports');
 			$v1->get('/portfolio/period-reports/{id}', PortfolioStatisticsController::class . ':detail');
+			$v1->get('/portfolio/ai-analyses', AiAnalysisController::class . ':list');
+			$v1->get('/portfolio/ai-analyses/{id}', AiAnalysisController::class . ':detail');
 			$v1->get('/portfolio/investment-plans', InvestmentPlanController::class . ':list');
 			$v1->get('/portfolio/investment-plans/{id}', InvestmentPlanController::class . ':detail');
 			$v1->get('/portfolio/crypto', AssetPortfolioController::class . ':crypto');

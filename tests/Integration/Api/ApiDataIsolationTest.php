@@ -582,6 +582,60 @@ class ApiDataIsolationTest extends ApiTestCase
 		self::assertSame(4.0, $result['dividends']['items'][0]['netAmount']);
 	}
 
+	public function testAnalysisHistoryFiltersBeforePagingAndKeepsResultsPrivate(): void
+	{
+		$now = $this->createDatetime();
+		$owner = $this->em->find(AppAdmin::class, $this->owners[1]->getId());
+		self::assertNotNull($owner);
+		$run = $this->em->getRepository(StockAiAnalysisRun::class)->findOneBy(['appAdmin' => $owner]);
+		self::assertNotNull($run);
+		$run->setV2Response('Private response', [
+			'portfolioEvaluation' => ['summary' => 'Portfolio overview', 'notes' => 'Private notes'],
+			'marketOverview' => ['keyDrivers' => [['title' => 'Rates', 'impact' => 'Higher costs']]],
+		], StockAiAnalysisProcessingSourceEnum::CODEX, $now);
+		for ($i = 1; $i <= 10; $i++) {
+			$this->em->persist(new StockAiAnalysisRun(
+				$owner,
+				'Private prompt',
+				false,
+				$i === 10,
+				true,
+				null,
+				$now->deductDaysFromDatetime($i),
+				inputSnapshot: ['data' => 'Private snapshot'],
+			));
+		}
+
+		$this->em->flush();
+		$this->em->clear();
+		$token = $this->getUserOAuthAccessToken($this->owners[1], ['portfolio:read']);
+		$other = $this->getUserOAuthAccessToken($this->owners[2], ['portfolio:read']);
+		$path = '/portfolio/ai-analyses';
+		$detail = $path . '/' . $run->getId();
+		$page = $this->data($this->api('GET', $path, $token));
+		self::assertCount(10, $page['items']);
+		self::assertTrue($page['hasMore']);
+		self::assertNull($page['items'][1]['processedAt']);
+		$next = $this->data($this->api('GET', $path . '?page=2', $token));
+		self::assertFalse($next['hasMore']);
+		self::assertCount(1, $next['items']);
+		self::assertNotContains($next['items'][0]['id'], array_column($page['items'], 'id'));
+		self::assertSame($next['items'], $this->data($this->api('GET', $path . '?type=watchlist', $token))['items']);
+		self::assertSame([], $this->data($this->api('GET', $path . '?userId=' . $owner->getId(), $other))['items']);
+		self::assertSame('not_found', $this->data($this->api('GET', $detail, $other), 404)['error']);
+		$this->data($this->api('GET', $path . '/' . $page['items'][1]['id'], $token), 404);
+		$data = $this->data($this->api('GET', $detail, $token));
+		self::assertSame($page['items'][0], $data['run']);
+		self::assertSame('Codex', $data['run']['source']);
+		self::assertSame(['Portfolio overview', 'Rates – Higher costs'], array_column($data['sections'], 'text'));
+		self::assertCount(1, $data['companies']);
+		self::assertSame($this->stock->getTicker(), $data['companies'][0]['ticker']);
+		self::assertSame(222.0, $data['companies'][0]['analysis']['fairPrice']);
+		self::assertSame(200.0, $data['companies'][0]['analysis']['low']);
+		self::assertStringNotContainsString('Private', Json::encode([$page, $data]));
+		self::assertStringNotContainsString('Unrequested field', Json::encode($data));
+	}
+
 	public function testInvestmentPlansExposeOnlyTheOwnersSavedResults(): void
 	{
 		$now = $this->createDatetime();
@@ -815,6 +869,8 @@ class ApiDataIsolationTest extends ApiTestCase
 			'/portfolio/statistics',
 			'/portfolio/period-reports',
 			'/portfolio/period-reports/' . $this->stock->getId(),
+			'/portfolio/ai-analyses',
+			'/portfolio/ai-analyses/' . $this->stock->getId(),
 			'/portfolio/investment-plans',
 			'/portfolio/investment-plans/' . $this->stock->getId(),
 			'/portfolio/dividends',
@@ -1104,6 +1160,9 @@ class ApiDataIsolationTest extends ApiTestCase
 			'/portfolio/period-reports?page=0',
 			'/portfolio/period-reports?page=1.5',
 			'/portfolio/period-reports/invalid',
+			'/portfolio/ai-analyses?page=0',
+			'/portfolio/ai-analyses?type=other',
+			'/portfolio/ai-analyses/invalid',
 			'/portfolio/investment-plans?page=0',
 			'/portfolio/investment-plans?page=1.5',
 			'/portfolio/investment-plans/invalid',

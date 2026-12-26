@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { AccountCard } from '@/components/account-card';
+import { ConnectAccount } from '@/components/account-card';
+import { PageHeader } from '@/components/page-header';
 import { ClosedPositions } from '@/features/reports/closed-positions';
 import { DividendCenter } from '@/features/reports/dividend-center';
 import { Watchlist } from '@/features/research/watchlist';
@@ -10,6 +11,10 @@ const pages = {
 	statistics: {
 		title: 'Statistiky portfolia',
 		Report: lazy(() => import('@/features/statistics/statistics')),
+	},
+	analyses: {
+		title: 'AI analýzy',
+		Report: lazy(() => import('@/features/analyses/analyses')),
 	},
 	plans: {
 		title: 'AI investiční plány',
@@ -38,24 +43,10 @@ export function ReportPage({ kind }: { kind: keyof typeof pages }) {
 	const { title, Report } = pages[kind];
 	if (state?.status === 'signed-in' && state.user) {
 		return (
-			<Suspense
-				fallback={
-					<p role="status" className="text-sm text-muted-foreground">
-						Načítám přehled…
-					</p>
-				}
-			>
+			<Suspense fallback={<PageHeader title={title} loading />}>
 				<Report key={state.connection.serverUrl + ':' + state.user.id} />
 			</Suspense>
 		);
 	}
-	return (
-		<div className="mx-auto max-w-4xl space-y-6">
-			<h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-			<p className="text-sm text-muted-foreground">
-				Pro zobrazení osobních údajů portfolia připojte účet.
-			</p>
-			<AccountCard />
-		</div>
-	);
+	return <ConnectAccount title={title} />;
 }

@@ -141,11 +141,6 @@ function AssetAmounts({
 
 export function PortfolioSummary({ summary }: { summary: DashboardSummary }) {
 	const { total, stocks, performance } = summary;
-	const assets = [
-		{ name: 'Akcie', value: stocks.amounts.currentValue, color: 'bg-chart-1' },
-		{ name: 'Portu', value: summary.portu.currentValue, color: 'bg-positive' },
-		{ name: 'Krypto', value: summary.crypto.currentValue, color: 'bg-chart-3' },
-	];
 	const share = (value: number) =>
 		total.currentValue > 0
 			? percent((value / total.currentValue) * 100, false) + ' portfolia'
@@ -210,16 +205,6 @@ export function PortfolioSummary({ summary }: { summary: DashboardSummary }) {
 					<Empty>
 						Pro výpočet výkonnosti zatím není dostatek historických statistik.
 					</Empty>
-				)}
-			</Panel>
-			<Panel title="Složení portfolia" collapsible>
-				{total.currentValue === 0 && total.investedAmount === 0 ? (
-					<Empty>
-						V portfoliu zatím nejsou žádné otevřené investice. Po jejich přidání
-						ve webové aplikaci zde uvidíte přehled.
-					</Empty>
-				) : (
-					<Allocation items={assets} />
 				)}
 			</Panel>
 			<Panel

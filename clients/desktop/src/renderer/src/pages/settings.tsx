@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Check, Monitor, Moon, Sun } from 'lucide-react';
+import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import {
 	Card,
@@ -9,6 +10,7 @@ import {
 	CardTitle,
 } from '@/components/ui/card';
 import { useTheme, type Theme } from '@/lib/theme';
+import { cn } from '@/lib/utils';
 import { AccountCard } from '@/components/account-card';
 
 const themes = [
@@ -16,6 +18,47 @@ const themes = [
 	{ value: 'dark', label: 'Tmavý', icon: Moon },
 	{ value: 'system', label: 'Podle systému', icon: Monitor },
 ] satisfies { value: Theme; label: string; icon: typeof Sun }[];
+
+function ThemePreview({ mode }: { mode: Theme }) {
+	return (
+		<span
+			aria-hidden="true"
+			className="relative block h-20 w-full overflow-hidden rounded-lg"
+		>
+			{(['light', 'dark'] as const).map(
+				(variant) =>
+					(mode === 'system' || variant === mode) && (
+						<span
+							key={variant}
+							className={cn(
+								variant,
+								'absolute inset-0 flex overflow-hidden rounded-lg border border-border bg-background',
+								mode === 'system' &&
+									variant === 'dark' &&
+									'[clip-path:inset(0_0_0_50%)]',
+							)}
+						>
+							<span className="flex w-1/4 flex-col gap-1.5 border-r bg-sidebar p-2">
+								<span className="mb-1 size-2 rounded-sm bg-brand" />
+								<span className="h-1.5 rounded-xs bg-primary/30" />
+								<span className="h-1 rounded-xs bg-border" />
+								<span className="h-1 rounded-xs bg-border" />
+							</span>
+							<span className="flex flex-1 flex-col gap-2 p-2">
+								<span className="h-1.5 w-1/3 rounded-xs bg-foreground/60" />
+								<span className="grid h-4 grid-cols-3 gap-1.5">
+									<span className="rounded-sm bg-brand-light" />
+									<span className="rounded-sm border bg-card" />
+									<span className="rounded-sm border bg-card" />
+								</span>
+								<span className="flex-1 rounded-sm border bg-card" />
+							</span>
+						</span>
+					),
+			)}
+		</span>
+	);
+}
 
 export function SettingsPage() {
 	const { theme, setTheme } = useTheme();
@@ -37,23 +80,14 @@ export function SettingsPage() {
 	}, []);
 
 	return (
-		<div className="mx-auto max-w-4xl">
-			<p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-				Podle vás
-			</p>
-			<h1 className="text-3xl font-semibold tracking-tight">Nastavení</h1>
-			<p className="mt-3 text-sm leading-6 text-muted-foreground">
-				Malé detaily pro pohodlnější práci.
-			</p>
-
-			<div className="mt-10">
-				<AccountCard />
-			</div>
-			<Card className="mt-6 shadow-none">
+		<div className="mx-auto max-w-3xl space-y-4 pb-6">
+			<PageHeader title="Nastavení" />
+			<AccountCard />
+			<Card className="gap-4 py-5">
 				<CardHeader>
 					<CardTitle>Vzhled aplikace</CardTitle>
 					<CardDescription>
-						Vyberte si barevný režim, nebo nechte rozhodnout nastavení Macu.
+						V režimu „Podle systému“ se vzhled mění spolu s nastavením Macu.
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
@@ -65,19 +99,25 @@ export function SettingsPage() {
 						{themes.map(({ value, label, icon: Icon }) => (
 							<Button
 								key={value}
-								variant={theme === value ? 'default' : 'outline'}
-								className="h-24 flex-col gap-3"
+								variant="outline"
+								className="h-auto min-w-0 flex-col gap-2.5 rounded-xl p-2.5 shadow-none aria-pressed:border-primary aria-pressed:bg-accent/50 aria-pressed:text-primary aria-pressed:ring-1 aria-pressed:ring-primary"
 								aria-pressed={theme === value}
 								onClick={() => setTheme(value)}
 							>
-								<Icon className="size-5" aria-hidden="true" />
-								{label}
+								<ThemePreview mode={value} />
+								<span className="flex w-full items-center gap-2 px-1 text-[13px]">
+									<Icon aria-hidden="true" />
+									{label}
+									{theme === value && (
+										<Check className="ml-auto" aria-hidden="true" />
+									)}
+								</span>
 							</Button>
 						))}
 					</div>
 				</CardContent>
 			</Card>
-			<div className="mt-8 flex items-center justify-between px-1 text-xs text-muted-foreground">
+			<div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
 				<p>My Portfolio pro macOS</p>
 				{version && <p>Verze {version}</p>}
 			</div>

@@ -62,6 +62,7 @@ class StockAiAnalysisRunRepository extends BaseRepository
 		AppAdmin $appAdmin,
 		string|null $type = null,
 		int $limit = 5,
+		int $offset = 0,
 	): array
 	{
 		$qb = $this->createQueryBuilder($appAdmin);
@@ -94,6 +95,8 @@ class StockAiAnalysisRunRepository extends BaseRepository
 			);
 		}
 
+		$qb->addOrderBy('stockAiAnalysisRun.id', 'DESC');
+		$qb->setFirstResult($offset);
 		$qb->setMaxResults($limit);
 
 		/** @var array<StockAiAnalysisRun> $results */

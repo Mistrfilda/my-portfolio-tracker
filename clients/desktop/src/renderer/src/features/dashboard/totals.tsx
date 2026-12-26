@@ -21,6 +21,7 @@ export function Metric({
 	value,
 	caption,
 	color,
+	featured = false,
 	iconColor = 'bg-primary/10 text-primary',
 }: {
 	label: string;
@@ -28,15 +29,27 @@ export function Metric({
 	value: string;
 	caption: ReactNode;
 	color?: string;
+	featured?: boolean;
 	iconColor?: string;
 }) {
 	return (
-		<Card className="@container min-w-0 justify-between gap-2 rounded-2xl border-border/70 p-4 tabular-nums">
-			<h2 className="flex items-center gap-2 text-xs font-medium text-muted-foreground @min-[240px]:text-sm">
+		<Card
+			className={cn(
+				'@container min-w-0 justify-between gap-1.5 p-3.5 tabular-nums xl:p-4',
+				featured &&
+					'border-transparent bg-linear-to-br from-brand-light to-brand text-white',
+			)}
+		>
+			<h2
+				className={cn(
+					'flex items-center gap-2 text-xs font-medium @min-[240px]:text-sm',
+					featured ? 'text-white' : 'text-muted-foreground',
+				)}
+			>
 				<span
 					className={cn(
-						'flex size-8 shrink-0 items-center justify-center rounded-lg',
-						iconColor,
+						'grid size-7 shrink-0 place-items-center rounded-lg @max-[180px]:hidden',
+						featured ? 'bg-white/15' : iconColor,
 					)}
 				>
 					<Icon className="size-4" aria-hidden="true" />
@@ -45,13 +58,18 @@ export function Metric({
 			</h2>
 			<p
 				className={cn(
-					'text-xl font-bold tracking-tight @min-[210px]:text-2xl @min-[270px]:text-3xl',
+					'text-[clamp(1.05rem,12cqi,1.8rem)] leading-tight font-semibold tracking-tight [overflow-wrap:anywhere]',
 					color,
 				)}
 			>
 				{value}
 			</p>
-			<div className="flex min-h-5 items-center text-xs text-muted-foreground">
+			<div
+				className={cn(
+					'flex min-h-5 items-center text-xs',
+					featured ? 'text-white/95' : 'text-muted-foreground',
+				)}
+			>
 				{caption}
 			</div>
 		</Card>
@@ -69,16 +87,11 @@ export function Totals({
 }) {
 	const loss = total.profit < 0;
 	return (
-		<div
-			className={cn(
-				'grid gap-3',
-				holdings ? 'grid-cols-3' : 'grid-cols-2 min-[1100px]:grid-cols-4',
-			)}
-		>
+		<div className={cn('grid gap-3', holdings ? 'grid-cols-3' : 'grid-cols-4')}>
 			<Metric
 				label={holdings ? 'Hodnota akcií' : 'Hodnota portfolia'}
 				icon={BriefcaseBusiness}
-				color="text-primary"
+				featured
 				value={money(total.currentValue)}
 				caption={holdings ?? 'Akcie, Portu a krypto'}
 			/>
@@ -99,7 +112,7 @@ export function Totals({
 				caption={
 					<span
 						className={cn(
-							'rounded-md px-2 py-1 font-semibold',
+							'rounded-md px-1.5 py-0.5 font-semibold',
 							tint(total.profitPercent),
 						)}
 					>
@@ -111,7 +124,7 @@ export function Totals({
 				<Metric
 					label="Letos (TWR)"
 					icon={ChartNoAxesCombined}
-					iconColor="bg-chart-2/15 text-primary"
+					iconColor="bg-chart-2/15 text-chart-2"
 					value={percent(history?.yearReturnPercent ?? null)}
 					color={tone(history?.yearReturnPercent ?? null)}
 					caption={

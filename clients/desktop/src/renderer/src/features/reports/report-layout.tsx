@@ -1,7 +1,6 @@
-import { LoaderCircle, RefreshCw, Search } from 'lucide-react';
+import { LoaderCircle, Search } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
-import { dateTime } from '../dashboard/format';
+import { PageHeader } from '@/components/page-header';
 import { DataIssue } from '../dashboard/section';
 import type { DashboardSection } from '../dashboard/use-dashboard';
 
@@ -22,28 +21,12 @@ export function ReportLayout({
 }) {
 	return (
 		<div className="mx-auto max-w-7xl space-y-4 pb-4">
-			<div className="flex items-center justify-between gap-4">
-				<div>
-					<h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-					{view?.data && (
-						<p className="mt-1 text-xs text-muted-foreground">
-							Přehled sestaven {dateTime(view.data.generatedAt)}
-						</p>
-					)}
-				</div>
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={loading}
-					onClick={refresh}
-				>
-					<RefreshCw
-						className={loading ? 'animate-spin' : ''}
-						aria-hidden="true"
-					/>
-					{loading ? 'Načítání…' : 'Obnovit'}
-				</Button>
-			</div>
+			<PageHeader
+				title={title}
+				generatedAt={view?.data?.generatedAt}
+				loading={loading}
+				refresh={refresh}
+			/>
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				{controls}
 			</div>
@@ -93,7 +76,7 @@ export function ReportSearch({
 				placeholder="Název nebo ticker…"
 				value={value}
 				onChange={(event) => onChange(event.target.value)}
-				className="h-9 w-full rounded-lg border bg-background pr-3 pl-9 text-sm"
+				className="h-9 w-full rounded-lg border bg-card pr-3 pl-9 text-sm"
 			/>
 		</label>
 	);

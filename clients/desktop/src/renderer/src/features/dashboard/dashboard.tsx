@@ -1,8 +1,9 @@
-import { LoaderCircle, RefreshCw } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { lazy, Suspense } from 'react';
-import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/page-header';
+import { cn } from '@/lib/utils';
+import { AssetAllocation } from './asset-allocation';
 import { RecentDividends } from './dividends';
-import { dateTime } from './format';
 import { PortfolioGoals } from './goals';
 import { ExchangeRates } from './market';
 import { Performance } from './performance';
@@ -17,33 +18,16 @@ export function Dashboard() {
 	const { view, loading, refresh } = useDashboard();
 	const summary = view?.summary.data;
 	const history = view?.history.data;
+	const hasHistory = history && history.ranges.length > 0;
 	return (
-		<div className="mx-auto max-w-7xl space-y-4 pb-4">
-			<div className="flex flex-wrap items-center justify-between gap-4">
-				<div>
-					<h1 className="text-2xl font-semibold tracking-tight">
-						Přehled portfolia
-					</h1>
-					{summary && (
-						<p className="mt-1 text-xs text-muted-foreground">
-							Souhrn sestaven {dateTime(summary.generatedAt)} · Ceny mohou
-							pocházet z různých okamžiků.
-						</p>
-					)}
-				</div>
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={loading}
-					onClick={refresh}
-				>
-					<RefreshCw
-						className={loading ? 'animate-spin' : ''}
-						aria-hidden="true"
-					/>
-					{loading ? 'Načítání…' : 'Obnovit'}
-				</Button>
-			</div>
+		<div className="@container/dashboard mx-auto max-w-7xl space-y-4 pb-4">
+			<PageHeader
+				title="Přehled portfolia"
+				generatedAt={summary?.generatedAt}
+				note="Ceny mohou pocházet z různých okamžiků."
+				loading={loading}
+				refresh={refresh}
+			/>
 			{loading && (
 				<p
 					role="status"
@@ -63,12 +47,6 @@ export function Dashboard() {
 					))}
 				</div>
 			)}
-			{view && (
-				<PortfolioGoals
-					section={view.goals}
-					today={summary?.generatedAt.slice(0, 10)}
-				/>
-			)}
 			{view?.summary.issue && (
 				<DataIssue issue={view.summary.issue} stale={summary !== null} />
 			)}
@@ -80,17 +58,32 @@ export function Dashboard() {
 				/>
 			)}
 			{summary && <Totals total={summary.total} history={history} />}
-			{history && history.ranges.length > 0 && (
-				<Suspense
-					fallback={
-						<div
-							className="h-80 animate-pulse rounded-2xl bg-card"
-							aria-label="Načítám graf"
-						/>
-					}
-				>
-					<History ranges={history.ranges} />
-				</Suspense>
+			<div
+				className={cn(
+					'grid gap-4 empty:hidden',
+					hasHistory &&
+						'@min-[900px]/dashboard:has-aria-expanded:grid-cols-[minmax(0,1fr)_minmax(18rem,30%)]',
+				)}
+			>
+				{hasHistory && (
+					<Suspense
+						fallback={
+							<div
+								className="h-80 animate-pulse rounded-2xl bg-card"
+								aria-label="Načítám graf"
+							/>
+						}
+					>
+						<History ranges={history.ranges} />
+					</Suspense>
+				)}
+				{summary && <AssetAllocation summary={summary} />}
+			</div>
+			{view && (
+				<PortfolioGoals
+					section={view.goals}
+					today={summary?.generatedAt.slice(0, 10)}
+				/>
 			)}
 			{summary && <PortfolioSummary summary={summary} />}
 			{view && (

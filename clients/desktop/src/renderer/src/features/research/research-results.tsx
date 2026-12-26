@@ -7,7 +7,7 @@ import type {
 } from '../../../../shared/research';
 import { dateTime } from '../dashboard/format';
 import { Empty, Panel } from '../dashboard/section';
-import { estimate, price } from './format';
+import { actions, confidence, estimate, price } from './format';
 
 const groups = {
 	price: 'Modely pro konsenzus',
@@ -19,16 +19,6 @@ const availability = {
 	missing_data: 'Chybí data',
 	invalid_data: 'Neplatná data',
 };
-const actions = {
-	hold: 'Držet',
-	consider_selling: 'Zvážit prodej',
-	add_more: 'Přikoupit',
-	watch_closely: 'Pozorně sledovat',
-	consider_buying: 'Zvážit nákup',
-	wait: 'Vyčkat',
-	not_interesting: 'Bez zájmu',
-};
-const confidence = { low: 'Nízká', medium: 'Střední', high: 'Vysoká' };
 
 export function Models({ data }: { data: StockResearch }) {
 	const row = data.valuation;
@@ -181,16 +171,28 @@ export function AnalysisHistory({ analyses }: { analyses: StockAnalysis[] }) {
 					</div>
 				</dl>
 			</div>
-			<div className="mt-5 space-y-5">
-				{analysis.sections.map((section) => (
-					<section key={section.label}>
-						<h3 className="mb-1 text-sm font-semibold">{section.label}</h3>
-						<p className="whitespace-pre-line text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">
-							{section.text}
-						</p>
-					</section>
-				))}
+			<div className="mt-5">
+				<AnalysisSections sections={analysis.sections} />
 			</div>
 		</Panel>
+	);
+}
+
+export function AnalysisSections({
+	sections,
+}: {
+	sections: StockAnalysis['sections'];
+}) {
+	return (
+		<div className="space-y-5">
+			{sections.map((section) => (
+				<section key={section.label}>
+					<h3 className="mb-1 text-sm font-semibold">{section.label}</h3>
+					<p className="whitespace-pre-line text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">
+						{section.text}
+					</p>
+				</section>
+			))}
+		</div>
 	);
 }

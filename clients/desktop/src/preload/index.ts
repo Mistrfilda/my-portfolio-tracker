@@ -33,6 +33,14 @@ const desktop: DesktopBridge = {
 			ipcRenderer.invoke(REPORT_CHANNELS.periodReport, id) as ReturnType<
 				ReportsBridge['periodReport']
 			>,
+		aiAnalyses: (page, type) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.aiAnalyses, page, type) as ReturnType<
+				ReportsBridge['aiAnalyses']
+			>,
+		aiAnalysis: (id) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.aiAnalysis, id) as ReturnType<
+				ReportsBridge['aiAnalysis']
+			>,
 		investmentPlans: (page) =>
 			ipcRenderer.invoke(REPORT_CHANNELS.investmentPlans, page) as ReturnType<
 				ReportsBridge['investmentPlans']

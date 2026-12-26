@@ -1,10 +1,12 @@
 import {
+	ChartNoAxesColumnIncreasing,
 	Check,
 	ExternalLink,
 	LoaderCircle,
 	LogOut,
-	UserRound,
+	SlidersHorizontal,
 } from 'lucide-react';
+import { Link } from 'react-router';
 import type { SessionIssue } from '../../../shared/session';
 import { useSession } from '@/lib/session';
 import { Button } from '@/components/ui/button';
@@ -12,6 +14,7 @@ import {
 	Card,
 	CardContent,
 	CardDescription,
+	CardFooter,
 	CardHeader,
 	CardTitle,
 } from '@/components/ui/card';
@@ -33,28 +36,71 @@ const messages: Record<SessionIssue, string> = {
 		'Z tohoto Macu jste odhlášeni. Ukončení relace na serveru se nepodařilo potvrdit.',
 };
 
-export function AccountCard() {
+export function ConnectAccount({ title }: { title: string }) {
+	return (
+		<div className="flex min-h-full flex-col">
+			<div className="window-drag h-14 shrink-0" />
+			<div className="mx-auto my-auto w-full max-w-md pb-14 text-center">
+				<AccountCard title={title} />
+				<Button
+					asChild
+					variant="ghost"
+					size="sm"
+					className="mt-4 text-muted-foreground"
+				>
+					<Link to="/settings">
+						<SlidersHorizontal aria-hidden="true" />
+						Upravit vzhled
+					</Link>
+				</Button>
+			</div>
+		</div>
+	);
+}
+
+export function AccountCard({ title }: { title?: string }) {
 	const { state, available, bridgeError, run } = useSession();
 	const status = state?.status;
 	const busy = !state || status === 'restoring' || status === 'signing-out';
 	return (
-		<Card className="shadow-none">
+		<Card className={title ? 'gap-5 pt-8 pb-5' : 'gap-4 py-5'}>
 			<CardHeader>
-				<CardTitle className="flex items-center gap-2">
-					<UserRound className="size-4" aria-hidden="true" />
-					{status === 'signed-in' ? 'Váš účet' : 'Připojení účtu'}
-				</CardTitle>
-				<CardDescription>
-					{state
-						? state.connection.name + ' · ' + state.connection.serverUrl
-						: 'My Portfolio'}
-				</CardDescription>
+				{title ? (
+					<>
+						<span className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-linear-to-br from-brand-light to-brand text-white shadow-sm">
+							<ChartNoAxesColumnIncreasing
+								className="size-9"
+								aria-hidden="true"
+							/>
+						</span>
+						<h1 className="text-center text-2xl font-semibold tracking-tight">
+							{title}
+						</h1>
+					</>
+				) : (
+					<>
+						<CardTitle>
+							{status === 'signed-in' ? 'Váš účet' : 'Připojení účtu'}
+						</CardTitle>
+						{state && (
+							<CardDescription className="[overflow-wrap:anywhere]">
+								{state.connection.name} · {state.connection.serverUrl}
+							</CardDescription>
+						)}
+					</>
+				)}
 			</CardHeader>
-			<CardContent className="space-y-5">
+			<CardContent
+				className={
+					title
+						? 'space-y-5 px-8 [&>div]:justify-center [&>p]:justify-center'
+						: 'space-y-4'
+				}
+			>
 				{!available ? (
-					<p className="text-sm text-muted-foreground">
-						Přihlášení je dostupné v desktopové aplikaci pro Mac. Toto je náhled
-						v prohlížeči.
+					<p className="text-sm leading-6 text-muted-foreground">
+						V prohlížeči je dostupný jen náhled. Pro přihlášení otevřete
+						aplikaci My Portfolio na Macu.
 					</p>
 				) : busy ? (
 					<p
@@ -69,7 +115,7 @@ export function AccountCard() {
 				) : status === 'signed-in' && state.user ? (
 					<div className="flex flex-wrap items-center justify-between gap-4">
 						<div className="flex min-w-0 items-center gap-3">
-							<div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+							<div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-positive/10 text-positive">
 								<Check className="size-5" aria-hidden="true" />
 							</div>
 							<div className="min-w-0">
@@ -79,7 +125,7 @@ export function AccountCard() {
 								<p className="truncate text-xs text-muted-foreground">
 									{state.user.username}
 								</p>
-								<p role="status" className="mt-1 text-xs text-primary">
+								<p role="status" className="mt-1 text-xs text-positive">
 									Účet je připojený
 								</p>
 							</div>
@@ -115,10 +161,13 @@ export function AccountCard() {
 				) : (
 					<>
 						<p className="max-w-xl text-sm leading-6 text-muted-foreground">
-							Připojte svůj stávající účet. Přihlášení a povolení přístupu
-							dokončíte na serveru v prohlížeči.
+							V prohlížeči se přihlaste a povolte aplikaci číst údaje o vašem
+							portfoliu.
 						</p>
-						<Button onClick={() => run('signIn')}>
+						<Button
+							className={title ? 'h-10 w-full' : undefined}
+							onClick={() => run('signIn')}
+						>
 							<ExternalLink aria-hidden="true" />
 							Přihlásit se
 						</Button>
@@ -127,7 +176,7 @@ export function AccountCard() {
 				{state?.issue && (
 					<p
 						role="alert"
-						className="rounded-lg border bg-muted/50 px-4 py-3 text-sm leading-6"
+						className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm leading-6"
 					>
 						{messages[state.issue]}
 					</p>
@@ -138,6 +187,11 @@ export function AccountCard() {
 					</p>
 				)}
 			</CardContent>
+			{title && state && (
+				<CardFooter className="justify-center border-t pt-4 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+					{state.connection.name} · {state.connection.serverUrl}
+				</CardFooter>
+			)}
 		</Card>
 	);
 }

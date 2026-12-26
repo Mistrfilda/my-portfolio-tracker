@@ -22,6 +22,10 @@ export function App() {
 								element={<ReportPage kind="statistics" />}
 							/>
 							<Route
+								path="ai-analyses"
+								element={<ReportPage kind="analyses" />}
+							/>
+							<Route
 								path="investment-plans"
 								element={<ReportPage kind="plans" />}
 							/>

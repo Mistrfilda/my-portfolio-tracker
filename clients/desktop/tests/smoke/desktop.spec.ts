@@ -84,6 +84,14 @@ test('isolates Node, saves appearance, and starts and cancels PKCE login', async
 			page.evaluate(() => window.desktop!.reports.periodReport('../other')),
 		).rejects.toThrow();
 		await expect(
+			page.evaluate(() =>
+				window.desktop!.reports.aiAnalyses(1, 'unknown' as 'all'),
+			),
+		).rejects.toThrow();
+		await expect(
+			page.evaluate(() => window.desktop!.reports.aiAnalysis('../other')),
+		).rejects.toThrow();
+		await expect(
 			page.evaluate(() => window.desktop!.reports.investmentPlans(0)),
 		).rejects.toThrow();
 		await expect(
@@ -94,6 +102,10 @@ test('isolates Node, saves appearance, and starts and cancels PKCE login', async
 				window.desktop!.reports.statistics(),
 				window.desktop!.reports.periodReports(1),
 				window.desktop!.reports.periodReport(
+					'00000000-0000-4000-8000-000000000001',
+				),
+				window.desktop!.reports.aiAnalyses(1, 'all'),
+				window.desktop!.reports.aiAnalysis(
 					'00000000-0000-4000-8000-000000000001',
 				),
 				window.desktop!.reports.investmentPlans(1),
@@ -135,6 +147,7 @@ test('isolates Node, saves appearance, and starts and cancels PKCE login', async
 			page.getByRole('heading', { name: 'Nastavení', exact: true }),
 		).toBeVisible();
 		await expect(page.getByText('Verze ' + info.app.version)).toBeVisible();
+		await page.getByRole('button', { name: 'Sbalit navigaci' }).click();
 		await page.getByRole('button', { name: 'Tmavý', exact: true }).click();
 		await expect(page.locator('html')).toHaveClass('dark');
 		await page.reload();
@@ -142,6 +155,20 @@ test('isolates Node, saves appearance, and starts and cancels PKCE login', async
 			page.getByRole('heading', { name: 'Vítejte v My Portfolio.' }),
 		).toBeVisible();
 		await expect(page.locator('html')).toHaveClass('dark');
+		const expand = page.getByRole('button', { name: 'Rozbalit navigaci' });
+		await expect(expand).toHaveAttribute('aria-expanded', 'false');
+		const navigation = page.getByRole('navigation');
+		await navigation.getByRole('link', { name: 'Nastavení' }).click();
+		await expect(
+			page.getByRole('button', { name: 'Tmavý', exact: true }),
+		).toHaveAttribute('aria-pressed', 'true');
+		await navigation
+			.getByRole('link', { name: 'Přehled', exact: true })
+			.click();
+		await expand.click();
+		await expect(
+			page.getByRole('button', { name: 'Sbalit navigaci' }),
+		).toHaveAttribute('aria-expanded', 'true');
 		expect(errors).toEqual([]);
 
 		// Intercept only the OS browser opener in this isolated test process.

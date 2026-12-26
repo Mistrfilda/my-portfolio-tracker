@@ -5,9 +5,9 @@ import {
 	ArrowUpDown,
 	Check,
 	ChevronDown,
-	ChevronRight,
 	Columns3,
 	Search,
+	X,
 } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import type { StockHolding } from '../../../../shared/stocks';
@@ -325,14 +325,14 @@ export function HoldingsTable({
 						placeholder="Název nebo ticker…"
 						value={query}
 						onChange={(event) => setQuery(event.target.value)}
-						className="h-9 w-full rounded-md border bg-background pr-3 pl-9 text-xs lg:text-sm"
+						className="h-9 w-full rounded-md border bg-card pr-3 pl-9 text-xs lg:text-sm"
 					/>
 				</div>
 				<select
 					aria-label="Obchodní měna"
 					value={currency}
 					onChange={(event) => setCurrency(event.target.value)}
-					className="h-9 rounded-md border bg-background px-2 text-xs lg:px-3 lg:text-sm"
+					className="h-9 rounded-md border bg-card px-2 text-xs lg:px-3 lg:text-sm"
 				>
 					<option value="">Všechny měny</option>
 					{currencies.map((code) => (
@@ -343,7 +343,7 @@ export function HoldingsTable({
 					aria-label="Řazení akcií"
 					value={sort}
 					onChange={(event) => setSort(event.target.value as StockSort)}
-					className="h-9 max-w-44 rounded-md border bg-background px-2 text-xs lg:max-w-52 lg:px-3 lg:text-sm"
+					className="h-9 max-w-44 rounded-md border bg-card px-2 text-xs lg:max-w-52 lg:px-3 lg:text-sm"
 				>
 					{Object.entries(stockSortOptions).map(([key, title]) => (
 						<option key={key} value={key}>
@@ -354,21 +354,11 @@ export function HoldingsTable({
 				<ColumnMenu appearance={appearance} onChange={setAppearance} />
 			</div>
 			{filtered.length === 0 ? (
-				<div className="space-y-3 p-5">
+				<div className="p-5">
 					<Empty>Zadanému hledání neodpovídá žádná akcie.</Empty>
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => {
-							setQuery('');
-							setCurrency('');
-						}}
-					>
-						Vymazat filtry
-					</Button>
 				</div>
 			) : (
-				<div className="max-h-[55vh] overflow-auto">
+				<div className="max-h-[55vh] scroll-pr-12 overflow-auto">
 					<table className="w-full whitespace-nowrap text-right text-[13px] tabular-nums">
 						<caption className="sr-only">Přehled držených akcií</caption>
 						<thead className="sticky top-0 z-20 bg-muted text-xs text-muted-foreground">
@@ -392,7 +382,11 @@ export function HoldingsTable({
 										Zisk v měně brokera
 									</th>
 								)}
-								<th rowSpan={groups ? 2 : 1} scope="col" className="border-b">
+								<th
+									rowSpan={groups ? 2 : 1}
+									scope="col"
+									className="sticky right-0 border-b bg-muted shadow-[-1px_0_var(--border)]"
+								>
 									<span className="sr-only">Pozice</span>
 								</th>
 							</tr>
@@ -428,7 +422,12 @@ export function HoldingsTable({
 												{cell(column, item)}
 											</td>
 										))}
-										<td className="pr-1">
+										<td
+											className={cn(
+												'sticky right-0 bg-card px-1 shadow-[-1px_0_var(--border)] group-hover:bg-muted',
+												active && 'bg-accent text-primary',
+											)}
+										>
 											<Button
 												variant="ghost"
 												size="icon-sm"
@@ -437,7 +436,7 @@ export function HoldingsTable({
 												aria-controls="holding-detail"
 												onClick={() => onSelect(item)}
 											>
-												<ChevronRight aria-hidden="true" />
+												<ChevronDown aria-hidden="true" />
 											</Button>
 										</td>
 									</tr>
@@ -448,10 +447,26 @@ export function HoldingsTable({
 				</div>
 			)}
 			<div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-xs text-muted-foreground">
-				<span aria-live="polite">
-					Zobrazeno {filtered.length} z {items.length} společností. Váhy platí
-					pro celé akciové portfolio.
-				</span>
+				<div className="flex flex-wrap items-center gap-2">
+					<span aria-live="polite">
+						Zobrazeno {filtered.length} z {items.length} společností. Váhy platí
+						pro celé akciové portfolio.
+					</span>
+					{(query || currency) && (
+						<Button
+							variant="ghost"
+							size="xs"
+							className="text-primary"
+							onClick={() => {
+								setQuery('');
+								setCurrency('');
+							}}
+						>
+							<X aria-hidden="true" />
+							Vymazat filtry
+						</Button>
+					)}
+				</div>
 				{appearance.colors && yields.length > 0 && (
 					<div
 						className="flex items-center gap-2"

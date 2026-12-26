@@ -1,22 +1,18 @@
-import { AccountCard } from '@/components/account-card';
-import { Stocks } from '@/features/stocks/stocks';
+import { lazy, Suspense } from 'react';
+import { ConnectAccount } from '@/components/account-card';
+import { PageHeader } from '@/components/page-header';
 import { useSession } from '@/lib/session';
+
+const Stocks = lazy(() => import('@/features/stocks/stocks'));
 
 export function StocksPage() {
 	const { state } = useSession();
-	if (state?.status === 'signed-in' && state.user)
-		return <Stocks key={state.connection.serverUrl + ':' + state.user.id} />;
-	return (
-		<div className="mx-auto max-w-4xl space-y-6">
-			<div>
-				<h1 className="text-3xl font-semibold tracking-tight">
-					Akcie a pozice
-				</h1>
-				<p className="mt-3 text-sm text-muted-foreground">
-					Připojte účet pro zobrazení držených akcií a jednotlivých nákupů.
-				</p>
-			</div>
-			<AccountCard />
-		</div>
-	);
+	if (state?.status === 'signed-in' && state.user) {
+		return (
+			<Suspense fallback={<PageHeader title="Akcie a pozice" loading />}>
+				<Stocks key={state.connection.serverUrl + ':' + state.user.id} />
+			</Suspense>
+		);
+	}
+	return <ConnectAccount title="Akcie a pozice" />;
 }

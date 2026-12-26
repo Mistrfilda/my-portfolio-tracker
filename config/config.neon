@@ -256,6 +256,8 @@ services:
 	- App\Stock\Position\Api\StockHoldingSerializer
 	- App\Stock\Asset\Api\StockAssetSerializer
 	- App\Stock\Asset\Api\StockAssetController
+	- App\Stock\AiAnalysis\Api\AiAnalysisController
+	- App\Stock\AiAnalysis\Api\AiAnalysisSerializer
 	- App\Stock\AiAnalysis\InvestmentPlan\Api\InvestmentPlanController
 	- App\Stock\AiAnalysis\InvestmentPlan\Api\InvestmentPlanSerializer
 	- App\Stock\Asset\Api\StockResearchController

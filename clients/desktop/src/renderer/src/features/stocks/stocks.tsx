@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react';
-import { LoaderCircle, RefreshCw } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { useLocation } from 'react-router';
-import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/page-header';
 import { useSession } from '@/lib/session';
-import { dateTime } from '../dashboard/format';
 import { DataIssue, Empty } from '../dashboard/section';
 import { Totals } from '../dashboard/totals';
 import { filterHoldings, type StockSort } from './filter';
@@ -11,7 +10,7 @@ import { HoldingDetail } from './holding-detail';
 import { HoldingsTable } from './holdings-table';
 import { useStocks } from './use-stocks';
 
-export function Stocks() {
+export default function Stocks() {
 	const { view, loading, refresh } = useStocks();
 	const { state } = useSession();
 	const location = useLocation();
@@ -37,31 +36,13 @@ export function Stocks() {
 		filtered.find((item) => item.stock.id === selectedId) ?? filtered[0];
 	return (
 		<div className="mx-auto max-w-7xl space-y-4 pb-4">
-			<div className="flex flex-wrap items-center justify-between gap-4">
-				<div>
-					<h1 className="text-2xl font-semibold tracking-tight">
-						Akcie a pozice
-					</h1>
-					{portfolio && (
-						<p className="mt-1 text-xs text-muted-foreground">
-							Přehled sestaven {dateTime(portfolio.generatedAt)} · Aktuálnost
-							cen najdete u jednotlivých akcií.
-						</p>
-					)}
-				</div>
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={loading}
-					onClick={refresh}
-				>
-					<RefreshCw
-						aria-hidden="true"
-						className={loading ? 'animate-spin' : ''}
-					/>
-					{loading ? 'Načítání…' : 'Obnovit'}
-				</Button>
-			</div>
+			<PageHeader
+				title="Akcie a pozice"
+				generatedAt={portfolio?.generatedAt}
+				note="Čas aktualizace ceny najdete u každé akcie."
+				loading={loading}
+				refresh={refresh}
+			/>
 			{loading && (
 				<p
 					role="status"

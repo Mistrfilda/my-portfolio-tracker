@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, History } from 'lucide-react';
+import { ChevronDown, CircleCheck, History } from 'lucide-react';
 import { Link } from 'react-router';
 import type { PortfolioGoal } from '../../../../shared/dashboard';
 import { Button } from '@/components/ui/button';
@@ -26,15 +26,16 @@ function GoalCard({
 	const done = goal.completionPercent >= 100;
 	const amount = (value: number) => money(value, goal.currency);
 	return (
-		<article className="min-w-0 space-y-2 rounded-xl border px-3.5 py-3 tabular-nums">
+		<article className="min-w-0 space-y-2 rounded-xl bg-muted/55 px-3.5 py-3 tabular-nums">
 			<div className="flex items-center justify-between gap-2">
 				<h4 className="text-sm font-semibold">{label}</h4>
 				<strong
 					className={cn(
-						'shrink-0 text-sm',
+						'flex shrink-0 items-center gap-1 text-sm',
 						done ? 'text-positive' : 'text-primary',
 					)}
 				>
+					{done && <CircleCheck className="size-3.5" aria-hidden="true" />}
 					{completion}
 				</strong>
 			</div>
@@ -47,12 +48,12 @@ function GoalCard({
 				aria-valuemax={100}
 				aria-valuenow={progress}
 				aria-valuetext={completion}
-				className="h-2 overflow-hidden rounded-full bg-muted"
+				className="h-1.5 overflow-hidden rounded-full bg-border"
 			>
 				<div
 					className={cn(
 						'h-full rounded-full',
-						done ? 'bg-positive' : 'bg-primary',
+						done ? 'bg-positive' : 'bg-chart-1',
 					)}
 					style={{ width: progress + '%' }}
 				/>
@@ -129,6 +130,7 @@ export function PortfolioGoals({
 	return (
 		<Panel
 			title="Aktuální cíle portfolia"
+			className="gap-3 xl:py-4"
 			caption={
 				goals.length > 0 && 'Splněno ' + completed + ' / ' + goals.length
 			}

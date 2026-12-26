@@ -30,6 +30,8 @@ import {
 } from '../fixtures/assets';
 import { parseCalendar, parseClosed } from '../../src/main/reports/contracts';
 import {
+	parseAiAnalyses,
+	parseAiAnalysis,
 	parseResearch,
 	parseValuations,
 	parseWatchlist,
@@ -47,6 +49,11 @@ import {
 	parseInvestmentPlan,
 	parseInvestmentPlans,
 } from '../../src/main/reports/plans';
+import {
+	analysesFixture,
+	analysisFixture,
+	marketFixture,
+} from '../fixtures/analyses';
 import { planFixture, cashPlanFixture, plansFixture } from '../fixtures/plans';
 import type { SessionState } from '../../src/shared/session';
 import {
@@ -76,6 +83,95 @@ function setup() {
 }
 
 describe('personal portfolio reports', () => {
+	it('requests only validated AI history pages, scopes and run IDs', async () => {
+		const { request, reports } = setup();
+		const detail = analysisFixture();
+		const { id } = detail.run;
+		expect(() => reports.aiAnalyses(0, 'all')).toThrow();
+		expect(() =>
+			reports.aiAnalyses(1, 'market&user=other' as 'market'),
+		).toThrow();
+		expect(() => reports.aiAnalysis('../other')).toThrow();
+		expect(request).not.toHaveBeenCalled();
+		const filtered = {
+			...analysesFixture(),
+			page: 2,
+			items: [detail.run],
+			hasMore: false,
+		};
+		request
+			.mockResolvedValueOnce(Response.json(analysesFixture()))
+			.mockResolvedValueOnce(Response.json(filtered))
+			.mockResolvedValueOnce(
+				Response.json({
+					...detail,
+					rawResponse: 'private',
+					run: {
+						...detail.run,
+						generatedPrompt: 'private',
+						inputSnapshot: 'private',
+					},
+					companies: detail.companies.map((item) => ({
+						...item,
+						structuredData: 'private',
+					})),
+				}),
+			);
+		expect((await reports.aiAnalyses(1, 'all')).data).toEqual(
+			analysesFixture(),
+		);
+		expect((await reports.aiAnalyses(2, 'portfolio')).data).toEqual(filtered);
+		const result = reports.aiAnalysis(id);
+		expect(reports.aiAnalysis(id)).toBe(result);
+		expect((await result).data).toEqual(detail);
+		expect(
+			request.mock.calls.map(([url, options]) => {
+				const target = new URL(String(url));
+				return options?.method + ' ' + target.pathname + target.search;
+			}),
+		).toEqual([
+			'GET /api/v1/portfolio/ai-analyses?page=1',
+			'GET /api/v1/portfolio/ai-analyses?page=2&type=portfolio',
+			'GET /api/v1/portfolio/ai-analyses/' + id,
+		]);
+	});
+
+	it('checks completed run and company identities, allowing market-only summaries', () => {
+		const page = analysesFixture();
+		const market = marketFixture();
+		const detail = analysisFixture();
+		const { id } = detail.run;
+		const company = detail.companies[0]!;
+		expect(parseAiAnalysis(market, market.run.id)).toEqual(market);
+		expect(() => parseAiAnalyses(page, 2)).toThrow();
+		expect(() => parseAiAnalysis(market, id)).toThrow();
+		expect(() =>
+			parseAiAnalysis(
+				{ ...detail, run: { ...detail.run, processedAt: null } },
+				id,
+			),
+		).toThrow();
+		expect(() =>
+			parseAiAnalysis({ ...detail, companies: [company, company] }, id),
+		).toThrow();
+		expect(() =>
+			parseAiAnalysis(
+				{ ...detail, sections: [{ label: 'Note', text: 42 }] },
+				id,
+			),
+		).toThrow();
+		for (const change of [
+			{ source: 'other' },
+			{ action: 'invalid' },
+			{ createdAt: market.run.createdAt },
+		]) {
+			const row = { ...company, analysis: { ...company.analysis, ...change } };
+			expect(() =>
+				parseAiAnalysis({ ...detail, companies: [row] }, id),
+			).toThrow();
+		}
+	});
+
 	it('requests only the selected page and completed investment plan over GET', async () => {
 		const { request, reports } = setup();
 		const detail = planFixture();

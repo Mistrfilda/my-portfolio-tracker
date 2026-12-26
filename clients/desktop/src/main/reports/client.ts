@@ -18,7 +18,12 @@ import type {
 } from '../../shared/reports';
 import { ApiClient } from '../api/client';
 import type { SessionService } from '../auth/session-service';
-import { nullable, uuid } from '../api/contracts';
+import { nullable, option, uuid } from '../api/contracts';
+import {
+	analysisTypes,
+	type AnalysisDetail,
+	type AnalysisPage,
+} from '../../shared/analyses';
 import type {
 	PortfolioStatistics,
 	PeriodReport,
@@ -38,6 +43,8 @@ import {
 	reportYear,
 } from './contracts';
 import {
+	parseAiAnalyses,
+	parseAiAnalysis,
 	parseResearch,
 	parseWatchlist,
 	parseValuations,
@@ -67,6 +74,8 @@ export class ReportsClient extends ApiClient {
 		const statistics: Reads<PortfolioStatistics> = new Map();
 		const periodReports: Reads<PeriodReportPage> = new Map();
 		const periodReport: Reads<PeriodReport> = new Map();
+		const aiAnalyses: Reads<AnalysisPage> = new Map();
+		const aiAnalysis: Reads<AnalysisDetail> = new Map();
 		const investmentPlans: Reads<InvestmentPlanPage> = new Map();
 		const investmentPlan: Reads<InvestmentPlan> = new Map();
 
@@ -94,6 +103,27 @@ export class ReportsClient extends ApiClient {
 				const path = 'portfolio/statistics';
 				return read(statistics, path, (token) =>
 					this.get(path, token, parseStatistics, 4 * 1024 * 1024),
+				);
+			},
+			aiAnalyses: (page, type) => {
+				const filter = option(type, analysisTypes);
+				const path =
+					'portfolio/ai-analyses?page=' +
+					reportPage(page) +
+					(filter === 'all' ? '' : '&type=' + filter);
+				return read(aiAnalyses, path, (token) =>
+					this.get(path, token, (value) => parseAiAnalyses(value, page)),
+				);
+			},
+			aiAnalysis: (id) => {
+				const path = 'portfolio/ai-analyses/' + uuid(id);
+				return read(aiAnalysis, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parseAiAnalysis(value, id),
+						4 * 1024 * 1024,
+					),
 				);
 			},
 			investmentPlans: (page) => {

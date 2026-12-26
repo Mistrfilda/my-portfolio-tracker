@@ -198,6 +198,20 @@ if (hasInstanceLock)
 			},
 		);
 		ipcMain.handle(
+			REPORT_CHANNELS.aiAnalyses,
+			(event, ...args: Parameters<ReportsBridge['aiAnalyses']>) => {
+				assertTrustedSender(event, args, 2);
+				return reports.aiAnalyses(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.aiAnalysis,
+			(event, ...args: Parameters<ReportsBridge['aiAnalysis']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.aiAnalysis(...args);
+			},
+		);
+		ipcMain.handle(
 			REPORT_CHANNELS.investmentPlans,
 			(event, ...args: Parameters<ReportsBridge['investmentPlans']>) => {
 				assertTrustedSender(event, args, 1);

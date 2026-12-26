@@ -103,7 +103,19 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 		await page.screenshot({
 			path: test.info().outputPath('dashboard-light.png'),
 			scale: 'css',
+			animations: 'disabled',
 		});
+		const stocks = page.getByRole('link', { name: /^Akcie .*82,5\s%/ });
+		await expect(stocks).toHaveAttribute('href', '/stocks');
+		const chartWidth = () => graph.evaluate((canvas) => canvas.clientWidth);
+		const splitWidth = await chartWidth();
+		await page.getByRole('button', { name: 'Skrýt Složení portfolia' }).click();
+		await expect(stocks).toBeHidden();
+		await expect.poll(chartWidth).toBeGreaterThan(splitWidth);
+		await page
+			.getByRole('button', { name: 'Zobrazit Složení portfolia' })
+			.click();
+		await expect.poll(chartWidth).toBe(splitWidth);
 		const detail = page.getByRole('button', { name: 'Detail cílů' });
 		await expect(detail).toHaveAttribute('aria-expanded', 'false');
 		await detail.click();
@@ -177,6 +189,7 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 		await page.screenshot({
 			path: test.info().outputPath('dashboard-dark.png'),
 			scale: 'css',
+			animations: 'disabled',
 		});
 		await page.locator('main').evaluate((element) => {
 			element.scrollTop = 850;
@@ -219,6 +232,17 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 				.locator('main')
 				.evaluate((element) => element.scrollWidth <= element.clientWidth),
 		).toBe(true);
+		await page.locator('main').evaluate((element) => {
+			element.scrollTop = 0;
+		});
+		await expect
+			.poll(() =>
+				graph.evaluate(
+					(canvas) =>
+						canvas.getBoundingClientRect().bottom <= window.innerHeight,
+				),
+			)
+			.toBe(true);
 		await page.screenshot({
 			path: test.info().outputPath('dashboard-small.png'),
 			scale: 'css',

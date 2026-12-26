@@ -64,16 +64,13 @@ export function Panel({
 	const id = useId();
 	const [open, setOpen] = useState(true);
 	return (
-		<Card
-			className={cn(
-				'min-w-0 gap-4 rounded-2xl border-border/70 p-5',
-				className,
-			)}
-		>
+		<Card className={cn('min-w-0 gap-4 p-4 xl:p-5', className)}>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div>
 					<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-						<h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+						<h2 className="text-[17px] font-semibold tracking-tight">
+							{title}
+						</h2>
 						{caption && (
 							<span className="text-xs text-muted-foreground">{caption}</span>
 						)}
@@ -88,14 +85,14 @@ export function Panel({
 						{collapsible && (
 							<Button
 								variant="ghost"
-								size="sm"
-								className="text-xs text-muted-foreground"
+								size="icon-sm"
+								className="text-muted-foreground"
+								title={open ? 'Skrýt' : 'Zobrazit'}
+								aria-label={(open ? 'Skrýt ' : 'Zobrazit ') + title}
 								aria-controls={id}
 								aria-expanded={open}
 								onClick={() => setOpen(!open)}
 							>
-								{open ? 'Skrýt' : 'Zobrazit'}
-								<span className="sr-only"> {title}</span>
 								<ChevronDown
 									className={open ? 'rotate-180' : ''}
 									aria-hidden="true"
@@ -106,7 +103,7 @@ export function Panel({
 				)}
 			</div>
 			{notice}
-			<div id={id} hidden={!open} className="min-w-0 empty:hidden">
+			<div id={id} hidden={!open} className="min-w-0 flex-1 empty:hidden">
 				{children}
 			</div>
 		</Card>
@@ -128,7 +125,7 @@ export function Segments<T extends string>({
 		<div
 			role="group"
 			aria-label={label}
-			className="inline-flex gap-1 rounded-lg bg-muted p-1"
+			className="inline-flex gap-0.5 rounded-[10px] bg-muted p-1"
 		>
 			{options.map((option) => (
 				<button
@@ -136,7 +133,7 @@ export function Segments<T extends string>({
 					type="button"
 					aria-pressed={option.value === value}
 					title={option.title}
-					className="rounded-md px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-primary aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm"
+					className="rounded-md px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-primary aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-xs aria-pressed:ring-1 aria-pressed:ring-border/60"
 					onClick={() => onChange(option.value)}
 				>
 					{option.label}

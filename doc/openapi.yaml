@@ -190,6 +190,72 @@ paths:
                                 $ref: '#/components/schemas/OAuthErrorResponse'
                 '503':
                     $ref: '#/components/responses/DataUnavailable'
+    /portfolio/ai-analyses:
+        get:
+            summary: Saved AI analyses
+            description: >-
+                Returns the user's runs in reverse creation order, ten per page.
+                A run can match multiple scopes. Pending runs have no processing date.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: page
+                  in: query
+                  schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}
+                - name: type
+                  in: query
+                  schema: {type: string, enum: [portfolio, watchlist, market, daily_brief, single_stock]}
+            responses:
+                '200':
+                    description: Saved AI analyses
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AiAnalysisPage'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
+    /portfolio/ai-analyses/{id}:
+        get:
+            summary: Completed AI analysis
+            description: >-
+                Returns the owner's saved summaries and company results.
+                Excludes prompts, input snapshots and raw model responses.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: {type: string, format: uuid}
+            responses:
+                '200':
+                    description: Completed AI analysis
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AiAnalysis'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '404':
+                    description: No completed analysis with this ID for this user
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OAuthErrorResponse'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
     /portfolio/investment-plans:
         get:
             summary: Saved AI investment plans
@@ -1447,6 +1513,56 @@ components:
                 annualizedTimeWeightedReturnPercent: {type: number, nullable: true}
                 moneyWeightedReturnPercent: {type: number, nullable: true}
                 xirrPercent: {type: number, nullable: true}
+        AiAnalysisPage:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, page, hasMore, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                page: {type: integer, minimum: 1}
+                hasMore: {type: boolean}
+                items:
+                    type: array
+                    maxItems: 10
+                    items:
+                        $ref: '#/components/schemas/AiAnalysisHeader'
+        AiAnalysisHeader:
+            type: object
+            additionalProperties: false
+            required: [id, scope, createdAt, processedAt, source]
+            properties:
+                id: {type: string, format: uuid}
+                scope: {type: string}
+                createdAt: {type: string, format: date-time}
+                processedAt: {type: string, format: date-time, nullable: true}
+                source: {type: string, nullable: true}
+        AiAnalysis:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, run, sections, companies]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                run:
+                    $ref: '#/components/schemas/AiAnalysisHeader'
+                sections:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ResearchAnalysisSection'
+                companies:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AiAnalysisCompany'
+        AiAnalysisCompany:
+            type: object
+            additionalProperties: false
+            required: [id, name, ticker, type, analysis]
+            properties:
+                id: {type: string, format: uuid}
+                name: {type: string, nullable: true}
+                ticker: {type: string, nullable: true}
+                type: {type: string, enum: [portfolio, watchlist, simple_watchlist, single_stock]}
+                analysis:
+                    $ref: '#/components/schemas/ResearchAnalysis'
         InvestmentPlanPage:
             type: object
             additionalProperties: false

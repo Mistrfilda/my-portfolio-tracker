@@ -1,4 +1,10 @@
 import type {
+	AnalysisDetail,
+	AnalysisHeader,
+	AnalysisPage,
+} from '../../shared/analyses';
+import { parseReportPage } from './contracts';
+import type {
 	Estimate,
 	ResearchQuote,
 	StockAnalysis,
@@ -137,6 +143,17 @@ function model(value: unknown): ValuationModel {
 	};
 }
 
+function sections(value: unknown): StockAnalysis['sections'] {
+	return list(
+		value,
+		(v) => {
+			const section = object(v);
+			return { label: string(section.label), text: text(section.text) };
+		},
+		32,
+	);
+}
+
 function analysis(value: unknown): StockAnalysis {
 	const data = object(value);
 	return {
@@ -161,14 +178,62 @@ function analysis(value: unknown): StockAnalysis {
 		fairPrice: nullable(data.fairPrice, number),
 		low: nullable(data.low, number),
 		high: nullable(data.high, number),
-		sections: list(
-			data.sections,
-			(v) => {
-				const section = object(v);
-				return { label: string(section.label), text: text(section.text) };
-			},
-			32,
-		),
+		sections: sections(data.sections),
+	};
+}
+
+function analysisHeader(value: unknown): AnalysisHeader {
+	const data = object(value);
+	return {
+		id: uuid(data.id),
+		scope: string(data.scope),
+		createdAt: timestamp(data.createdAt),
+		processedAt: nullable(data.processedAt, timestamp),
+		source: nullable(data.source, string),
+	};
+}
+
+export function parseAiAnalyses(value: unknown, page: number): AnalysisPage {
+	return parseReportPage(value, page, analysisHeader);
+}
+
+export function parseAiAnalysis(value: unknown, id: string): AnalysisDetail {
+	const data = object(value);
+	const run = analysisHeader(data.run);
+	if (run.id !== id || !run.processedAt) return invalid();
+	const companies = list(
+		data.companies,
+		(v) => {
+			const item = object(v);
+			const result = analysis(item.analysis);
+			if (
+				result.createdAt !== run.createdAt ||
+				result.processedAt !== run.processedAt ||
+				result.source !== run.source
+			)
+				return invalid();
+			return {
+				id: uuid(item.id),
+				name: nullable(item.name, string),
+				ticker: nullable(item.ticker, string),
+				type: option(item.type, [
+					'portfolio',
+					'watchlist',
+					'simple_watchlist',
+					'single_stock',
+				]),
+				analysis: result,
+			};
+		},
+		1000,
+	);
+	if (new Set(companies.map((item) => item.id)).size !== companies.length)
+		return invalid();
+	return {
+		generatedAt: timestamp(data.generatedAt),
+		run,
+		sections: sections(data.sections),
+		companies,
 	};
 }
 
