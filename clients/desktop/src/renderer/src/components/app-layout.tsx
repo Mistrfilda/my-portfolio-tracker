@@ -8,6 +8,9 @@ import {
 	History,
 	Star,
 	Scale,
+	Bitcoin,
+	Wallet,
+	Target,
 } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { buttonVariants } from '@/components/ui/button';
@@ -21,6 +24,9 @@ const navigation = [
 	{ to: '/dividends', label: 'Dividendy', icon: CalendarDays },
 	{ to: '/watchlist', label: 'Watchlist', icon: Star },
 	{ to: '/valuations', label: 'Valuace', icon: Scale },
+	{ to: '/crypto', label: 'Kryptoměny', icon: Bitcoin },
+	{ to: '/portu', label: 'Portu', icon: Wallet },
+	{ to: '/goals', label: 'Cíle portfolia', icon: Target },
 	{ to: '/settings', label: 'Nastavení', icon: Settings2 },
 ];
 
@@ -35,7 +41,7 @@ export function AppLayout() {
 		<div className="flex h-screen min-h-0 overflow-hidden">
 			<aside className="flex w-52 shrink-0 flex-col border-r bg-card xl:w-56">
 				<div className="window-drag h-12 shrink-0" aria-hidden="true" />
-				<div className="flex items-center gap-3 px-6 pb-9 pt-4">
+				<div className="flex items-center gap-3 px-6 pb-4 pt-4 [@media(min-height:740px)]:pb-9">
 					<div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
 						<ChartNoAxesCombined className="size-5" aria-hidden="true" />
 					</div>
@@ -58,7 +64,7 @@ export function AppLayout() {
 							className={({ isActive }) =>
 								cn(
 									buttonVariants({ variant: 'ghost' }),
-									'h-11 w-full justify-start gap-3 px-3 text-muted-foreground',
+									'h-9 w-full justify-start gap-3 px-3 text-muted-foreground [@media(min-height:740px)]:h-11',
 									isActive &&
 										'bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground',
 								)

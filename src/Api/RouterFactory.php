@@ -6,6 +6,7 @@ namespace App\Api;
 
 use App\Api\Controller\MeController;
 use App\Api\Controller\PingController;
+use App\Asset\Api\AssetPortfolioController;
 use App\Currency\Api\ExchangeRateController;
 use App\Dashboard\Api\DashboardHistoryController;
 use App\Dashboard\Api\DashboardSummaryController;
@@ -71,9 +72,13 @@ class RouterFactory
 		$portfolioGroup = $slimApp->group('/api/v1', function (RouteCollectorProxy $v1): void {
 			$v1->get('/dashboard/summary', DashboardSummaryController::class . ':summary');
 			$v1->get('/dashboard/history', DashboardHistoryController::class . ':history');
+			$v1->get('/portfolio/crypto', AssetPortfolioController::class . ':crypto');
+			$v1->get('/portfolio/crypto/closed', AssetPortfolioController::class . ':closedCrypto');
+			$v1->get('/portfolio/portu', AssetPortfolioController::class . ':portu');
 			$v1->get('/portfolio/dividends', StockDividendController::class . ':portfolio');
 			$v1->get('/portfolio/dividends/calendar', DividendCalendarController::class . ':calendar');
 			$v1->get('/portfolio/goals', PortfolioGoalController::class . ':list');
+			$v1->get('/portfolio/goals/overview', PortfolioGoalController::class . ':overview');
 			$v1->get('/portfolio/stocks', StockPortfolioController::class . ':list');
 			$v1->get('/portfolio/stocks/closed', ClosedPortfolioController::class . ':list');
 			$v1->get('/portfolio/stocks/{id}/research', StockResearchController::class . ':detail');

@@ -41,6 +41,16 @@ export function percent(
 	}).format(value / 100);
 }
 
+export function unitPrice(value: number, currency: Currency) {
+	return money(
+		value,
+		currency,
+		value > 0 && value < 1
+			? Math.min(12, 3 - Math.floor(Math.log10(value)))
+			: 2,
+	);
+}
+
 const difference = new Intl.NumberFormat('cs-CZ', {
 	style: 'currency',
 	currency: 'CZK',

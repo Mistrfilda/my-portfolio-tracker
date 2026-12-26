@@ -260,22 +260,39 @@ export function PortfolioSummary({ summary }: { summary: DashboardSummary }) {
 			</Panel>
 			<div className="grid items-start gap-4 min-[1380px]:grid-cols-2">
 				{[
-					{ name: 'Portu', amounts: summary.portu, icon: Wallet },
-					{ name: 'Krypto', amounts: summary.crypto, icon: Bitcoin },
-				].map(({ name, amounts, icon: Icon }) => (
+					{
+						name: 'Portu',
+						amounts: summary.portu,
+						icon: Wallet,
+						to: '/portu',
+						link: 'Detail Portu',
+					},
+					{
+						name: 'Krypto',
+						amounts: summary.crypto,
+						icon: Bitcoin,
+						to: '/crypto',
+						link: 'Detail krypta',
+					},
+				].map(({ name, amounts, icon: Icon, to, link }) => (
 					<Panel
 						key={name}
 						title={name}
 						caption={share(amounts.currentValue)}
 						collapsible
 						actions={
-							<Icon
-								className={cn(
-									'size-5',
-									name === 'Portu' ? 'text-positive' : 'text-warning',
-								)}
-								aria-hidden="true"
-							/>
+							<Button asChild variant="outline" size="sm">
+								<Link to={to}>
+									<Icon
+										className={cn(
+											'size-4',
+											name === 'Portu' ? 'text-positive' : 'text-warning',
+										)}
+										aria-hidden="true"
+									/>
+									{link}
+								</Link>
+							</Button>
 						}
 					>
 						<AssetAmounts amounts={amounts} />

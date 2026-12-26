@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import type { StockResearch } from '../../../../shared/research';
+import type { Currency } from '../../../../shared/dashboard';
 import { HistoryChart } from '../dashboard/history';
-import { date, percent, tint } from '../dashboard/format';
+import { date, percent, tint, unitPrice } from '../dashboard/format';
 import { Empty, Panel, Segments } from '../dashboard/section';
-import { price, targetChange } from './format';
+import { targetChange } from './format';
 
 const periods = [
 	{ label: '1M', value: '1M' },
@@ -11,15 +11,26 @@ const periods = [
 	{ label: '1R', value: '1R' },
 ] as const;
 
-export default function PriceHistory({ data }: { data: StockResearch }) {
+export default function PriceHistory({
+	ticker,
+	currency,
+	generatedAt,
+	history,
+	description,
+}: {
+	ticker?: string;
+	currency: Currency;
+	generatedAt: string;
+	history: { date: string; price: number }[];
+	description: string;
+}) {
 	const [label, setLabel] = useState<(typeof periods)[number]['value']>('1R');
-	const { currency } = data.valuation.quote;
-	const since = new Date(data.generatedAt.slice(0, 10));
+	const since = new Date(generatedAt.slice(0, 10));
 	since.setUTCDate(
 		since.getUTCDate() - (label === '1M' ? 30 : label === '6M' ? 183 : 365),
 	);
 	const start = since.toISOString().slice(0, 10);
-	const points = data.history.filter((point) => point.date >= start);
+	const points = history.filter((point) => point.date >= start);
 	const first = points[0];
 	const last = points.at(-1);
 	const change =
@@ -28,7 +39,7 @@ export default function PriceHistory({ data }: { data: StockResearch }) {
 			: null;
 	return (
 		<Panel
-			title="Vývoj ceny"
+			title={ticker ? 'Vývoj ceny · ' + ticker : 'Vývoj ceny'}
 			caption={
 				first && last ? date(first.date) + ' – ' + date(last.date) : undefined
 			}
@@ -43,8 +54,9 @@ export default function PriceHistory({ data }: { data: StockResearch }) {
 		>
 			{first && last && points.length > 1 ? (
 				<>
-					<div className="flex items-center gap-3 text-sm font-medium tabular-nums">
-						{price(first.price, currency)} → {price(last.price, currency)}
+					<div className="flex flex-wrap items-center gap-3 text-sm font-medium tabular-nums">
+						{unitPrice(first.price, currency)} →{' '}
+						{unitPrice(last.price, currency)}
 						<span
 							className={
 								'rounded-md px-2 py-1 text-xs font-semibold ' + tint(change)
@@ -54,7 +66,7 @@ export default function PriceHistory({ data }: { data: StockResearch }) {
 						</span>
 					</div>
 					<HistoryChart
-						description={'Vývoj ceny akcie v ' + currency}
+						description={description}
 						range={{ label, currency, points }}
 					/>
 				</>

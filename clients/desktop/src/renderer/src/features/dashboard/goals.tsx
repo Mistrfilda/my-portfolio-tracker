@@ -1,19 +1,13 @@
 import { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, History } from 'lucide-react';
+import { Link } from 'react-router';
 import type { PortfolioGoal } from '../../../../shared/dashboard';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { date, dateTime, money, percent } from './format';
-import { goalPeriod } from './goal-period';
+import { goalPeriod, labels } from './goal-period';
 import { DataIssue, Empty, Panel } from './section';
 import type { DashboardSection } from './use-dashboard';
-
-const labels: Record<PortfolioGoal['type'], string> = {
-	total_invested_amount: 'Investovaná částka',
-	total_income: 'Příjem z práce',
-	total_dividend_amount: 'Příjem z dividend (čistý)',
-	monthly_income: 'Měsíční příjem z práce',
-};
 
 const relative = new Intl.RelativeTimeFormat('cs-CZ', { numeric: 'auto' });
 
@@ -139,22 +133,30 @@ export function PortfolioGoals({
 				goals.length > 0 && 'Splněno ' + completed + ' / ' + goals.length
 			}
 			actions={
-				goals.length > 0 && (
-					<Button
-						variant="ghost"
-						size="sm"
-						className="text-primary"
-						aria-expanded={detail}
-						aria-controls="portfolio-goals"
-						onClick={() => setDetail(!detail)}
-					>
-						{detail ? 'Skrýt detail' : 'Detail cílů'}
-						<ChevronDown
-							className={detail ? 'rotate-180' : ''}
-							aria-hidden="true"
-						/>
+				<>
+					{goals.length > 0 && (
+						<Button
+							variant="ghost"
+							size="sm"
+							className="text-primary"
+							aria-expanded={detail}
+							aria-controls="portfolio-goals"
+							onClick={() => setDetail(!detail)}
+						>
+							{detail ? 'Skrýt detail' : 'Detail cílů'}
+							<ChevronDown
+								className={detail ? 'rotate-180' : ''}
+								aria-hidden="true"
+							/>
+						</Button>
+					)}
+					<Button asChild size="sm" variant="outline">
+						<Link to="/goals">
+							<History aria-hidden="true" />
+							Historie cílů
+						</Link>
 					</Button>
-				)
+				</>
 			}
 			notice={
 				section.issue && (

@@ -1,3 +1,15 @@
+import type {
+	ClosedCryptoPortfolio,
+	CryptoPortfolio,
+	PortuPortfolio,
+	GoalOverview,
+} from '../../shared/assets';
+import {
+	parseCrypto,
+	parseCryptoClosed,
+	parsePortu,
+	parseGoalOverview,
+} from './assets';
 import type { DashboardResult } from '../../shared/dashboard';
 import type {
 	ClosedPortfolio,
@@ -31,6 +43,10 @@ export class ReportsClient extends ApiClient {
 		const watchlist: Reads<StockWatchlist> = new Map();
 		const valuations: Reads<StockValuations> = new Map();
 		const research: Reads<StockResearch> = new Map();
+		const crypto: Reads<CryptoPortfolio> = new Map();
+		const cryptoClosed: Reads<ClosedCryptoPortfolio> = new Map();
+		const portu: Reads<PortuPortfolio> = new Map();
+		const goals: Reads<GoalOverview> = new Map();
 
 		function read<T>(
 			pending: Reads<T>,
@@ -52,6 +68,44 @@ export class ReportsClient extends ApiClient {
 		}
 
 		return {
+			crypto: () => {
+				const path = 'portfolio/crypto';
+				return read(crypto, path, (token) =>
+					this.get(path, token, parseCrypto, 4 * 1024 * 1024),
+				);
+			},
+			cryptoClosed: (rates) => {
+				if (rates !== 'closing' && rates !== 'historical')
+					throw new Error('Invalid exchange rate mode.');
+				const path = 'portfolio/crypto/closed?rates=' + rates;
+				return read(cryptoClosed, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parseCryptoClosed(value, rates),
+						4 * 1024 * 1024,
+					),
+				);
+			},
+			portu: () => {
+				const path = 'portfolio/portu';
+				return read(portu, path, (token) =>
+					this.get(path, token, parsePortu, 4 * 1024 * 1024),
+				);
+			},
+			goalOverview: (input) => {
+				const year = nullable(input, reportYear);
+				const path =
+					'portfolio/goals/overview' + (year === null ? '' : '?year=' + year);
+				return read(goals, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parseGoalOverview(value, year),
+						4 * 1024 * 1024,
+					),
+				);
+			},
 			watchlist: () => {
 				const path = 'portfolio/watchlist';
 				return read(watchlist, path, (token) =>

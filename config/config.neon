@@ -233,6 +233,10 @@ services:
 	- App\Api\ApiAuthenticationMiddlewareFactory(apiKeys: @apiKeyMiddleware)
 	- App\Api\Controller\PingController
 	- App\Api\Controller\MeController
+	- App\Asset\Api\AssetPortfolioController
+	- App\Asset\Api\PortfolioAmountsSerializer
+	- App\Crypto\Position\Api\CryptoPortfolioProvider
+	- App\Portu\Position\Api\PortuPortfolioProvider
 	- App\Dashboard\Api\DashboardValueController
 	- App\Dashboard\Api\DashboardSummaryController
 	- App\Dashboard\Api\DashboardSummaryProvider

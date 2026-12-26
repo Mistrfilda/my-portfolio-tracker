@@ -5,10 +5,75 @@ declare(strict_types = 1);
 namespace App\Goal\Api;
 
 use App\Goal\PortfolioGoal;
+use App\Goal\PortfolioGoalOverview;
+use App\Goal\PortfolioGoalResults;
+use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use const DATE_ATOM;
 
 class PortfolioGoalSerializer
 {
+
+	/** @return array<string, mixed> */
+	public function overview(PortfolioGoalOverview $overview, ImmutableDateTime $now): array
+	{
+		$monthly = [];
+		foreach ($overview->monthly as $name => $group) {
+			$months = [];
+			for ($month = 1; $month <= 12; $month++) {
+				$months[] = array_map(
+					static fn (PortfolioGoal $goal): string => $goal->getId()->toString(),
+					$group['months'][$month] ?? [],
+				);
+			}
+
+			$monthly[] = [
+				'name' => $name,
+				'longestStreak' => $group['longestStreak'],
+				'results' => $this->results($group['results']),
+				'months' => $months,
+			];
+		}
+
+		$items = [];
+		foreach ($overview->goals as $goal) {
+			$statistics = $goal->getStatistics();
+			ksort($statistics);
+			$history = [];
+			foreach ($statistics as $date => $value) {
+				$history[] = ['date' => $date, 'value' => $value];
+			}
+
+			$closed = PortfolioGoalResults::isClosed($goal);
+			$items[] = [
+				'goal' => $this->serialize($goal),
+				'status' => $goal->isActive() ? 'active' : ($closed ? 'closed' : 'planned'),
+				'finalValue' => $closed ? $goal->getValueAtEnd() : null,
+				'history' => $history,
+			];
+		}
+
+		return [
+			'generatedAt' => $now->format(DATE_ATOM),
+			'year' => $overview->year,
+			'years' => $overview->years,
+			'results' => $this->results($overview->results),
+			'annualResults' => $this->results($overview->annualResults),
+			'monthly' => $monthly,
+			'items' => $items,
+		];
+	}
+
+	/** @return array<string, int|float|null> */
+	private function results(PortfolioGoalResults $results): array
+	{
+		return [
+			'closed' => $results->closed,
+			'successful' => $results->successful,
+			'active' => $results->active,
+			'activeAboveTarget' => $results->activeAboveTarget,
+			'successRate' => $results->successRate,
+		];
+	}
 
 	/** @return array<string, mixed> */
 	public function serialize(PortfolioGoal $goal): array

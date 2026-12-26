@@ -7,6 +7,10 @@ namespace App\Test\Integration\Api;
 use App\Admin\AppAdmin;
 use App\Admin\CurrentAppAdminGetter;
 use App\Asset\Price\AssetPriceEmbeddable;
+use App\Crypto\Asset\CryptoAsset;
+use App\Crypto\Position\Closed\CryptoClosedPosition;
+use App\Crypto\Position\CryptoPosition;
+use App\Crypto\Price\CryptoAssetPriceRecord;
 use App\Currency\CurrencyConversion;
 use App\Currency\CurrencyConversionRepository;
 use App\Currency\CurrencyEnum;
@@ -21,6 +25,9 @@ use App\Home\Device\Record\HomeDeviceRecord;
 use App\Home\Device\Record\HomeDeviceRecordRepository;
 use App\Home\Device\Record\HomeDeviceRecordUnit;
 use App\Home\Home;
+use App\Portu\Asset\PortuAsset;
+use App\Portu\Position\PortuPosition;
+use App\Portu\Price\PortuAssetPriceRecord;
 use App\Statistic\Performance\PortfolioPerformanceCalculator;
 use App\Statistic\PortfolioStatistic;
 use App\Statistic\PortfolioStatisticControlTypeEnum;
@@ -46,6 +53,7 @@ use App\Stock\Price\StockAssetPriceRecord;
 use App\Stock\Valuation\Data\StockValuationData;
 use App\Stock\Valuation\StockValuationTypeEnum;
 use App\UI\Filter\CurrencyFilter;
+use App\UI\Icon\SvgIcon;
 use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Nette\Utils\Json;
@@ -186,6 +194,16 @@ class ApiDataIsolationTest extends ApiTestCase
 				1,
 				CurrencySourceEnum::CNB,
 				$now,
+				$now,
+			),
+		);
+		$rates->method('findCurrencyPairConversionForClosestDate')->willReturnCallback(
+			static fn (CurrencyEnum $from, CurrencyEnum $to, ImmutableDateTime $date): CurrencyConversion => new CurrencyConversion(
+				$from,
+				$to,
+				$date->format('Y-m-d') === '2023-01-03' ? 20 : 24,
+				CurrencySourceEnum::CNB,
+				$date,
 				$now,
 			),
 		);
@@ -530,6 +548,10 @@ class ApiDataIsolationTest extends ApiTestCase
 			'/portfolio/dividends',
 			'/portfolio/dividends/calendar',
 			'/portfolio/goals',
+			'/portfolio/goals/overview',
+			'/portfolio/crypto',
+			'/portfolio/crypto/closed',
+			'/portfolio/portu',
 			'/portfolio/stocks',
 			'/portfolio/stocks/closed',
 			'/portfolio/valuations',
@@ -804,8 +826,190 @@ class ApiDataIsolationTest extends ApiTestCase
 			'/portfolio/stocks/closed?year=1899',
 			'/portfolio/stocks/closed?year[]=2024',
 			'/portfolio/stocks/closed?rates=other',
+			'/portfolio/crypto/closed?rates=unknown',
+			'/portfolio/goals/overview?year=1899',
+			'/portfolio/goals/overview?year=2199',
 		] as $path) {
 			self::assertSame('invalid_request', $this->data($this->api('GET', $path, $token), 400)['error']);
+		}
+	}
+
+	public function testCryptoUsesFractionalUnitsAndSeparatesPurchasesAndSalesByOwner(): void
+	{
+		$now = $this->createDatetime();
+		$asset = new CryptoAsset('Synthetic coin', 'TST', SvgIcon::CRYPTO_BITCOIN, $now);
+		$this->em->persist($asset);
+		$price = new CryptoAssetPriceRecord($now, CurrencyEnum::USD, 200, $asset, $now);
+		$this->em->persist($price);
+		$asset->setCurrentPrice($price, $now);
+		foreach ([0, 1] as $index) {
+			$owner = $this->em->find(AppAdmin::class, $this->owners[$index]->getId());
+			self::assertNotNull($owner);
+			$this->em->persist(new CryptoPosition(
+				$owner,
+				$asset,
+				0.125 * ($index + 1),
+				100,
+				$now,
+				new AssetPriceEmbeddable(17 + $index, CurrencyEnum::CZK),
+				true,
+				$now,
+			));
+			$position = new CryptoPosition(
+				$owner,
+				$asset,
+				0.1,
+				100,
+				$this->createDatetime('2023-01-03'),
+				new AssetPriceEmbeddable(10, CurrencyEnum::USD),
+				false,
+				$now,
+			);
+			$closed = new CryptoClosedPosition(
+				$position,
+				120,
+				$this->createDatetime('2023-02-03'),
+				true,
+				new AssetPriceEmbeddable(12 + $index, CurrencyEnum::USD),
+				$now,
+			);
+			$position->closePosition($closed);
+			$this->em->persist($position);
+			$this->em->persist($closed);
+		}
+
+		$this->em->flush();
+		$this->em->clear();
+		foreach ($this->owners as $index => $user) {
+			$token = $this->getUserOAuthAccessToken($user, ['portfolio:read']);
+			$open = $this->data($this->api('GET', '/portfolio/crypto?userId=' . $this->owners[0]->getId(), $token));
+			$closed = $this->data($this->api('GET', '/portfolio/crypto/closed', $token));
+			if ($index === 2) {
+				self::assertSame([], $open['items']);
+				self::assertSame([], $closed['items']);
+				self::assertEquals(0, $open['total']['currentValue']);
+				continue;
+			}
+
+			self::assertCount(1, $open['items']);
+			$item = $open['items'][0];
+			self::assertSame(0.125 * ($index + 1), $item['pieces']);
+			self::assertCount(1, $item['positions']);
+			self::assertEquals([200], array_column($item['history'], 'price'));
+			self::assertEquals(25 * ($index + 1), $open['total']['currentValue']);
+			self::assertEquals(17 + $index, $open['total']['investedAmount']);
+			self::assertEquals(12.5 * ($index + 1), $item['amounts']['investedAmount']);
+			self::assertCount(1, $closed['items']);
+			self::assertEquals(48 + 24 * $index, $closed['total']['profit']);
+			$history = $this->data($this->api('GET', '/portfolio/crypto/closed?rates=historical', $token));
+			self::assertEquals(88 + 24 * $index, $history['items'][0]['amountsCzk']['profit']);
+		}
+	}
+
+	public function testPortuSeparatesCurrentBalancesFromPersonalHistoricalRecords(): void
+	{
+		$now = $this->createDatetime();
+		$amount = static fn (float $price): AssetPriceEmbeddable => new AssetPriceEmbeddable($price, CurrencyEnum::CZK);
+		foreach ([0, 1] as $index) {
+			$owner = $this->em->find(AppAdmin::class, $this->owners[$index]->getId());
+			self::assertNotNull($owner);
+			$asset = new PortuAsset($owner, 'Portu ' . $index, CurrencyEnum::CZK, $now);
+			$this->em->persist($asset);
+			$position = new PortuPosition(
+				$asset,
+				$owner,
+				$now->deductDaysFromDatetime(60),
+				$amount(100),
+				$amount(25),
+				$amount(180 + $index),
+				$amount(150),
+				$now,
+			);
+			$this->em->persist($position);
+			foreach ([1, 5] as $days) {
+				$this->em->persist(new PortuAssetPriceRecord(
+					$now->deductDaysFromDatetime($days),
+					CurrencyEnum::CZK,
+					$amount(170 + $index - $days),
+					$amount(125),
+					$position,
+					$now,
+				));
+			}
+		}
+
+		$this->em->flush();
+		$this->em->clear();
+		foreach ($this->owners as $index => $user) {
+			$token = $this->getUserOAuthAccessToken($user, ['portfolio:read']);
+			$data = $this->data($this->api('GET', '/portfolio/portu?userId=' . $this->owners[0]->getId(), $token));
+			if ($index === 2) {
+				self::assertSame([], $data['items']);
+				self::assertEquals(0, $data['total']['currentValue']);
+				continue;
+			}
+
+			self::assertCount(1, $data['items']);
+			self::assertSame('Portu ' . $index, $data['items'][0]['name']);
+			self::assertEquals(30 + $index, $data['total']['profit']);
+			self::assertEquals(
+				[165 + $index, 169 + $index],
+				array_column($data['items'][0]['history'], 'currentValue'),
+			);
+		}
+	}
+
+	public function testGoalOverviewIncludesOnlyOwnerHistoryAndClosedSuccesses(): void
+	{
+		$now = $this->createDatetime();
+		foreach ([0, 1] as $index) {
+			$owner = $this->em->find(AppAdmin::class, $this->owners[$index]->getId());
+			self::assertNotNull($owner);
+			foreach ([1, 2, 3, 4] as $month) {
+				$start = $this->createDatetime('2024-0' . $month . '-01');
+				$end = $start->modify('last day of this month');
+				$goal = new PortfolioGoal(
+					$owner,
+					$start,
+					$end,
+					PortfolioGoalTypeEnum::TOTAL_INVESTED_AMOUNT,
+					1000,
+					PortfolioGoalRepeatableEnum::MONTHLY,
+					$now,
+				);
+				if ($month < 4) {
+					$goal->start(200, 200 + $index, $start);
+				}
+
+				if ($month < 3) {
+					$goal->end(1100 - $index * 200, $end);
+				}
+
+				$this->em->persist($goal);
+			}
+		}
+
+		$this->em->flush();
+		foreach ($this->owners as $index => $user) {
+			$token = $this->getUserOAuthAccessToken($user, ['portfolio:read']);
+			$path = '/portfolio/goals/overview?year=2024&userId=' . $this->owners[0]->getId();
+			if ($index === 2) {
+				$empty = $this->data($this->api('GET', '/portfolio/goals/overview', $token));
+				self::assertSame([], $empty['items']);
+				self::assertSame([$now->getYear()], $empty['years']);
+				continue;
+			}
+
+			$data = $this->data($this->api('GET', $path, $token));
+			self::assertSame(['planned', 'active', 'closed', 'closed'], array_column($data['items'], 'status'));
+			self::assertSame(2, $data['results']['closed']);
+			self::assertSame(1, $data['results']['active']);
+			self::assertSame($index === 0 ? 2 : 0, $data['monthly'][0]['longestStreak']);
+			self::assertSame([$data['items'][3]['goal']['id']], $data['monthly'][0]['months'][0]);
+			self::assertEquals(
+				[200 + $index, 1100 - $index * 200],
+				array_column($data['items'][3]['history'], 'value'),
+			);
 		}
 	}
 

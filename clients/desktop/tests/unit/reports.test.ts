@@ -1,6 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { defaultConnection } from '../../src/main/auth/config';
 import { ReportsClient } from '../../src/main/reports/client';
+import {
+	parseCrypto,
+	parseCryptoClosed,
+	parseGoalOverview,
+	parsePortu,
+} from '../../src/main/reports/assets';
+import {
+	closedCryptoFixture,
+	cryptoFixture,
+	goalsFixture,
+	portuFixture,
+} from '../fixtures/assets';
 import { parseCalendar, parseClosed } from '../../src/main/reports/contracts';
 import {
 	parseResearch,
@@ -44,6 +56,84 @@ function setup() {
 }
 
 describe('personal portfolio reports', () => {
+	it('requests fixed assets and goal endpoints and isolates different years and rate modes', async () => {
+		const { request, reports } = setup();
+		expect(() => reports.goalOverview(2026.1)).toThrow();
+		expect(() => reports.goalOverview('2025' as unknown as number)).toThrow();
+		expect(() => reports.cryptoClosed('closing&user=2' as 'closing')).toThrow();
+		expect(request).not.toHaveBeenCalled();
+		const fixtures = [
+			cryptoFixture(),
+			closedCryptoFixture('closing'),
+			closedCryptoFixture('historical'),
+			portuFixture(),
+			goalsFixture(),
+			goalsFixture(2025),
+		];
+		for (const value of fixtures)
+			request.mockResolvedValueOnce(Response.json(value));
+		const crypto = reports.crypto();
+		expect(reports.crypto()).toBe(crypto);
+		const reads = await Promise.all([
+			crypto,
+			reports.cryptoClosed('closing'),
+			reports.cryptoClosed('historical'),
+			reports.portu(),
+			reports.goalOverview(null),
+			reports.goalOverview(2025),
+		]);
+		expect(reads.map((result) => result.data)).toEqual(fixtures);
+		expect(
+			request.mock.calls.map(([url]) => {
+				const parsed = new URL(String(url));
+				return parsed.pathname + parsed.search;
+			}),
+		).toEqual([
+			'/api/v1/portfolio/crypto',
+			'/api/v1/portfolio/crypto/closed?rates=closing',
+			'/api/v1/portfolio/crypto/closed?rates=historical',
+			'/api/v1/portfolio/portu',
+			'/api/v1/portfolio/goals/overview',
+			'/api/v1/portfolio/goals/overview?year=2025',
+		]);
+	});
+
+	it('keeps fractional purchases and missing prices but rejects invalid quotes, balances and exchange rate modes', () => {
+		const data = cryptoFixture();
+		const item = data.items[0]!;
+		item.price = null;
+		expect(() => parseCrypto(data)).toThrow();
+		item.pricedAt = null;
+		expect(parseCrypto({ ...data, unexpected: 'private' })).toEqual(data);
+		item.positions[0]!.pieces = 0;
+		expect(() => parseCrypto(data)).toThrow();
+		expect(() =>
+			parseCryptoClosed(closedCryptoFixture('closing'), 'historical'),
+		).toThrow();
+		const portu = portuFixture();
+		portu.items[0]!.history.reverse();
+		expect(() => parsePortu(portu)).toThrow();
+		expect(() => parsePortu({ ...portuFixture(), currency: 'USD' })).toThrow();
+	});
+
+	it('checks year, calendar references, status and chronological goal values', () => {
+		expect(() => parseGoalOverview(goalsFixture(), 2025)).toThrow();
+		const goals = goalsFixture();
+		const months = goals.monthly[0]!.months;
+		months[1] = months[0]!;
+		expect(() => parseGoalOverview(goals, null)).toThrow();
+		months[1] = ['unknown'];
+		expect(() => parseGoalOverview(goals, null)).toThrow();
+		months.pop();
+		expect(() => parseGoalOverview(goals, null)).toThrow();
+		const previous = goalsFixture(2025);
+		previous.items[0]!.status = 'planned';
+		expect(() => parseGoalOverview(previous, 2025)).toThrow();
+		previous.items[0]!.status = 'closed';
+		previous.items[0]!.history.reverse();
+		expect(() => parseGoalOverview(previous, 2025)).toThrow();
+	});
+
 	it('only requests research for valid stock IDs and coalesces repeated reads for that ID', async () => {
 		const { request, reports } = setup();
 		const data = researchFixture();

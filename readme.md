@@ -214,6 +214,10 @@ The [OpenAPI contract](doc/openapi.yaml) defines numeric responses and query val
 | `/api/v1/dashboard/summary` | `portfolio:read`, user token | CZK totals, stocks/crypto/Portu, annual dividends, remaining forecast, historical performance, best/worst owned stocks |
 | `/api/v1/dashboard/history` | `portfolio:read`, user token | Balance history, monthly and yearly performance |
 | `/api/v1/portfolio/goals` | `portfolio:read`, user token | Active goals and progress |
+| `/api/v1/portfolio/goals/overview` | `portfolio:read`, user token | Goals by end year, monthly streaks, completed results and daily progress |
+| `/api/v1/portfolio/crypto` | `portfolio:read`, user token | Open holdings, fractional purchases, broker costs and price history |
+| `/api/v1/portfolio/crypto/closed` | `portfolio:read`, user token | Sales and CZK results at closing or historical rates |
+| `/api/v1/portfolio/portu` | `portfolio:read`, user token | Portu positions, contributions, current balances and historical records |
 | `/api/v1/portfolio/stocks` | `portfolio:read`, user token | Open stock holdings and purchases |
 | `/api/v1/portfolio/stocks/closed` | `portfolio:read`, user token | Sales by company, annual gains, optional sale year and exchange rate mode |
 | `/api/v1/portfolio/watchlist` | `portfolio:read`, user token | Personal targets with matching quotes and a separate shared watchlist |

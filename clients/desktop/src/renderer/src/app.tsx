@@ -17,6 +17,9 @@ export function App() {
 							<Route index element={<OverviewPage />} />
 							<Route path="settings" element={<SettingsPage />} />
 							<Route path="stocks" element={<StocksPage />} />
+							<Route path="crypto" element={<ReportPage kind="crypto" />} />
+							<Route path="portu" element={<ReportPage kind="portu" />} />
+							<Route path="goals" element={<ReportPage kind="goals" />} />
 							<Route
 								path="watchlist"
 								element={<ReportPage kind="watchlist" />}

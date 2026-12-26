@@ -69,8 +69,20 @@ test('isolates Node, saves appearance, and starts and cancels PKCE login', async
 		await expect(
 			page.evaluate(() => window.desktop!.reports.research('../watchlist')),
 		).rejects.toThrow();
+		await expect(
+			page.evaluate(() => window.desktop!.reports.goalOverview(2025.5)),
+		).rejects.toThrow();
+		await expect(
+			page.evaluate(() =>
+				window.desktop!.reports.cryptoClosed('invalid' as 'closing'),
+			),
+		).rejects.toThrow();
 		const reads = await page.evaluate(() =>
 			Promise.all([
+				window.desktop!.reports.crypto(),
+				window.desktop!.reports.cryptoClosed('closing'),
+				window.desktop!.reports.portu(),
+				window.desktop!.reports.goalOverview(null),
 				window.desktop!.reports.watchlist(),
 				window.desktop!.reports.valuations(),
 				window.desktop!.reports.research(

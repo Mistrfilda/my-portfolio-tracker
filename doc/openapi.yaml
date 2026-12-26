@@ -236,6 +236,107 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/OAuthErrorResponse'
+    /portfolio/crypto:
+        get:
+            summary: Open cryptocurrency holdings
+            description: >-
+                Fractional units, open purchases and up to 365 days of price history in the trading
+                currency. CZK totals use historical broker costs and current rates as on the dashboard.
+                Missing quotes have null price and timestamp and contribute zero to current value.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            responses:
+                '200':
+                    description: Open cryptocurrency holdings
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CryptoPortfolio'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
+    /portfolio/crypto/closed:
+        get:
+            summary: Closed cryptocurrency positions
+            description: >-
+                Each sale retains the original broker amounts. CZK totals use the sale date for both
+                amounts by default. Historical mode converts the cost at purchase and proceeds at sale.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: rates
+                  in: query
+                  schema: {type: string, enum: [closing, historical], default: closing}
+            responses:
+                '200':
+                    description: Closed cryptocurrency positions
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CryptoSales'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
+    /portfolio/portu:
+        get:
+            summary: Managed Portu positions
+            description: >-
+                CZK totals follow the dashboard. Each position has its own currency, contribution
+                settings and dated values. A historical record need not update the current balance.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            responses:
+                '200':
+                    description: Managed Portu positions
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PortuPortfolio'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
+    /portfolio/goals/overview:
+        get:
+            summary: Annual goal results and progress
+            description: >-
+                Goals belong to the authenticated user and are grouped by end year. The current
+                year is always selectable. Only closed goals count towards success rates and monthly
+                streaks. Monthly groups contain twelve lists of goal IDs in calendar order.
+                An unavailable year returns 400. Reading never advances a recurring goal.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: year
+                  in: query
+                  schema: {type: integer, minimum: 1900, maximum: 9999}
+            responses:
+                '200':
+                    description: Annual goal results and progress
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoalOverview'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
     /portfolio/goals:
         get:
             summary: Get the authenticated user's active portfolio goals
@@ -1158,6 +1259,203 @@ components:
                         name: {type: string}
                         provider: {type: string}
                         accountType: {type: string}
+        AssetAmount:
+            type: object
+            additionalProperties: false
+            required: [amount, currency]
+            properties:
+                amount: {type: number}
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+        CryptoPortfolio:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, currency, total, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                currency: {type: string, enum: [CZK]}
+                total:
+                    $ref: '#/components/schemas/PortfolioAmounts'
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/CryptoHolding'
+        CryptoHolding:
+            type: object
+            additionalProperties: false
+            required: [asset, pieces, price, pricedAt, amounts, currentValueCzk, positions, history]
+            properties:
+                asset:
+                    $ref: '#/components/schemas/CryptoReference'
+                pieces: {type: number}
+                price: {type: number, nullable: true}
+                pricedAt: {type: string, format: date-time, nullable: true}
+                amounts:
+                    $ref: '#/components/schemas/PortfolioAmounts'
+                currentValueCzk: {type: number}
+                positions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/CryptoPurchase'
+                history:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ResearchPrice'
+        CryptoReference:
+            type: object
+            additionalProperties: false
+            required: [id, name, ticker, currency]
+            properties:
+                id: {type: string, format: uuid}
+                name: {type: string}
+                ticker: {type: string}
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+        CryptoPurchase:
+            type: object
+            additionalProperties: false
+            required: [id, orderDate, pieces, purchasePrice, brokerCost]
+            properties:
+                id: {type: string, format: uuid}
+                orderDate: {type: string, format: date}
+                pieces: {type: number}
+                purchasePrice: {type: number}
+                brokerCost:
+                    $ref: '#/components/schemas/AssetAmount'
+        CryptoSales:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, currency, total, rates, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                currency: {type: string, enum: [CZK]}
+                total:
+                    $ref: '#/components/schemas/PortfolioAmounts'
+                rates: {type: string, enum: [closing, historical]}
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/CryptoSale'
+        CryptoSale:
+            type: object
+            additionalProperties: false
+            required: [asset, purchase, saleDate, salePrice, brokerProceeds, amountsCzk]
+            properties:
+                asset:
+                    $ref: '#/components/schemas/CryptoReference'
+                purchase:
+                    $ref: '#/components/schemas/CryptoPurchase'
+                saleDate: {type: string, format: date}
+                salePrice: {type: number}
+                brokerProceeds:
+                    $ref: '#/components/schemas/AssetAmount'
+                amountsCzk:
+                    $ref: '#/components/schemas/PortfolioAmounts'
+        PortuPortfolio:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, currency, total, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                currency: {type: string, enum: [CZK]}
+                total:
+                    $ref: '#/components/schemas/PortfolioAmounts'
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PortuPosition'
+        PortuPosition:
+            type: object
+            additionalProperties: false
+            required: [id, name, currency, startDate, startInvestment, monthlyIncrease, amounts, history]
+            properties:
+                id: {type: string, format: uuid}
+                name: {type: string}
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+                startDate: {type: string, format: date}
+                startInvestment: {type: number}
+                monthlyIncrease: {type: number}
+                amounts:
+                    $ref: '#/components/schemas/PortfolioAmounts'
+                history:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PortuRecord'
+        PortuRecord:
+            type: object
+            additionalProperties: false
+            required: [date, currentValue, investedAmount]
+            properties:
+                date: {type: string, format: date}
+                currentValue: {type: number}
+                investedAmount: {type: number}
+        GoalOverview:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, year, years, results, annualResults, monthly, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                year: {type: integer}
+                years: {type: array, items: {type: integer}}
+                results:
+                    $ref: '#/components/schemas/GoalResults'
+                annualResults:
+                    $ref: '#/components/schemas/GoalResults'
+                monthly:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoalGroup'
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoalProgress'
+        GoalResults:
+            type: object
+            additionalProperties: false
+            required: [closed, successful, active, activeAboveTarget, successRate]
+            properties:
+                closed: {type: integer, minimum: 0}
+                successful: {type: integer, minimum: 0}
+                active: {type: integer, minimum: 0}
+                activeAboveTarget: {type: integer, minimum: 0}
+                successRate: {type: number, nullable: true}
+        GoalProgress:
+            type: object
+            additionalProperties: false
+            required: [goal, status, finalValue, history]
+            properties:
+                goal:
+                    $ref: '#/components/schemas/PortfolioGoal'
+                status: {type: string, enum: [active, closed, planned]}
+                finalValue: {type: number, nullable: true}
+                history:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoalPoint'
+        GoalPoint:
+            type: object
+            additionalProperties: false
+            required: [date, value]
+            properties:
+                date: {type: string, format: date}
+                value: {type: number}
+        GoalGroup:
+            type: object
+            additionalProperties: false
+            required: [name, longestStreak, results, months]
+            properties:
+                name: {type: string}
+                longestStreak: {type: integer, minimum: 0, maximum: 12}
+                results:
+                    $ref: '#/components/schemas/GoalResults'
+                months:
+                    type: array
+                    minItems: 12
+                    maxItems: 12
+                    items:
+                        type: array
+                        items: {type: string, format: uuid}
         PortfolioGoal:
             type: object
             additionalProperties: false

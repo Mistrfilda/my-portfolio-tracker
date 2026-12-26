@@ -1,5 +1,12 @@
 import type { PortfolioGoal } from '../../../../shared/dashboard';
 
+export const labels: Record<PortfolioGoal['type'], string> = {
+	total_invested_amount: 'Investovaná částka',
+	total_income: 'Příjem z práce',
+	total_dividend_amount: 'Příjem z dividend (čistý)',
+	monthly_income: 'Měsíční příjem z práce',
+};
+
 export function goalPeriod(
 	goal: PortfolioGoal,
 ): 'yearly' | 'monthly' | 'other' {

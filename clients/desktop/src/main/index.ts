@@ -169,7 +169,23 @@ if (hasInstanceLock)
 				return reports.research(...args);
 			},
 		);
+		ipcMain.handle(
+			REPORT_CHANNELS.cryptoClosed,
+			(event, ...args: Parameters<ReportsBridge['cryptoClosed']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.cryptoClosed(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.goalOverview,
+			(event, ...args: Parameters<ReportsBridge['goalOverview']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.goalOverview(...args);
+			},
+		);
 		const handlers: Record<string, () => unknown> = {
+			[REPORT_CHANNELS.crypto]: reports.crypto,
+			[REPORT_CHANNELS.portu]: reports.portu,
 			[REPORT_CHANNELS.valuations]: reports.valuations,
 			[REPORT_CHANNELS.watchlist]: reports.watchlist,
 			[STOCKS_CHANNEL]: () => stocks.get(),

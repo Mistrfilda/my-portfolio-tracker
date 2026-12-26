@@ -181,17 +181,9 @@ function analysis(value: unknown): StockAnalysis {
 	};
 }
 
-export function parseResearch(value: unknown, id: string): StockResearch {
-	const data = object(value);
-	const row = valuation(data.valuation);
-	const dividends = parseCompanyDividends({ items: data.dividends });
-	if (
-		row.quote.stock.id !== id ||
-		dividends.some((item) => item.stock.id !== id)
-	)
-		return invalid();
+export function priceHistory(input: unknown) {
 	const history = list(
-		data.history,
+		input,
 		(v) => {
 			const point = object(v);
 			return { date: date(point.date), price: number(point.price) };
@@ -205,13 +197,25 @@ export function parseResearch(value: unknown, id: string): StockResearch {
 		)
 	)
 		return invalid();
+	return history;
+}
+
+export function parseResearch(value: unknown, id: string): StockResearch {
+	const data = object(value);
+	const row = valuation(data.valuation);
+	const dividends = parseCompanyDividends({ items: data.dividends });
+	if (
+		row.quote.stock.id !== id ||
+		dividends.some((item) => item.stock.id !== id)
+	)
+		return invalid();
 	return {
 		generatedAt: timestamp(data.generatedAt),
 		valuation: row,
 		industry: nullable(data.industry, string),
 		isin: nullable(data.isin, string),
 		pieces: integer(data.pieces, 0, Number.MAX_SAFE_INTEGER),
-		history,
+		history: priceHistory(data.history),
 		dividends,
 		importedAt: nullable(data.importedAt, timestamp),
 		valuationNotes: list(data.valuationNotes, text, 100),

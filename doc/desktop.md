@@ -12,7 +12,7 @@ The PHP application stays in place. There is no root npm workspace: installing o
 
 ## Current scope
 
-The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, open stock holdings, closed positions, a dividend calendar, watchlists and stock research. It opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. Position editing and automatic updates are still future work.
+The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, stock and cryptocurrency positions, a dividend calendar, watchlists, stock research, Portu portfolios and investment goals. It opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. Position editing and automatic updates are still future work.
 
 The initial target is Apple Silicon (arm64), matching the development machine. Intel macOS, Windows, and Linux packages are not configured. The application identifier is `com.mistrfilda.portfolio.desktop`.
 
@@ -130,7 +130,7 @@ clients/desktop/
 │   │   ├── api/              Shared authenticated HTTP and runtime value validation
 │   │   ├── auth/             Connection, PKCE callback, HTTP client, session and storage
 │   │   ├── dashboard/        Dashboard reads and response contracts
-│   │   ├── reports/          Closed positions, dividend calendar and stock research reads
+│   │   ├── reports/          Personal portfolio report reads and response contracts
 │   │   └── stocks/           Stock holdings reads and response contracts
 │   ├── preload/               Small, typed bridge exposed to the renderer
 │   ├── shared/                Serializable bridge contracts and channel names
@@ -142,6 +142,7 @@ clients/desktop/
 │           │   └── ui/        Owned shadcn component source
 │           ├── pages/         Overview, stocks, reports and appearance settings
 │           ├── features/
+│           │   ├── assets/    Cryptocurrency, Portu and goal reports
 │           │   ├── dashboard/ Portfolio panels, loading and formatting
 │           │   ├── reports/   Sales, calendar, forecast and dividend history
 │           │   ├── research/  Watchlists, prices, valuations and saved AI analyses
@@ -157,7 +158,12 @@ clients/desktop/
 └── electron-builder.yml       macOS packaging
 ```
 
-Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `session` API (get state, sign in, cancel, retry, sign out, and subscribe to state changes), the argument-free `dashboard.get()` and `stocks.get()` operations, and five report queries. These are `reports.closed(year, rates)`, `reports.dividends(year, basis)`, `reports.watchlist()`, `reports.valuations()` and `reports.research(stockId)`. The renderer is ordinary React with no Node access. It cannot choose IPC channels, authentication URLs, API paths, HTTP headers or token values. Main validates every IPC sender and rejects unexpected arguments.
+Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `session` API (get state, sign in, cancel, retry, sign out, and subscribe to state changes), the argument-free `dashboard.get()` and `stocks.get()` operations, and read-only report queries.
+
+- Stocks and dividends use `reports.closed(year, rates)`, `reports.dividends(year, basis)`, `reports.watchlist()`, `reports.valuations()` and `reports.research(stockId)`.
+- Cryptocurrency, Portu and goals use `reports.crypto()`, `reports.cryptoClosed(rates)`, `reports.portu()` and `reports.goalOverview(year)`.
+
+The renderer is ordinary React with no Node access. It cannot choose IPC channels, authentication URLs, API paths, HTTP headers or token values. Main validates every IPC sender and rejects unexpected arguments.
 
 Compiled assets load from the internal `app://portfolio/index.html` URL. File resolution is confined to the renderer output directory. IPC validates the window, top-level frame, and exact renderer URL. New windows, page navigation, and unrequested browser permissions are denied. Development permits only the fixed loopback Vite URL; packaged apps ignore it. The production CSP allows bundled resources and contains no external API origins.
 
@@ -205,6 +211,16 @@ Deploy both routes with the updated [OpenAPI contract](openapi.yaml). They are r
 **Uzavřené pozice** uses `GET /api/v1/portfolio/stocks/closed`. Default `rates=closing` converts both broker amounts at the closing rate. Select `historical` for the purchase and sale dates respectively. The all-time result includes the company's net dividends. Selecting a sale year shows dividends separately. The yearly chart always excludes dividends. Company search and broker selection narrow the list and expanded sales. Totals remain for all accounts in the selected period.
 
 **Dividendy** uses `GET /api/v1/portfolio/dividends/calendar`. The server defaults to the current year and accepts years from 1900 through next year. Choose `basis=exDate` for entitlements or `basis=paymentDate` for payments. The monthly chart splits net CZK amounts at today's date and uses the web's ex-date conversion. The outlook distinguishes announced records from undated estimates in the user's finished default forecast. History shows personal gross and net amounts in their original currency. Missing exchange rates and unknown payment dates generate warnings and exclude affected amounts from the calendar. Records with no payment date remain searchable under their ex-date year.
+
+## Cryptocurrency, Portu and goals
+
+Deploy these four GET endpoints with the desktop update. They require a user token with the existing `portfolio:read` scope. The dashboard still makes its original six requests. The sidebar and dashboard links load individual reports on demand. Main limits each response to 4 MiB. A failed manual refresh can retain the same query's previous result with a warning. A change of account clears the report.
+
+**Kryptoměny** loads `/api/v1/portfolio/crypto`. The open view shows fractional purchases, original broker costs, each holding's share of the cryptocurrency portfolio and up to a year of quotes. A missing quote hides the combined value, return and weights. The closed view loads `/api/v1/portfolio/crypto/closed` separately. The default `rates=closing` converts both broker amounts on the sale date. With `rates=historical`, each amount uses its own transaction date.
+
+**Portu** loads `/api/v1/portfolio/portu`. The summary covers all positions in CZK. Each position shows its own currency, contribution settings and current balance. The chart and table use saved balances and invested amounts through the latest record. The current balance can differ from that record.
+
+**Cíle portfolia** loads `/api/v1/portfolio/goals/overview` by end year. Omitting `year` selects the server's current year. The web and desktop share the same results and streak calculation. Only completed goals count toward success rates. Select a month to inspect its recurring goals, or filter by status and choose an individual goal to compare recorded progress with its target.
 
 ## Watchlists and stock research
 

@@ -11,7 +11,7 @@ import {
 } from 'chart.js';
 import type { Currency, HistoryRange } from '../../../../shared/dashboard';
 import { cn } from '@/lib/utils';
-import { change, date, money, percent, tint, tone } from './format';
+import { change, date, money, percent, tint, tone, unitPrice } from './format';
 import { Panel, Segments } from './section';
 
 Chart.register(
@@ -53,14 +53,25 @@ interface PriceRange {
 	points: { date: string; price: number }[];
 }
 
-function draw(canvas: HTMLCanvasElement, range: HistoryRange | PriceRange) {
+interface BalanceRange extends HistoryRange {
+	series?: { currency: Currency; label: string; reference: string };
+}
+
+function draw(canvas: HTMLCanvasElement, range: BalanceRange | PriceRange) {
 	const { label, points } = range;
 	const currency = 'currency' in range ? range.currency : null;
+	const series = 'series' in range ? range.series : undefined;
 	const styles = getComputedStyle(canvas);
 	const line = styles.getPropertyValue('--chart-1');
 	const text = styles.getPropertyValue('--muted-foreground');
 	const grid = styles.getPropertyValue('--border');
-	const daily = label === '1T' || label === '1M';
+	const daily =
+		label === '1T' ||
+		label === '1M' ||
+		(!!series &&
+			points.length > 0 &&
+			Date.parse(points.at(-1)!.date) - Date.parse(points[0]!.date) <
+				120 * 86400000);
 	const format = daily || currency ? day : month;
 	return new Chart(canvas, {
 		type: 'line',
@@ -68,7 +79,7 @@ function draw(canvas: HTMLCanvasElement, range: HistoryRange | PriceRange) {
 			labels: points.map((point) => point.date),
 			datasets: [
 				{
-					label: currency ? 'Cena' : 'Hodnota',
+					label: currency ? 'Cena' : (series?.label ?? 'Hodnota'),
 					data: points.map((point) =>
 						'price' in point ? point.price : point.currentValue,
 					),
@@ -108,7 +119,7 @@ function draw(canvas: HTMLCanvasElement, range: HistoryRange | PriceRange) {
 					? []
 					: [
 							{
-								label: 'Investováno',
+								label: series?.reference ?? 'Investováno',
 								data: range.points.map((point) => point.investedAmount),
 								borderDash: [5, 5],
 								borderColor: text,
@@ -135,8 +146,8 @@ function draw(canvas: HTMLCanvasElement, range: HistoryRange | PriceRange) {
 							item.dataset.label +
 							'  ' +
 							(currency
-								? money(item.parsed.y!, currency, 2)
-								: money(item.parsed.y!)),
+								? unitPrice(item.parsed.y!, currency)
+								: money(item.parsed.y!, series?.currency, series ? 2 : 0)),
 					},
 				},
 			},
@@ -163,7 +174,12 @@ function draw(canvas: HTMLCanvasElement, range: HistoryRange | PriceRange) {
 						padding: 8,
 						maxTicksLimit: 6,
 						color: text,
-						callback: (v) => axis.format(Number(v)),
+						callback: (v) =>
+							currency && Math.abs(Number(v)) < 1
+								? Number(v).toLocaleString('cs-CZ', {
+										maximumSignificantDigits: 5,
+									})
+								: axis.format(Number(v)),
 					},
 				},
 			},
@@ -175,7 +191,7 @@ export function HistoryChart({
 	range,
 	description,
 }: {
-	range: HistoryRange | PriceRange;
+	range: BalanceRange | PriceRange;
 	description: string;
 }) {
 	const ref = useRef<HTMLCanvasElement>(null);
@@ -197,7 +213,12 @@ export function HistoryChart({
 		};
 	}, [range]);
 	return (
-		<div className="relative mt-3 h-52 min-w-0 xl:h-60">
+		<div
+			className={cn(
+				'relative mt-3 h-52 min-w-0',
+				!('series' in range) && 'xl:h-60',
+			)}
+		>
 			<canvas
 				ref={ref}
 				className="max-h-full max-w-full"

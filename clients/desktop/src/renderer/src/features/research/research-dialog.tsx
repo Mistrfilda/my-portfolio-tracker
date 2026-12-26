@@ -138,7 +138,14 @@ function Detail({ stock, initial }: { stock: StockReference; initial: Tab }) {
 										<div className="h-64 animate-pulse rounded-xl bg-muted" />
 									}
 								>
-									<PriceHistory data={data} />
+									<PriceHistory
+										currency={data.valuation.quote.currency}
+										generatedAt={data.generatedAt}
+										history={data.history}
+										description={
+											'Vývoj ceny akcie v ' + data.valuation.quote.currency
+										}
+									/>
 								</Suspense>
 								<Dividends data={data} />
 							</>
