@@ -183,7 +183,36 @@ if (hasInstanceLock)
 				return reports.goalOverview(...args);
 			},
 		);
+		ipcMain.handle(
+			REPORT_CHANNELS.periodReports,
+			(event, ...args: Parameters<ReportsBridge['periodReports']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.periodReports(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.periodReport,
+			(event, ...args: Parameters<ReportsBridge['periodReport']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.periodReport(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.investmentPlans,
+			(event, ...args: Parameters<ReportsBridge['investmentPlans']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.investmentPlans(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.investmentPlan,
+			(event, ...args: Parameters<ReportsBridge['investmentPlan']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.investmentPlan(...args);
+			},
+		);
 		const handlers: Record<string, () => unknown> = {
+			[REPORT_CHANNELS.statistics]: reports.statistics,
 			[REPORT_CHANNELS.crypto]: reports.crypto,
 			[REPORT_CHANNELS.portu]: reports.portu,
 			[REPORT_CHANNELS.valuations]: reports.valuations,

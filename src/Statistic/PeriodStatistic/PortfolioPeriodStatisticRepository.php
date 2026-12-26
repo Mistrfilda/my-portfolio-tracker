@@ -18,6 +18,17 @@ use Ramsey\Uuid\UuidInterface;
 class PortfolioPeriodStatisticRepository extends BaseRepository
 {
 
+	/** @return list<PortfolioPeriodStatistic> */
+	public function findRecentForAppAdmin(AppAdmin $owner, int $offset, int $limit): array
+	{
+		$qb = $this->createQueryBuilder($owner);
+		$qb->orderBy('portfolioPeriodStatistic.createdAt', 'DESC');
+		$qb->addOrderBy('portfolioPeriodStatistic.id', 'DESC');
+		$qb->setFirstResult($offset);
+		$qb->setMaxResults($limit);
+		return $qb->getQuery()->getResult();
+	}
+
 	public function getById(
 		UuidInterface $id,
 		LockModeEnum|null $lockMode = null,

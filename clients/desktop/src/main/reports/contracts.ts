@@ -19,6 +19,30 @@ import {
 } from '../api/contracts';
 import { integer, parseDividend, stock } from '../dashboard/contracts';
 
+export function reportPage(value: unknown) {
+	return integer(value, 1, 1_000_000);
+}
+
+export function parseReportPage<T extends { id: string }>(
+	input: unknown,
+	page: number,
+	header: (item: unknown) => T,
+) {
+	const data = object(input);
+	const items = list(data.items, header, 10);
+	if (
+		reportPage(data.page) !== page ||
+		new Set(items.map((item) => item.id)).size !== items.length
+	)
+		return invalid();
+	return {
+		generatedAt: timestamp(data.generatedAt),
+		page,
+		hasMore: flag(data.hasMore),
+		items,
+	};
+}
+
 export function reportYear(value: unknown): number {
 	return integer(value, 1900, 9999);
 }
@@ -111,7 +135,7 @@ export function parseClosed(
 	};
 }
 
-function flag(value: unknown) {
+export function flag(value: unknown) {
 	return typeof value === 'boolean' ? value : invalid();
 }
 

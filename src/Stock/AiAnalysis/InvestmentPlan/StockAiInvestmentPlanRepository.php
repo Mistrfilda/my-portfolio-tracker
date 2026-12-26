@@ -51,9 +51,11 @@ class StockAiInvestmentPlanRepository extends BaseRepository
 	/**
 	 * @return array<StockAiInvestmentPlan>
 	 */
-	public function findLatestForAppAdmin(AppAdmin $appAdmin, int $limit = 5): array
+	public function findLatestForAppAdmin(AppAdmin $appAdmin, int $limit = 5, int $offset = 0): array
 	{
 		$qb = $this->createQueryBuilderForAppAdmin($appAdmin);
+		$qb->addOrderBy('investmentPlan.id', 'DESC');
+		$qb->setFirstResult($offset);
 		$qb->setMaxResults($limit);
 
 		/** @var array<StockAiInvestmentPlan> $results */

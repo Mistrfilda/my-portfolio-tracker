@@ -29,10 +29,21 @@ use App\Portu\Asset\PortuAsset;
 use App\Portu\Position\PortuPosition;
 use App\Portu\Price\PortuAssetPriceRecord;
 use App\Statistic\Performance\PortfolioPerformanceCalculator;
+use App\Statistic\PeriodStatistic\DTO\PortfolioPeriodStatisticAssetDTO;
+use App\Statistic\PeriodStatistic\DTO\PortfolioPeriodStatisticAssetSectionDTO;
+use App\Statistic\PeriodStatistic\DTO\PortfolioPeriodStatisticChartPointDTO;
+use App\Statistic\PeriodStatistic\DTO\PortfolioPeriodStatisticChartSectionDTO;
+use App\Statistic\PeriodStatistic\DTO\PortfolioPeriodStatisticDividendDTO;
+use App\Statistic\PeriodStatistic\DTO\PortfolioPeriodStatisticDividendSectionDTO;
+use App\Statistic\PeriodStatistic\DTO\PortfolioPeriodStatisticSummaryDTO;
+use App\Statistic\PeriodStatistic\PortfolioPeriodStatistic;
 use App\Statistic\PortfolioStatistic;
 use App\Statistic\PortfolioStatisticControlTypeEnum;
 use App\Statistic\PortfolioStatisticRecord;
 use App\Statistic\PortolioStatisticType;
+use App\Stock\AiAnalysis\InvestmentPlan\StockAiInvestmentPlan;
+use App\Stock\AiAnalysis\InvestmentPlan\StockAiInvestmentPlanCalculator;
+use App\Stock\AiAnalysis\StockAiAnalysisProcessingSourceEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisRun;
 use App\Stock\AiAnalysis\StockAiAnalysisStockResult;
@@ -423,13 +434,269 @@ class ApiDataIsolationTest extends ApiTestCase
 			self::assertSame(25.0, $period['timeWeightedReturnPercent']);
 		}
 
+		$statistics = '/portfolio/statistics?userId=' . $owner->getId();
+		$items = $this->data($this->api('GET', $statistics, $token))['items'];
+		self::assertSame([null, 1], array_column($items, 'month'));
+		foreach ($items as $item) {
+			self::assertSame('2026-01-24', $item['from']);
+			self::assertSame('2026-01-31', $item['to']);
+			self::assertSame(100.0, $item['summary']['valueAtStart']);
+			self::assertSame(125.0, $item['summary']['valueAtEnd']);
+			self::assertSame(25.0, $item['summary']['totalProfit']);
+			self::assertSame(25.0, $item['summary']['timeWeightedReturnPercent']);
+			self::assertNull($item['summary']['annualizedTimeWeightedReturnPercent']);
+		}
+
 		$empty = $this->getUserOAuthAccessToken($this->owners[2], ['portfolio:read']);
+		self::assertSame([], $this->data($this->api('GET', $statistics, $empty))['items']);
 		self::assertSame([
 			'yearReturnPercent' => null,
 			'monthReturnPercent' => null,
 			'ranges' => [],
 			'periods' => [],
 		], $this->data($this->api('GET', $path, $empty)));
+	}
+
+	public function testPeriodReportsAreReadOnlyPaginatedAndLimitedToTheTokenOwner(): void
+	{
+		$now = $this->createDatetime();
+		$from = new ImmutableDateTime('2026-01-01');
+		$to = new ImmutableDateTime('2026-01-31');
+		$owner = $this->em->find(AppAdmin::class, $this->owners[0]->getId());
+		self::assertNotNull($owner);
+		$report = new PortfolioPeriodStatistic($owner, $from, $to, $now);
+		$report->complete(
+			new ImmutableDateTime('2026-01-03'),
+			$to,
+			new PortfolioPeriodStatisticSummaryDTO(
+				100,
+				110,
+				10,
+				120,
+				133,
+				13,
+				10.83,
+				3,
+				5,
+				0,
+				8,
+				2.5,
+				null,
+				null,
+				null,
+				['Partial report.'],
+				true,
+			),
+			new PortfolioPeriodStatisticAssetSectionDTO([
+				new PortfolioPeriodStatisticAssetDTO(
+					'stock-id',
+					'stock',
+					'Test',
+					'TST',
+					'USD',
+					null,
+					null,
+					null,
+					null,
+					null,
+					null,
+					133,
+					10,
+					0,
+					null,
+					0,
+					null,
+					['No price.'],
+				),
+			]),
+			new PortfolioPeriodStatisticDividendSectionDTO(1, 0, 0, 0, [
+				new PortfolioPeriodStatisticDividendDTO(
+					'record-id',
+					'stock-id',
+					'Test',
+					'TST',
+					'2026-01-10',
+					null,
+					'regular',
+					3,
+					'USD',
+					5,
+					4,
+					null,
+					null,
+				),
+			], ['Partial report.'], true),
+			new PortfolioPeriodStatisticChartSectionDTO(
+				[
+					new PortfolioPeriodStatisticChartPointDTO('2026-01-31', 133),
+					new PortfolioPeriodStatisticChartPointDTO('2026-01-03', 120),
+				],
+				[
+					new PortfolioPeriodStatisticChartPointDTO('2026-01-03', 100),
+					new PortfolioPeriodStatisticChartPointDTO('2026-01-31', 110),
+				],
+				[],
+			),
+			$now,
+		);
+		$this->em->persist($report);
+		$failed = new PortfolioPeriodStatistic($owner, $from, $to, $now->deductDaysFromDatetime(1));
+		$failed->markFailed('Internal error detail', $now);
+		$this->em->persist($failed);
+		for ($i = 2; $i <= 10; $i++) {
+			$this->em->persist(new PortfolioPeriodStatistic($owner, $from, $to, $now->deductDaysFromDatetime($i)));
+		}
+
+		$this->em->flush();
+		$this->em->clear();
+		$token = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:read']);
+		$other = $this->getUserOAuthAccessToken($this->owners[1], ['portfolio:read']);
+		$path = '/portfolio/period-reports';
+		$detail = $path . '/' . $report->getId();
+		$first = $this->data($this->api('GET', $path, $token));
+		self::assertCount(10, $first['items']);
+		self::assertTrue($first['hasMore']);
+		self::assertSame('completed', $first['items'][0]['status']);
+		self::assertSame('failed', $first['items'][1]['status']);
+		self::assertStringNotContainsString('Internal error detail', Json::encode($first));
+		$next = $this->data($this->api('GET', $path . '?page=2', $token));
+		self::assertFalse($next['hasMore']);
+		self::assertSame(['queued'], array_column($next['items'], 'status'));
+		self::assertSame([], $this->data($this->api('GET', $path . '?userId=' . $owner->getId(), $other))['items']);
+		self::assertSame('not_found', $this->data($this->api('GET', $detail, $other), 404)['error']);
+		self::assertSame(
+			'not_found',
+			$this->data($this->api('GET', $path . '/' . $failed->getId(), $token), 404)['error'],
+		);
+		$result = $this->data($this->api('GET', $detail, $token));
+		self::assertSame($first['items'][0], $result['report']);
+		self::assertSame('2026-01-03', $result['from']);
+		self::assertTrue($result['partial']);
+		self::assertSame(['Partial report.'], $result['warnings']);
+		self::assertSame(8.0, $result['summary']['totalProfit']);
+		self::assertSame([100.0, 110.0], array_column($result['history'], 'investedAmount'));
+		self::assertSame([120.0, 133.0], array_column($result['history'], 'currentValue'));
+		self::assertNull($result['assets'][0]['contribution']);
+		self::assertSame(['No price.'], $result['assets'][0]['warnings']);
+		self::assertNull($result['dividends']['items'][0]['netAmountCzk']);
+		self::assertSame(4.0, $result['dividends']['items'][0]['netAmount']);
+	}
+
+	public function testInvestmentPlansExposeOnlyTheOwnersSavedResults(): void
+	{
+		$now = $this->createDatetime();
+		$owner = $this->em->find(AppAdmin::class, $this->owners[0]->getId());
+		self::assertNotNull($owner);
+		$run = new StockAiAnalysisRun($owner, 'Private analysis', false, false, false, null, $now);
+		$run->setV2Response('Private source', ['notes' => 'Private'], StockAiAnalysisProcessingSourceEnum::CODEX, $now);
+		$this->em->persist($run);
+		$snapshot = [
+			'capital' => ['requestedAmountCzk' => 2500, 'currentPortfolioValueCzk' => 10000],
+			'context' => 'Private instructions',
+		];
+		$create = static fn (int $days): StockAiInvestmentPlan => new StockAiInvestmentPlan(
+			$run,
+			new AssetPriceEmbeddable(100, CurrencyEnum::EUR),
+			new AssetPriceEmbeddable(2500, CurrencyEnum::CZK),
+			new AssetPriceEmbeddable(10000, CurrencyEnum::CZK),
+			25,
+			20,
+			'Private prompt',
+			$snapshot,
+			$now->deductDaysFromDatetime($days),
+		);
+		$plan = $create(0);
+		$result = [
+			'analysisAsOf' => '2026-01-03T08:30:00+01:00',
+			'decision' => [
+				'deployment' => 'invest_part',
+				'confidence' => 'medium',
+				'summary' => 'Keep a reserve.',
+				'deployAmountCzk' => 2000,
+				'cashReserveCzk' => 500,
+				'notes' => 'Private notes',
+			],
+			'allocations' => [[
+				'source' => 'new',
+				'stockAssetId' => null,
+				'stockAssetName' => 'New company',
+				'stockAssetTicker' => 'NEW',
+				'currency' => 'EUR',
+				'allocationAmountCzk' => 2000,
+				'priceUsed' => 80,
+				'estimatedWholeShares' => 1,
+				'dataQuality' => ['status' => 'limited', 'issues' => ['Short history.']],
+				'investmentThesis' => 'Stable margins.',
+				'whyNow' => 'Lower price.',
+				'dividendSafety' => [
+					'status' => 'strong',
+					'summary' => 'Stable dividends.',
+					'dividendHistory' => 'Five years.',
+					'debtAssessment' => 'Low leverage.',
+					'sectorAppropriateCoverage' => 'Covered by cash flow.',
+					'notes' => 'Private assessment',
+				],
+				'valuation' => ['assessment' => 'uncertain', 'summary' => 'No reliable range.'],
+				'keyRisks' => ['Competition.'],
+			]],
+			'portfolioImpact' => [
+				'summary' => 'New sector.',
+				'diversificationAssessment' => 'improves',
+				'concentrationRisksAfter' => [],
+			],
+			'keyRisks' => ['Currency risk.'],
+			'alternatives' => [[
+				'stockAssetName' => 'Other company',
+				'stockAssetTicker' => 'ALT',
+				'source' => 'watchlist',
+				'reasonRejected' => 'Expensive.',
+				'watchCondition' => 'Lower valuation.',
+			]],
+		];
+		$plan->complete(
+			'Private response',
+			new StockAiInvestmentPlanCalculator()->enrichResponse($result, $snapshot),
+			StockAiAnalysisProcessingSourceEnum::CODEX,
+			$now,
+		);
+		$this->em->persist($plan);
+		for ($i = 1; $i <= 10; $i++) {
+			$this->em->persist($create($i));
+		}
+
+		$this->em->flush();
+		$this->em->clear();
+		$token = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:read']);
+		$other = $this->getUserOAuthAccessToken($this->owners[1], ['portfolio:read']);
+		$path = '/portfolio/investment-plans';
+		$detail = $path . '/' . $plan->getId();
+		$page = $this->data($this->api('GET', $path, $token));
+		self::assertCount(10, $page['items']);
+		self::assertTrue($page['hasMore']);
+		self::assertSame(['NEW'], $page['items'][0]['tickers']);
+		self::assertSame('invest_part', $page['items'][0]['deployment']);
+		self::assertNull($page['items'][1]['deployment']);
+		self::assertNull($page['items'][1]['processedAt']);
+		$next = $this->data($this->api('GET', $path . '?page=2', $token));
+		self::assertFalse($next['hasMore']);
+		self::assertCount(1, $next['items']);
+		self::assertNotContains($next['items'][0]['id'], array_column($page['items'], 'id'));
+		self::assertSame([], $this->data($this->api('GET', $path . '?userId=' . $owner->getId(), $other))['items']);
+		self::assertSame('not_found', $this->data($this->api('GET', $detail, $other), 404)['error']);
+		$this->data($this->api('GET', $path . '/' . $page['items'][1]['id'], $token), 404);
+		$data = $this->data($this->api('GET', $detail, $token));
+		self::assertSame($page['items'][0], $data['plan']);
+		self::assertSame(['amount' => 100.0, 'currency' => 'EUR'], $data['plan']['requestedAmount']);
+		self::assertSame(2500.0, $data['plan']['budgetCzk']);
+		self::assertSame($data['plan']['processedAt'], $data['referenceAnalysisProcessedAt']);
+		self::assertSame(20.0, $data['requestedAmountToProjectedPortfolioPercent']);
+		self::assertSame(12000.0, $data['projectedStockPortfolioValueCzk']);
+		self::assertSame(80.0, $data['decision']['deployedPercentOfBudget']);
+		self::assertSame(16.67, $data['allocations'][0]['projectedPortfolioPercent']);
+		self::assertNull($data['allocations'][0]['stockAssetId']);
+		self::assertNull($data['allocations'][0]['valuation']['fairValueBase']);
+		self::assertSame($result['alternatives'], $data['alternatives']);
+		self::assertStringNotContainsString('Private', Json::encode([$page, $data]));
 	}
 
 	public function testWatchlistMatchesOnlyActiveQuotesInTheTargetCurrencyAndFollowsOwner(): void
@@ -545,6 +812,11 @@ class ApiDataIsolationTest extends ApiTestCase
 		$personal = [
 			'/dashboard/summary',
 			'/dashboard/history',
+			'/portfolio/statistics',
+			'/portfolio/period-reports',
+			'/portfolio/period-reports/' . $this->stock->getId(),
+			'/portfolio/investment-plans',
+			'/portfolio/investment-plans/' . $this->stock->getId(),
 			'/portfolio/dividends',
 			'/portfolio/dividends/calendar',
 			'/portfolio/goals',
@@ -829,6 +1101,12 @@ class ApiDataIsolationTest extends ApiTestCase
 			'/portfolio/crypto/closed?rates=unknown',
 			'/portfolio/goals/overview?year=1899',
 			'/portfolio/goals/overview?year=2199',
+			'/portfolio/period-reports?page=0',
+			'/portfolio/period-reports?page=1.5',
+			'/portfolio/period-reports/invalid',
+			'/portfolio/investment-plans?page=0',
+			'/portfolio/investment-plans?page=1.5',
+			'/portfolio/investment-plans/invalid',
 		] as $path) {
 			self::assertSame('invalid_request', $this->data($this->api('GET', $path, $token), 400)['error']);
 		}

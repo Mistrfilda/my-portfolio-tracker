@@ -4,10 +4,12 @@ import {
 	Settings2,
 	UserRound,
 	ChartColumnIncreasing,
+	ChartColumn,
 	CalendarDays,
 	History,
 	Star,
 	Scale,
+	Sparkles,
 	Bitcoin,
 	Wallet,
 	Target,
@@ -19,11 +21,13 @@ import { useSession } from '@/lib/session';
 
 const navigation = [
 	{ to: '/', label: 'Přehled', icon: LayoutDashboard },
+	{ to: '/statistics', label: 'Statistiky', icon: ChartColumn },
 	{ to: '/stocks', label: 'Akcie a pozice', icon: ChartColumnIncreasing },
 	{ to: '/stocks/closed', label: 'Uzavřené pozice', icon: History },
 	{ to: '/dividends', label: 'Dividendy', icon: CalendarDays },
 	{ to: '/watchlist', label: 'Watchlist', icon: Star },
 	{ to: '/valuations', label: 'Valuace', icon: Scale },
+	{ to: '/investment-plans', label: 'AI investiční plány', icon: Sparkles },
 	{ to: '/crypto', label: 'Kryptoměny', icon: Bitcoin },
 	{ to: '/portu', label: 'Portu', icon: Wallet },
 	{ to: '/goals', label: 'Cíle portfolia', icon: Target },
@@ -54,7 +58,7 @@ export function AppLayout() {
 				</div>
 				<nav
 					aria-label="Hlavní navigace"
-					className="space-y-1 overflow-y-auto px-3"
+					className="space-y-0.5 overflow-y-auto px-3 [@media(min-height:670px)]:space-y-1"
 				>
 					{navigation.map(({ to, label, icon: Icon }) => (
 						<NavLink
@@ -64,7 +68,7 @@ export function AppLayout() {
 							className={({ isActive }) =>
 								cn(
 									buttonVariants({ variant: 'ghost' }),
-									'h-9 w-full justify-start gap-3 px-3 text-muted-foreground [@media(min-height:740px)]:h-11',
+									'h-8 w-full justify-start gap-3 px-3 text-muted-foreground [@media(min-height:710px)]:h-9 [@media(min-height:780px)]:h-10 [@media(min-height:830px)]:h-11',
 									isActive &&
 										'bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground',
 								)

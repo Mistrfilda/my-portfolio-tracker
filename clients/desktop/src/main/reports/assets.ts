@@ -16,6 +16,7 @@ import {
 	nullable,
 	number,
 	object,
+	positive,
 	string,
 	timestamp,
 } from '../api/contracts';
@@ -50,11 +51,6 @@ function asset(value: unknown) {
 function broker(value: unknown) {
 	const data = object(value);
 	return { amount: number(data.amount), currency: currency(data.currency) };
-}
-
-function positive(value: unknown) {
-	const n = number(value);
-	return n > 0 ? n : invalid();
 }
 
 function purchase(value: unknown) {
@@ -124,6 +120,13 @@ function history<T>(
 	);
 }
 
+export function balanceHistory(value: unknown) {
+	return history(value, (point) => ({
+		currentValue: number(point.currentValue),
+		investedAmount: number(point.investedAmount),
+	}));
+}
+
 export function parsePortu(value: unknown): PortuPortfolio {
 	return portfolio(value, (item) => ({
 		id: string(item.id),
@@ -133,10 +136,7 @@ export function parsePortu(value: unknown): PortuPortfolio {
 		startInvestment: number(item.startInvestment),
 		monthlyIncrease: number(item.monthlyIncrease),
 		amounts: amounts(item.amounts),
-		history: history(item.history, (p) => ({
-			currentValue: number(p.currentValue),
-			investedAmount: number(p.investedAmount),
-		})),
+		history: balanceHistory(item.history),
 	}));
 }
 

@@ -1,4 +1,10 @@
 import type {
+	PortfolioStatistics,
+	PeriodReportPage,
+	PeriodReport,
+} from './statistics';
+import type { InvestmentPlan, InvestmentPlanPage } from './plans';
+import type {
 	ClosedCryptoPortfolio,
 	CryptoPortfolio,
 	GoalOverview,
@@ -17,6 +23,11 @@ import type {
 } from './research';
 
 export const REPORT_CHANNELS = {
+	statistics: 'reports:statistics',
+	periodReports: 'reports:period-reports',
+	periodReport: 'reports:period-report',
+	investmentPlans: 'reports:investment-plans',
+	investmentPlan: 'reports:investment-plan',
 	crypto: 'reports:crypto',
 	cryptoClosed: 'reports:crypto-closed',
 	portu: 'reports:portu',
@@ -107,6 +118,13 @@ export interface DividendCalendar {
 }
 
 export interface ReportsBridge {
+	statistics: () => Promise<DashboardResult<PortfolioStatistics>>;
+	periodReports: (page: number) => Promise<DashboardResult<PeriodReportPage>>;
+	periodReport: (id: string) => Promise<DashboardResult<PeriodReport>>;
+	investmentPlans: (
+		page: number,
+	) => Promise<DashboardResult<InvestmentPlanPage>>;
+	investmentPlan: (id: string) => Promise<DashboardResult<InvestmentPlan>>;
 	crypto: () => Promise<DashboardResult<CryptoPortfolio>>;
 	cryptoClosed: (
 		rates: ExchangeRatesMode,

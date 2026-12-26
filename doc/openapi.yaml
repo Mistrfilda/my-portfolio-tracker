@@ -105,6 +105,155 @@ paths:
                     $ref: '#/components/responses/Forbidden'
                 '503':
                     $ref: '#/components/responses/DataUnavailable'
+    /portfolio/statistics:
+        get:
+            summary: Monthly and yearly portfolio performance
+            description: >-
+                Owner-specific snapshots in CZK and returns in percentage points, newest years first.
+                A null month denotes the entire recorded year. Omitted months have no comparison data.
+                Dates refer to the first and last available observations within each period.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            responses:
+                '200':
+                    description: Monthly and yearly portfolio performance
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PortfolioStatistics'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
+    /portfolio/period-reports:
+        get:
+            summary: Saved portfolio reports
+            description: >-
+                Returns up to ten of the user's requested reports per page in reverse creation order.
+                Includes pending and failed statuses without disclosing processing errors or running jobs.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: page
+                  in: query
+                  schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}
+            responses:
+                '200':
+                    description: Saved portfolio reports
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PeriodReportPage'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+    /portfolio/period-reports/{id}:
+        get:
+            summary: Completed portfolio report
+            description: >-
+                Stored results for the authenticated user. Effective dates may differ from the requested
+                dates. Amounts are in CZK unless an original currency is specified. Partial results
+                retain missing values and calculation warnings. No report is created or recomputed.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: {type: string, format: uuid}
+            responses:
+                '200':
+                    description: Completed portfolio report
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PeriodReport'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '404':
+                    description: No completed report with this ID for this user
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OAuthErrorResponse'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
+    /portfolio/investment-plans:
+        get:
+            summary: Saved AI investment plans
+            description: >-
+                Returns the user's plans in reverse creation order, ten per page.
+                Pending plans have no processing date, deployment decision or tickers.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: page
+                  in: query
+                  schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}
+            responses:
+                '200':
+                    description: Saved AI investment plans
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InvestmentPlanPage'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
+    /portfolio/investment-plans/{id}:
+        get:
+            summary: Completed AI investment plan
+            description: >-
+                Returns the owner's saved decision, allocations, impact and alternatives.
+                CZK amounts and portfolio weights use the original snapshot. Prices are in the
+                stated currencies. Excludes prompts, input snapshots and raw model responses.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: {type: string, format: uuid}
+            responses:
+                '200':
+                    description: Completed AI investment plan
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InvestmentPlan'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '404':
+                    description: No completed plan with this ID for this user
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OAuthErrorResponse'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
     /portfolio/stocks:
         get:
             summary: Get the authenticated user's open stock holdings and purchase positions
@@ -1259,6 +1408,296 @@ components:
                         name: {type: string}
                         provider: {type: string}
                         accountType: {type: string}
+        PortfolioStatistics:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, currency, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                currency: {type: string, enum: [CZK]}
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/StatisticPeriod'
+        StatisticPeriod:
+            type: object
+            additionalProperties: false
+            required: [year, month, from, to, summary]
+            properties:
+                year: {type: integer}
+                month: {type: integer, minimum: 1, maximum: 12, nullable: true}
+                from: {type: string, format: date}
+                to: {type: string, format: date}
+                summary:
+                    $ref: '#/components/schemas/PeriodMetrics'
+        PeriodMetrics:
+            type: object
+            additionalProperties: false
+            required: [investedAtStart, investedAtEnd, valueAtStart, valueAtEnd, periodProfit, realizedProfit, netDividends, totalProfit, timeWeightedReturnPercent, annualizedTimeWeightedReturnPercent, moneyWeightedReturnPercent, xirrPercent]
+            properties:
+                investedAtStart: {type: number}
+                investedAtEnd: {type: number}
+                valueAtStart: {type: number}
+                valueAtEnd: {type: number}
+                periodProfit: {type: number}
+                realizedProfit: {type: number}
+                netDividends: {type: number}
+                totalProfit: {type: number}
+                timeWeightedReturnPercent: {type: number}
+                annualizedTimeWeightedReturnPercent: {type: number, nullable: true}
+                moneyWeightedReturnPercent: {type: number, nullable: true}
+                xirrPercent: {type: number, nullable: true}
+        InvestmentPlanPage:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, page, hasMore, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                page: {type: integer, minimum: 1}
+                hasMore: {type: boolean}
+                items:
+                    type: array
+                    maxItems: 10
+                    items:
+                        $ref: '#/components/schemas/InvestmentPlanHeader'
+        InvestmentPlanHeader:
+            type: object
+            additionalProperties: false
+            required: [id, createdAt, processedAt, requestedAmount, budgetCzk, deployment, tickers]
+            properties:
+                id: {type: string, format: uuid}
+                createdAt: {type: string, format: date-time}
+                processedAt: {type: string, format: date-time, nullable: true}
+                requestedAmount:
+                    $ref: '#/components/schemas/AssetAmount'
+                budgetCzk: {type: number, minimum: 0, exclusiveMinimum: true}
+                deployment: {type: string, enum: [invest_all, invest_part, hold_cash, null], nullable: true}
+                tickers: {type: array, maxItems: 3, items: {type: string}}
+        InvestmentPlan:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, plan, analysisAsOf, referenceAnalysisProcessedAt, processingSource, portfolioValueCzk, requestedAmountToPortfolioPercent, requestedAmountToProjectedPortfolioPercent, projectedStockPortfolioValueCzk, decision, allocations, portfolioImpact, keyRisks, alternatives]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                plan:
+                    $ref: '#/components/schemas/InvestmentPlanHeader'
+                analysisAsOf: {type: string, format: date-time}
+                referenceAnalysisProcessedAt: {type: string, format: date-time, nullable: true}
+                processingSource: {type: string, enum: [manual, gemini, codex]}
+                portfolioValueCzk: {type: number, minimum: 0, exclusiveMinimum: true}
+                requestedAmountToPortfolioPercent: {type: number, minimum: 0}
+                requestedAmountToProjectedPortfolioPercent:
+                    type: number
+                    minimum: 0
+                    maximum: 100
+                    description: Budget as a percentage of the stock portfolio if the full budget were invested.
+                projectedStockPortfolioValueCzk:
+                    type: number
+                    minimum: 0
+                    description: Projected stock portfolio value after the proposed purchases, excluding the cash reserve.
+                decision:
+                    $ref: '#/components/schemas/InvestmentPlanDecision'
+                allocations:
+                    type: array
+                    maxItems: 3
+                    items:
+                        $ref: '#/components/schemas/InvestmentPlanAllocation'
+                portfolioImpact:
+                    $ref: '#/components/schemas/InvestmentPlanImpact'
+                keyRisks: {type: array, maxItems: 5, items: {type: string}}
+                alternatives:
+                    type: array
+                    maxItems: 3
+                    items:
+                        $ref: '#/components/schemas/InvestmentPlanAlternative'
+        InvestmentPlanDecision:
+            type: object
+            additionalProperties: false
+            required: [confidence, summary, deployAmountCzk, deployedPercentOfBudget, cashReserveCzk, stagingPlan]
+            properties:
+                confidence: {type: string, enum: [low, medium, high]}
+                summary: {type: string, minLength: 1}
+                deployAmountCzk: {type: number, minimum: 0}
+                deployedPercentOfBudget: {type: number, minimum: 0}
+                cashReserveCzk: {type: number, minimum: 0}
+                stagingPlan: {type: string, nullable: true}
+        InvestmentPlanAllocation:
+            type: object
+            additionalProperties: false
+            required: [stockAssetName, stockAssetTicker, source, stockAssetId, exchange, currency, allocationAmountCzk, allocationPercentOfBudget, beforePortfolioPercent, projectedPortfolioPercent, estimatedWholeShares, priceUsed, maxBuyPrice, dataQuality, investmentThesis, whyNow, dividendSafety, valuation, keyRisks]
+            properties:
+                stockAssetName: {type: string, minLength: 1}
+                stockAssetTicker: {type: string, minLength: 1}
+                source: {type: string, enum: [portfolio, watchlist, new]}
+                stockAssetId: {type: string, format: uuid, nullable: true}
+                exchange: {type: string, nullable: true}
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+                allocationAmountCzk: {type: number, minimum: 0, exclusiveMinimum: true}
+                allocationPercentOfBudget: {type: number, minimum: 0}
+                beforePortfolioPercent: {type: number}
+                projectedPortfolioPercent: {type: number}
+                estimatedWholeShares: {type: integer, minimum: 1, nullable: true}
+                priceUsed: {type: number, minimum: 0, exclusiveMinimum: true, nullable: true}
+                maxBuyPrice: {type: number, minimum: 0, exclusiveMinimum: true, nullable: true}
+                dataQuality:
+                    $ref: '#/components/schemas/InvestmentPlanDataQuality'
+                investmentThesis: {type: string, minLength: 1}
+                whyNow: {type: string, minLength: 1}
+                dividendSafety:
+                    $ref: '#/components/schemas/InvestmentPlanDividendSafety'
+                valuation:
+                    $ref: '#/components/schemas/InvestmentPlanValuation'
+                keyRisks: {type: array, maxItems: 3, items: {type: string}}
+        InvestmentPlanDataQuality:
+            type: object
+            additionalProperties: false
+            required: [status, issues]
+            properties:
+                status: {type: string, enum: [sufficient, limited]}
+                issues: {type: array, maxItems: 3, items: {type: string}}
+        InvestmentPlanDividendSafety:
+            type: object
+            additionalProperties: false
+            required: [status, dividendYieldPercent, earningsPayoutRatioPercent, cashFlowPayoutRatioPercent, dividendHistory, debtAssessment, sectorAppropriateCoverage, summary]
+            properties:
+                status: {type: string, enum: [strong, acceptable]}
+                dividendYieldPercent: {type: number, minimum: 0, nullable: true}
+                earningsPayoutRatioPercent: {type: number, minimum: 0, nullable: true}
+                cashFlowPayoutRatioPercent: {type: number, minimum: 0, nullable: true}
+                dividendHistory: {type: string, minLength: 1}
+                debtAssessment: {type: string, minLength: 1}
+                sectorAppropriateCoverage: {type: string, minLength: 1}
+                summary: {type: string, minLength: 1}
+        InvestmentPlanValuation:
+            type: object
+            additionalProperties: false
+            required: [assessment, fairValueLow, fairValueBase, fairValueHigh, currency, method, summary]
+            properties:
+                assessment: {type: string, enum: [undervalued, fairly_valued, overvalued, uncertain]}
+                fairValueLow: {type: number, minimum: 0, exclusiveMinimum: true, nullable: true}
+                fairValueBase: {type: number, minimum: 0, exclusiveMinimum: true, nullable: true}
+                fairValueHigh: {type: number, minimum: 0, exclusiveMinimum: true, nullable: true}
+                currency: {type: string, enum: [USD, EUR, CZK, GBP, PLN, NOK, null], nullable: true}
+                method: {type: string, nullable: true}
+                summary: {type: string, minLength: 1}
+        InvestmentPlanImpact:
+            type: object
+            additionalProperties: false
+            required: [summary, diversificationAssessment, concentrationRisksAfter]
+            properties:
+                summary: {type: string, minLength: 1}
+                diversificationAssessment: {type: string, enum: [improves, neutral, worsens]}
+                concentrationRisksAfter: {type: array, maxItems: 5, items: {type: string}}
+        InvestmentPlanAlternative:
+            type: object
+            additionalProperties: false
+            required: [stockAssetName, stockAssetTicker, source, reasonRejected, watchCondition]
+            properties:
+                stockAssetName: {type: string, minLength: 1}
+                stockAssetTicker: {type: string, minLength: 1}
+                source: {type: string, enum: [portfolio, watchlist, new]}
+                reasonRejected: {type: string, minLength: 1}
+                watchCondition: {type: string, minLength: 1}
+        PeriodReportPage:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, page, hasMore, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                page: {type: integer, minimum: 1}
+                hasMore: {type: boolean}
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PeriodReportHeader'
+        PeriodReportHeader:
+            type: object
+            additionalProperties: false
+            required: [id, requestedFrom, requestedTo, createdAt, status]
+            properties:
+                id: {type: string, format: uuid}
+                requestedFrom: {type: string, format: date}
+                requestedTo: {type: string, format: date}
+                createdAt: {type: string, format: date-time}
+                status: {type: string, enum: [queued, processing, completed, failed]}
+        PeriodReport:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, currency, report, from, to, finishedAt, summary, partial, warnings, history, assets, dividends]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                currency: {type: string, enum: [CZK]}
+                report:
+                    $ref: '#/components/schemas/PeriodReportHeader'
+                from: {type: string, format: date}
+                to: {type: string, format: date}
+                finishedAt: {type: string, format: date-time}
+                summary:
+                    $ref: '#/components/schemas/PeriodMetrics'
+                partial: {type: boolean}
+                warnings: {type: array, items: {type: string}}
+                history:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PeriodBalance'
+                assets:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PeriodAsset'
+                dividends:
+                    $ref: '#/components/schemas/PeriodDividends'
+        PeriodBalance:
+            type: object
+            additionalProperties: false
+            required: [date, currentValue, investedAmount]
+            properties:
+                date: {type: string, format: date}
+                currentValue: {type: number}
+                investedAmount: {type: number}
+        PeriodAsset:
+            type: object
+            additionalProperties: false
+            required: [name, ticker, kind, priceChangePercent, valueAtStart, valueAtEnd, purchases, sales, netDividends, contribution, warnings]
+            properties:
+                name: {type: string}
+                ticker: {type: string, nullable: true}
+                kind: {type: string, enum: [stock, crypto, portu]}
+                priceChangePercent: {type: number, nullable: true}
+                valueAtStart: {type: number, nullable: true}
+                valueAtEnd: {type: number, nullable: true}
+                purchases: {type: number}
+                sales: {type: number}
+                netDividends: {type: number}
+                contribution: {type: number, nullable: true}
+                warnings: {type: array, items: {type: string}}
+        PeriodDividends:
+            type: object
+            additionalProperties: false
+            required: [gross, net, tax, items]
+            properties:
+                gross: {type: number}
+                net: {type: number}
+                tax: {type: number}
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PeriodDividend'
+        PeriodDividend:
+            type: object
+            additionalProperties: false
+            required: [name, ticker, exDate, paymentDate, pieces, currency, grossAmount, netAmount, netAmountCzk]
+            properties:
+                name: {type: string}
+                ticker: {type: string}
+                exDate: {type: string, format: date}
+                paymentDate: {type: string, format: date, nullable: true}
+                pieces: {type: integer}
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+                grossAmount: {type: number}
+                netAmount: {type: number}
+                netAmountCzk: {type: number, nullable: true}
         AssetAmount:
             type: object
             additionalProperties: false

@@ -12,7 +12,7 @@ The PHP application stays in place. There is no root npm workspace: installing o
 
 ## Current scope
 
-The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, stock and cryptocurrency positions, a dividend calendar, watchlists, stock research, Portu portfolios and investment goals. It opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. Position editing and automatic updates are still future work.
+The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, performance comparisons, saved reports, stock and cryptocurrency positions, a dividend calendar, watchlists, stock research, saved AI investment plans, Portu portfolios and investment goals. It opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. Portfolio access is read-only. Use the web application to manage positions and create reports and investment plans.
 
 The initial target is Apple Silicon (arm64), matching the development machine. Intel macOS, Windows, and Linux packages are not configured. The application identifier is `com.mistrfilda.portfolio.desktop`.
 
@@ -144,8 +144,10 @@ clients/desktop/
 │           ├── features/
 │           │   ├── assets/    Cryptocurrency, Portu and goal reports
 │           │   ├── dashboard/ Portfolio panels, loading and formatting
+│           │   ├── plans/     Saved AI investment plans and allocation details
 │           │   ├── reports/   Sales, calendar, forecast and dividend history
 │           │   ├── research/  Watchlists, prices, valuations and saved AI analyses
+│           │   ├── statistics/ Period comparisons and saved portfolio reports
 │           │   └── stocks/    Holdings, filtering and purchase details
 │           ├── lib/           Theme and class-name helpers
 │           └── styles.css     Tailwind and semantic theme tokens
@@ -162,6 +164,8 @@ Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `sess
 
 - Stocks and dividends use `reports.closed(year, rates)`, `reports.dividends(year, basis)`, `reports.watchlist()`, `reports.valuations()` and `reports.research(stockId)`.
 - Cryptocurrency, Portu and goals use `reports.crypto()`, `reports.cryptoClosed(rates)`, `reports.portu()` and `reports.goalOverview(year)`.
+- Statistics use `reports.statistics()`, `reports.periodReports(page)` and `reports.periodReport(id)`.
+- Saved investment plans use `reports.investmentPlans(page)` and `reports.investmentPlan(id)`.
 
 The renderer is ordinary React with no Node access. It cannot choose IPC channels, authentication URLs, API paths, HTTP headers or token values. Main validates every IPC sender and rejects unexpected arguments.
 
@@ -191,6 +195,14 @@ Amounts and percentage points are formatted for Czech locale. Missing performanc
 The history chart compares value with invested capital. It defaults to one year when available and otherwise uses the longest range. Weekly and monthly views use daily balances. Longer ranges use monthly balances. The server calculates the time-weighted return for each range separately from the change in portfolio value including deposits. The calendar heatmap, bar chart and annual cards share the web dashboard's period statistics. Missing months stay blank.
 
 Native tests use synthetic fixtures; verify the deployed account manually by starting the app, signing in if necessary, and opening **Přehled**. No test reads real credentials or production portfolios.
+
+## Portfolio statistics
+
+**Statistiky** opens from the sidebar or a month or year card on the dashboard. Deploy the three GET routes in [OpenAPI](openapi.yaml) with the desktop update. They use the existing user token with `portfolio:read`. The dashboard keeps its original requests. Each statistics view loads when opened and on manual refresh.
+
+**Výkonnost** reads `/api/v1/portfolio/statistics` from the web application's monthly and yearly statistics service. Select any two recorded periods or turn comparison off. The table shows the actual snapshot dates, including partial years, and subtracts the second period from the first. Return differences are in percentage points. Selecting a month in a year-over-year comparison pairs that month across both years when available. Missing months stay blank.
+
+**Uložené přehledy** reads `/api/v1/portfolio/period-reports?page=1` in pages of ten, newest first. Only the authenticated owner's completed reports open via `/api/v1/portfolio/period-reports/{id}`. The detail shows the saved effective dates, calculation time, warnings, balances, asset contributions and dividend records. It never schedules a calculation or retries failed jobs. Internal processing errors stay on the server. Missing conversions keep the dividend's original amounts and an unavailable CZK value.
 
 ## Stocks and positions
 
@@ -231,6 +243,12 @@ Deploy these three read-only routes together with [OpenAPI](openapi.yaml). They 
 **Valuace** loads `GET /api/v1/portfolio/valuations` for stocks enabled for valuation. The backend uses the web's model consensus, analyst estimates, dividend safety score and margin calculation. Only the authenticated user's latest AI price can contribute. Incompatible currencies are excluded from the blended price. The percentage is relative to the current quote.
 
 **Detail akcie** opens from holdings, expanded sales, watchlist quotes and valuations. `GET /api/v1/portfolio/stocks/{id}/research` returns the user's open share count, a year of price history, up to eight company dividend events, individual valuation models and up to five recent analyses linked to the stock and owned by the user. The desktop displays selected result fields as plain text. It cannot start a run or retrieve prompts, raw model output or other companies' results through this view.
+
+## AI investment plans
+
+**AI investiční plány** uses the existing user token with `portfolio:read`. Deploy both GET routes in [OpenAPI](openapi.yaml) with the desktop update. The list at `/api/v1/portfolio/investment-plans?page=1` shows ten plans per page, newest first. Ownership follows the reference analysis. Pending plans show their original budget and creation date. Refresh the list after processing a plan on the web.
+
+Only completed plans open through `/api/v1/portfolio/investment-plans/{id}`. The view shows the saved decision, cash reserve, suggested purchases, portfolio impact, risks and alternatives. Prices, currency conversions and portfolio weights reflect the original analysis. An existing stock can open its current research separately. The desktop cannot generate or import plans. Prompts, input snapshots and raw model responses stay on the server.
 
 ## React and shadcn conventions
 

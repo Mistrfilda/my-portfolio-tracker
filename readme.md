@@ -213,6 +213,11 @@ The [OpenAPI contract](doc/openapi.yaml) defines numeric responses and query val
 | --- | --- | --- |
 | `/api/v1/dashboard/summary` | `portfolio:read`, user token | CZK totals, stocks/crypto/Portu, annual dividends, remaining forecast, historical performance, best/worst owned stocks |
 | `/api/v1/dashboard/history` | `portfolio:read`, user token | Balance history, monthly and yearly performance |
+| `/api/v1/portfolio/statistics` | `portfolio:read`, user token | Monthly and yearly snapshots, profit breakdown, TWR, MWR and XIRR |
+| `/api/v1/portfolio/period-reports` | `portfolio:read`, user token | Personal saved report dates and statuses, ten per page |
+| `/api/v1/portfolio/period-reports/{id}` | `portfolio:read`, user token | Completed report with balance history, asset contributions, dividends and warnings |
+| `/api/v1/portfolio/investment-plans` | `portfolio:read`, user token | Personal AI investment plans, newest first, ten per page |
+| `/api/v1/portfolio/investment-plans/{id}` | `portfolio:read`, user token | Completed plan with its saved budget, allocations, reserve, risks and alternatives |
 | `/api/v1/portfolio/goals` | `portfolio:read`, user token | Active goals and progress |
 | `/api/v1/portfolio/goals/overview` | `portfolio:read`, user token | Goals by end year, monthly streaks, completed results and daily progress |
 | `/api/v1/portfolio/crypto` | `portfolio:read`, user token | Open holdings, fractional purchases, broker costs and price history |

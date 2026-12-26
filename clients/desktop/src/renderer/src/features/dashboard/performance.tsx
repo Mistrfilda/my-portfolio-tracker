@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { ArrowRight } from 'lucide-react';
 import type { PerformancePeriod } from '../../../../shared/dashboard';
 import { cn } from '@/lib/utils';
 import { change, money, months, percent, tint, tone } from './format';
@@ -166,6 +168,19 @@ function PeriodDetail({ period }: { period: PerformancePeriod }) {
 					</dd>
 				</div>
 			</dl>
+			<Link
+				className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+				to={'/statistics?year=' + year + (month ? '&month=' + month : '')}
+				aria-label={
+					'Podrobné statistiky · ' +
+					(month ? months[month - 1] : 'Rok') +
+					' ' +
+					year
+				}
+			>
+				Podrobné statistiky{' '}
+				<ArrowRight className="size-3.5" aria-hidden="true" />
+			</Link>
 		</article>
 	);
 }

@@ -16,9 +16,29 @@ export function number(value: unknown): number {
 		: invalid();
 }
 
+export function positive(value: unknown) {
+	const n = number(value);
+	return n > 0 ? n : invalid();
+}
+
+export function option<const T extends string>(
+	value: unknown,
+	options: readonly T[],
+): T {
+	const selected = options.find((item) => item === value);
+	return selected ?? invalid();
+}
+
 export function string(value: unknown): string {
 	return typeof value === 'string' && value.length > 0 && value.length <= 512
 		? value
+		: invalid();
+}
+
+export function uuid(value: unknown): string {
+	const id = string(value);
+	return /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)
+		? id
 		: invalid();
 }
 

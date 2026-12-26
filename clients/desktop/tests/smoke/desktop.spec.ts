@@ -77,8 +77,29 @@ test('isolates Node, saves appearance, and starts and cancels PKCE login', async
 				window.desktop!.reports.cryptoClosed('invalid' as 'closing'),
 			),
 		).rejects.toThrow();
+		await expect(
+			page.evaluate(() => window.desktop!.reports.periodReports(0)),
+		).rejects.toThrow();
+		await expect(
+			page.evaluate(() => window.desktop!.reports.periodReport('../other')),
+		).rejects.toThrow();
+		await expect(
+			page.evaluate(() => window.desktop!.reports.investmentPlans(0)),
+		).rejects.toThrow();
+		await expect(
+			page.evaluate(() => window.desktop!.reports.investmentPlan('../other')),
+		).rejects.toThrow();
 		const reads = await page.evaluate(() =>
 			Promise.all([
+				window.desktop!.reports.statistics(),
+				window.desktop!.reports.periodReports(1),
+				window.desktop!.reports.periodReport(
+					'00000000-0000-4000-8000-000000000001',
+				),
+				window.desktop!.reports.investmentPlans(1),
+				window.desktop!.reports.investmentPlan(
+					'00000000-0000-4000-8000-000000000001',
+				),
 				window.desktop!.reports.crypto(),
 				window.desktop!.reports.cryptoClosed('closing'),
 				window.desktop!.reports.portu(),

@@ -7,6 +7,14 @@ import { Valuations } from '@/features/research/valuations';
 import { useSession } from '@/lib/session';
 
 const pages = {
+	statistics: {
+		title: 'Statistiky portfolia',
+		Report: lazy(() => import('@/features/statistics/statistics')),
+	},
+	plans: {
+		title: 'AI investiční plány',
+		Report: lazy(() => import('@/features/plans/plans')),
+	},
 	crypto: {
 		title: 'Kryptoměny',
 		Report: lazy(() => import('@/features/assets/crypto')),

@@ -2,6 +2,21 @@ import { describe, expect, it, vi } from 'vitest';
 import { defaultConnection } from '../../src/main/auth/config';
 import { ReportsClient } from '../../src/main/reports/client';
 import {
+	parsePeriodReport,
+	parsePeriodReports,
+	parseStatistics,
+} from '../../src/main/reports/statistics';
+import {
+	statisticsFixture,
+	reportsFixture,
+	periodFixture,
+} from '../fixtures/statistics';
+import {
+	metricDifference,
+	initialPeriods,
+	rankedAssets,
+} from '../../src/renderer/src/features/statistics/periods';
+import {
 	parseCrypto,
 	parseCryptoClosed,
 	parseGoalOverview,
@@ -28,6 +43,11 @@ import {
 	targetChange,
 	compareValuations,
 } from '../../src/renderer/src/features/research/format';
+import {
+	parseInvestmentPlan,
+	parseInvestmentPlans,
+} from '../../src/main/reports/plans';
+import { planFixture, cashPlanFixture, plansFixture } from '../fixtures/plans';
 import type { SessionState } from '../../src/shared/session';
 import {
 	salesFixture,
@@ -56,6 +76,226 @@ function setup() {
 }
 
 describe('personal portfolio reports', () => {
+	it('requests only the selected page and completed investment plan over GET', async () => {
+		const { request, reports } = setup();
+		const detail = planFixture();
+		const { id } = detail.plan;
+		for (const page of [0, 1.2, 1_000_001, NaN, '2'])
+			expect(() => reports.investmentPlans(page as number)).toThrow();
+		for (const bad of ['../plans', id + '?user=other', id + '/import'])
+			expect(() => reports.investmentPlan(bad)).toThrow();
+		expect(request).not.toHaveBeenCalled();
+		request
+			.mockResolvedValueOnce(Response.json(plansFixture()))
+			.mockResolvedValueOnce(
+				Response.json({
+					...detail,
+					inputSnapshot: 'private',
+					rawResponse: 'private',
+					decision: { ...detail.decision, notes: 'private' },
+				}),
+			)
+			.mockResolvedValueOnce(Response.json(cashPlanFixture()));
+		expect((await reports.investmentPlans(1)).data).toEqual(plansFixture());
+		const result = reports.investmentPlan(id);
+		expect(reports.investmentPlan(id)).toBe(result);
+		expect((await result).data).toEqual(detail);
+		expect((await reports.investmentPlan(id)).issue).toBe('invalid-response');
+		expect(
+			request.mock.calls.map(([url, options]) => {
+				const target = new URL(String(url));
+				return options?.method + ' ' + target.pathname + target.search;
+			}),
+		).toEqual([
+			'GET /api/v1/portfolio/investment-plans?page=1',
+			'GET /api/v1/portfolio/investment-plans/' + id,
+			'GET /api/v1/portfolio/investment-plans/' + id,
+		]);
+	});
+
+	it('checks plan identity, deployment and budget, including cash-only and pending plans', () => {
+		const page = plansFixture();
+		expect(() => parseInvestmentPlans(page, 2)).toThrow();
+		expect(() =>
+			parseInvestmentPlans(
+				{ ...page, items: [page.items[0], page.items[0]] },
+				1,
+			),
+		).toThrow();
+		expect(() =>
+			parseInvestmentPlans(
+				{ ...page, items: [{ ...page.items[0], deployment: 'hold_cash' }] },
+				1,
+			),
+		).toThrow();
+		const cash = cashPlanFixture();
+		expect(parseInvestmentPlan(cash, cash.plan.id)).toEqual(cash);
+		const detail = planFixture();
+		const { id } = detail.plan;
+		expect(() =>
+			parseInvestmentPlan({ ...detail, plan: page.items[0] }, id),
+		).toThrow();
+		expect(() =>
+			parseInvestmentPlan(
+				{ ...detail, plan: { ...detail.plan, deployment: 'hold_cash' } },
+				id,
+			),
+		).toThrow();
+		const reserve = (amount: number) =>
+			parseInvestmentPlan(
+				{ ...detail, decision: { ...detail.decision, cashReserveCzk: amount } },
+				id,
+			);
+		expect(reserve(15001).decision.cashReserveCzk).toBe(15001);
+		expect(() => reserve(15002)).toThrow();
+		expect(() =>
+			parseInvestmentPlan(
+				{
+					...detail,
+					decision: {
+						...detail.decision,
+						deployAmountCzk: 34000,
+						cashReserveCzk: 16000,
+					},
+				},
+				id,
+			),
+		).toThrow();
+		detail.plan.deployment = 'invest_all';
+		detail.decision.cashReserveCzk = 0;
+		detail.decision.deployAmountCzk = 50000;
+		detail.decision.deployedPercentOfBudget = 100;
+		detail.allocations[0]!.allocationAmountCzk = 35000;
+		detail.allocations[0]!.allocationPercentOfBudget = 70;
+		detail.projectedStockPortfolioValueCzk = 1050000;
+		expect(parseInvestmentPlan(detail, id)).toEqual(detail);
+	});
+
+	it('rejects unsafe stock references and inconsistent historical valuation data', () => {
+		const detail = planFixture();
+		const [first, second] = detail.allocations;
+		for (const change of [
+			{ stockAssetId: null },
+			{ stockAssetId: '../stocks' },
+			{ source: 'new' },
+			{ priceUsed: 0 },
+			{ allocationAmountCzk: 10 },
+			{ allocationPercentOfBudget: 110 },
+			{ stockAssetTicker: 'OTHER' },
+			{ estimatedWholeShares: 0.5 },
+			{ valuation: { ...first!.valuation, fairValueHigh: null } },
+			{ valuation: { ...first!.valuation, fairValueLow: 180 } },
+			{ dividendSafety: { ...first!.dividendSafety, status: 'unsafe' } },
+			{ dataQuality: { status: 'insufficient', issues: [] } },
+		]) {
+			expect(() =>
+				parseInvestmentPlan(
+					{ ...detail, allocations: [{ ...first, ...change }, second] },
+					detail.plan.id,
+				),
+			).toThrow();
+		}
+	});
+
+	it('uses only fixed statistics GET routes and validates identifiers before reading', async () => {
+		const { request, reports } = setup();
+		const detail = periodFixture();
+		const id = detail.report.id;
+		for (const page of [0, 1.1, 1_000_001, NaN, '2'])
+			expect(() => reports.periodReports(page as number)).toThrow();
+		for (const value of ['../reports', id + '?user=other', id + '/export'])
+			expect(() => reports.periodReport(value)).toThrow();
+		expect(request).not.toHaveBeenCalled();
+		request
+			.mockResolvedValueOnce(Response.json(statisticsFixture()))
+			.mockResolvedValueOnce(Response.json(reportsFixture(2)))
+			.mockResolvedValueOnce(Response.json(detail));
+		expect((await reports.statistics()).data).toEqual(statisticsFixture());
+		expect((await reports.periodReports(2)).data).toEqual(reportsFixture(2));
+		const pending = reports.periodReport(id);
+		expect(reports.periodReport(id)).toBe(pending);
+		expect((await pending).data).toEqual(detail);
+		expect(
+			request.mock.calls.map(([url, options]) => {
+				const parsed = new URL(String(url));
+				return options?.method + ' ' + parsed.pathname + parsed.search;
+			}),
+		).toEqual([
+			'GET /api/v1/portfolio/statistics',
+			'GET /api/v1/portfolio/period-reports?page=2',
+			'GET /api/v1/portfolio/period-reports/' + id,
+		]);
+	});
+
+	it('verifies saved report status, ID, effective range, missing amounts and sorted history', () => {
+		const data = periodFixture();
+		const id = data.report.id;
+		expect(
+			parsePeriodReport(
+				{ ...data, report: { ...data.report, processingError: 'private' } },
+				id,
+			),
+		).toEqual(data);
+		expect(() => parsePeriodReports(reportsFixture(), 2)).toThrow();
+		expect(() =>
+			parsePeriodReport(data, reportsFixture().items[2]!.id),
+		).toThrow();
+		expect(() =>
+			parsePeriodReport(
+				{ ...data, report: { ...data.report, status: 'queued' } },
+				id,
+			),
+		).toThrow();
+		expect(() =>
+			parsePeriodReport({ ...data, from: '2025-01-01' }, id),
+		).toThrow();
+		expect(() =>
+			parsePeriodReport(
+				{ ...data, history: data.history.slice().reverse() },
+				id,
+			),
+		).toThrow();
+		expect(() => parsePeriodReport({ ...data, partial: 1 }, id)).toThrow();
+		const statistics = statisticsFixture();
+		expect(() =>
+			parseStatistics({ ...statistics, items: [statistics.items[1]] }),
+		).toThrow();
+		expect(() =>
+			parseStatistics({
+				...statistics,
+				items: [...statistics.items, statistics.items[0]],
+			}),
+		).toThrow();
+		statistics.items[0]!.from = '2025-12-01';
+		expect(() => parseStatistics(statistics)).toThrow();
+	});
+
+	it('selects dashboard periods, uses percentage points and keeps missing contributions last', () => {
+		const { items } = statisticsFixture();
+		expect(initialPeriods(items, '?year=2026&month=10')).toEqual({
+			primary: '2026-10',
+			comparison: '2025-10',
+		});
+		expect(initialPeriods(items, '?year=2021')).toEqual({
+			primary: '2026-year',
+			comparison: '2025-year',
+		});
+		expect(
+			initialPeriods(items.slice(0, 3), '?year=2026&month=10').comparison,
+		).toBe('2026-9');
+		expect(initialPeriods(items.slice(0, 1), '').comparison).toBe('');
+		expect(metricDifference(3.2, -1, 'rate')).toBe('+4,2 p. b.');
+		expect(metricDifference(null, 1, 'rate')).toBe('—');
+		expect(metricDifference(0, null, 'amount')).toBe('—');
+		const { assets } = periodFixture();
+		expect(
+			rankedAssets(assets, 'best').map((item) => item.contribution),
+		).toEqual([101575, 20000, -4000, null]);
+		expect(
+			rankedAssets(assets, 'worst').map((item) => item.contribution),
+		).toEqual([-4000, 20000, 101575, null]);
+	});
+
 	it('requests fixed assets and goal endpoints and isolates different years and rate modes', async () => {
 		const { request, reports } = setup();
 		expect(() => reports.goalOverview(2026.1)).toThrow();

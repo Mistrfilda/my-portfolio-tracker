@@ -20,6 +20,8 @@ use App\OAuth2\Http\OAuthDynamicRegistrationController;
 use App\OAuth2\Http\RevocationController;
 use App\OAuth2\Http\TokenController;
 use App\OAuth2\OAuthScope;
+use App\Statistic\Api\PortfolioStatisticsController;
+use App\Stock\AiAnalysis\InvestmentPlan\Api\InvestmentPlanController;
 use App\Stock\Asset\Api\StockAssetController;
 use App\Stock\Asset\Api\StockResearchController;
 use App\Stock\Dividend\Api\DividendCalendarController;
@@ -72,6 +74,11 @@ class RouterFactory
 		$portfolioGroup = $slimApp->group('/api/v1', function (RouteCollectorProxy $v1): void {
 			$v1->get('/dashboard/summary', DashboardSummaryController::class . ':summary');
 			$v1->get('/dashboard/history', DashboardHistoryController::class . ':history');
+			$v1->get('/portfolio/statistics', PortfolioStatisticsController::class . ':statistics');
+			$v1->get('/portfolio/period-reports', PortfolioStatisticsController::class . ':reports');
+			$v1->get('/portfolio/period-reports/{id}', PortfolioStatisticsController::class . ':detail');
+			$v1->get('/portfolio/investment-plans', InvestmentPlanController::class . ':list');
+			$v1->get('/portfolio/investment-plans/{id}', InvestmentPlanController::class . ':detail');
 			$v1->get('/portfolio/crypto', AssetPortfolioController::class . ':crypto');
 			$v1->get('/portfolio/crypto/closed', AssetPortfolioController::class . ':closedCrypto');
 			$v1->get('/portfolio/portu', AssetPortfolioController::class . ':portu');

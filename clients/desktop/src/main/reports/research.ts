@@ -16,24 +16,15 @@ import {
 	nullable,
 	number,
 	object,
+	option,
 	string,
 	timestamp,
+	uuid,
 } from '../api/contracts';
 import { integer, parseCompanyDividends, stock } from '../dashboard/contracts';
 
 export function stockId(value: unknown): string {
-	const id = string(value);
-	return /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)
-		? id
-		: invalid();
-}
-
-function option<const T extends string>(
-	value: unknown,
-	options: readonly T[],
-): T {
-	const selected = options.find((item) => item === value);
-	return selected ?? invalid();
+	return uuid(value);
 }
 
 function text(value: unknown): string {

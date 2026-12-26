@@ -18,8 +18,25 @@ import type {
 } from '../../shared/reports';
 import { ApiClient } from '../api/client';
 import type { SessionService } from '../auth/session-service';
-import { nullable } from '../api/contracts';
-import { parseCalendar, parseClosed, reportYear } from './contracts';
+import { nullable, uuid } from '../api/contracts';
+import type {
+	PortfolioStatistics,
+	PeriodReport,
+	PeriodReportPage,
+} from '../../shared/statistics';
+import {
+	parseStatistics,
+	parsePeriodReports,
+	parsePeriodReport,
+} from './statistics';
+import type { InvestmentPlan, InvestmentPlanPage } from '../../shared/plans';
+import { parseInvestmentPlans, parseInvestmentPlan } from './plans';
+import {
+	parseCalendar,
+	parseClosed,
+	reportPage,
+	reportYear,
+} from './contracts';
 import {
 	parseResearch,
 	parseWatchlist,
@@ -47,6 +64,11 @@ export class ReportsClient extends ApiClient {
 		const cryptoClosed: Reads<ClosedCryptoPortfolio> = new Map();
 		const portu: Reads<PortuPortfolio> = new Map();
 		const goals: Reads<GoalOverview> = new Map();
+		const statistics: Reads<PortfolioStatistics> = new Map();
+		const periodReports: Reads<PeriodReportPage> = new Map();
+		const periodReport: Reads<PeriodReport> = new Map();
+		const investmentPlans: Reads<InvestmentPlanPage> = new Map();
+		const investmentPlan: Reads<InvestmentPlan> = new Map();
 
 		function read<T>(
 			pending: Reads<T>,
@@ -68,6 +90,46 @@ export class ReportsClient extends ApiClient {
 		}
 
 		return {
+			statistics: () => {
+				const path = 'portfolio/statistics';
+				return read(statistics, path, (token) =>
+					this.get(path, token, parseStatistics, 4 * 1024 * 1024),
+				);
+			},
+			investmentPlans: (page) => {
+				const path = 'portfolio/investment-plans?page=' + reportPage(page);
+				return read(investmentPlans, path, (token) =>
+					this.get(path, token, (value) => parseInvestmentPlans(value, page)),
+				);
+			},
+			investmentPlan: (id) => {
+				const path = 'portfolio/investment-plans/' + uuid(id);
+				return read(investmentPlan, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parseInvestmentPlan(value, id),
+						4 * 1024 * 1024,
+					),
+				);
+			},
+			periodReports: (page) => {
+				const path = 'portfolio/period-reports?page=' + reportPage(page);
+				return read(periodReports, path, (token) =>
+					this.get(path, token, (value) => parsePeriodReports(value, page)),
+				);
+			},
+			periodReport: (id) => {
+				const path = 'portfolio/period-reports/' + uuid(id);
+				return read(periodReport, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parsePeriodReport(value, id),
+						4 * 1024 * 1024,
+					),
+				);
+			},
 			crypto: () => {
 				const path = 'portfolio/crypto';
 				return read(crypto, path, (token) =>
