@@ -250,6 +250,9 @@ services:
 	- App\Stock\Position\Api\StockHoldingSerializer
 	- App\Stock\Asset\Api\StockAssetSerializer
 	- App\Stock\Asset\Api\StockAssetController
+	- App\Stock\Asset\Api\StockResearchController
+	- App\Stock\Asset\Api\StockResearchProvider
+	- App\Stock\Asset\Api\StockAnalysisSerializer
 	- App\Api\RequestValidationMiddleware(%appDir%/../doc/openapi.yaml)
 	apiKeyMiddleware: App\Api\ApiKeyMiddleware(apiKeys: %api.apiKeys%)
 	- App\Api\SlimAppFactory(corsAllowedOrigins: %api.corsAllowedOrigins%, debugMode: %debugMode%)

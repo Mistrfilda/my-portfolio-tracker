@@ -6,6 +6,8 @@ import {
 	ChartColumnIncreasing,
 	CalendarDays,
 	History,
+	Star,
+	Scale,
 } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { buttonVariants } from '@/components/ui/button';
@@ -17,6 +19,8 @@ const navigation = [
 	{ to: '/stocks', label: 'Akcie a pozice', icon: ChartColumnIncreasing },
 	{ to: '/stocks/closed', label: 'Uzavřené pozice', icon: History },
 	{ to: '/dividends', label: 'Dividendy', icon: CalendarDays },
+	{ to: '/watchlist', label: 'Watchlist', icon: Star },
+	{ to: '/valuations', label: 'Valuace', icon: Scale },
 	{ to: '/settings', label: 'Nastavení', icon: Settings2 },
 ];
 
@@ -42,7 +46,10 @@ export function AppLayout() {
 						</p>
 					</div>
 				</div>
-				<nav aria-label="Hlavní navigace" className="space-y-1 px-3">
+				<nav
+					aria-label="Hlavní navigace"
+					className="space-y-1 overflow-y-auto px-3"
+				>
 					{navigation.map(({ to, label, icon: Icon }) => (
 						<NavLink
 							key={to}

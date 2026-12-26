@@ -18,6 +18,14 @@ export function App() {
 							<Route path="settings" element={<SettingsPage />} />
 							<Route path="stocks" element={<StocksPage />} />
 							<Route
+								path="watchlist"
+								element={<ReportPage kind="watchlist" />}
+							/>
+							<Route
+								path="valuations"
+								element={<ReportPage kind="valuations" />}
+							/>
+							<Route
 								path="stocks/closed"
 								element={<ReportPage kind="closed" />}
 							/>

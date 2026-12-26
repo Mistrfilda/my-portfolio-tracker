@@ -169,6 +169,73 @@ paths:
                     $ref: '#/components/responses/Forbidden'
                 '503':
                     $ref: '#/components/responses/DataUnavailable'
+    /portfolio/watchlist:
+        get:
+            summary: Get the user’s watchlist and the shared catalog watchlist
+            description: Personal targets are matched to active quotes by ticker, exchange alias and currency. Multiple matches are returned separately.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            responses:
+                '200':
+                    description: Personal entries and shared stocks
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StockWatchlist'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+    /portfolio/valuations:
+        get:
+            summary: Compare stocks enabled for valuation
+            description: Shared model and analyst estimates include only the authenticated user’s AI price in the blended fair value. Margin is the percentage change from the current quote to fair value.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            responses:
+                '200':
+                    description: Comparable estimates for stocks enabled for valuation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StockValuations'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+    /portfolio/stocks/{id}/research:
+        get:
+            summary: Get a stock’s price history, valuation models and the user’s saved analyses
+            description: Market data is shared. Only open shares and up to five recent stock-linked analysis results of the token owner are included. History covers the last 365 days in the current trading currency.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: {type: string, format: uuid}
+            responses:
+                '200':
+                    description: Stock research for the authenticated user
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StockResearch'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    description: Stock not found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OAuthErrorResponse'
     /portfolio/goals:
         get:
             summary: Get the authenticated user's active portfolio goals
@@ -749,7 +816,7 @@ components:
                     scopes:
                         api:read: Read shared stock catalog; personal endpoints require user authorization
                         market:read: Read shared exchange rates and company dividend events
-                        portfolio:read: Read personal dashboard, holdings, goals and dividends; requires user authorization
+                        portfolio:read: Read portfolio, watchlists, stock research and saved analyses with user authorization
                         home:read: Read own home devices and records; requires user authorization
                         home:write: Create records for own home devices; requires user authorization
                 authorizationCode:
@@ -758,7 +825,7 @@ components:
                     refreshUrl: /api/oauth/token
                     scopes:
                         api:read: Read own portfolio and shared stock data
-                        portfolio:read: Read own dashboard, holdings, goals, dividend records and user identity
+                        portfolio:read: Read own dashboard, holdings, goals, dividends, watchlists, stock research, saved analyses and identity
                         market:read: Read shared exchange rates and company dividend events
                         home:read: Read own home devices and records
                         home:write: Create records for own home devices
@@ -1141,6 +1208,155 @@ components:
                 stock:
                     $ref: '#/components/schemas/StockReference'
                 changePercent: {type: number}
+        ResearchQuote:
+            type: object
+            additionalProperties: false
+            required: [stock, exchange, currency, price, pricedAt]
+            properties:
+                stock:
+                    $ref: '#/components/schemas/StockReference'
+                exchange: {type: string}
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+                price: {type: number, nullable: true}
+                pricedAt: {type: string, format: date-time, nullable: true}
+        StockWatchlist:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, items, catalog]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/WatchlistEntry'
+                catalog:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ResearchQuote'
+        WatchlistEntry:
+            type: object
+            additionalProperties: false
+            required: [id, name, ticker, target, currency, quotes]
+            properties:
+                id: {type: string, format: uuid}
+                name: {type: string}
+                ticker: {type: string}
+                target: {type: number, nullable: true}
+                currency: {type: string, nullable: true}
+                quotes:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ResearchQuote'
+        StockValuations:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ResearchValuation'
+        ResearchValuation:
+            type: object
+            additionalProperties: false
+            required: [quote, consensus, analysts, ai, validModels, totalModels, fairPrice, marginPercent, status, confidence, dividendScore, dividendStatus]
+            properties:
+                quote:
+                    $ref: '#/components/schemas/ResearchQuote'
+                consensus:
+                    $ref: '#/components/schemas/StockAssetValuationPrice'
+                analysts:
+                    $ref: '#/components/schemas/StockAssetValuationPrice'
+                ai:
+                    $ref: '#/components/schemas/StockAssetValuationPrice'
+                validModels: {type: integer, minimum: 0}
+                totalModels: {type: integer, minimum: 0}
+                fairPrice: {type: number, nullable: true}
+                marginPercent: {type: number, nullable: true}
+                status: {type: string, enum: [undervalued, fair, overvalued, unknown]}
+                confidence: {type: string}
+                dividendScore: {type: integer, minimum: 0, maximum: 100}
+                dividendStatus: {type: string}
+        StockResearch:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, valuation, industry, isin, pieces, history, dividends, importedAt, valuationNotes, dividendNotes, models, analyses]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                valuation:
+                    $ref: '#/components/schemas/ResearchValuation'
+                industry: {type: string, nullable: true}
+                isin: {type: string, nullable: true}
+                pieces: {type: integer, minimum: 0}
+                history:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ResearchPrice'
+                dividends:
+                    type: array
+                    maxItems: 8
+                    items:
+                        $ref: '#/components/schemas/CompanyDividend'
+                importedAt: {type: string, format: date-time, nullable: true}
+                valuationNotes: {type: array, items: {type: string}}
+                dividendNotes: {type: array, items: {type: string}}
+                models:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ResearchModel'
+                analyses:
+                    type: array
+                    maxItems: 5
+                    items:
+                        $ref: '#/components/schemas/ResearchAnalysis'
+        ResearchPrice:
+            type: object
+            additionalProperties: false
+            required: [date, price]
+            properties:
+                date: {type: string, format: date}
+                price: {type: number}
+        ResearchModel:
+            type: object
+            additionalProperties: false
+            required: [label, purpose, availability, reason, description, price, value, unit]
+            properties:
+                label: {type: string}
+                purpose: {type: string, enum: [price, reference, diagnostic]}
+                availability: {type: string, enum: [available, not_applicable, missing_data, invalid_data]}
+                reason: {type: string, nullable: true}
+                description: {type: string, nullable: true}
+                price:
+                    $ref: '#/components/schemas/StockAssetValuationPrice'
+                value: {type: number, nullable: true}
+                unit: {type: string}
+        ResearchAnalysis:
+            type: object
+            additionalProperties: false
+            required: [createdAt, processedAt, source, action, confidence, currency, fairPrice, low, high, sections]
+            properties:
+                createdAt: {type: string, format: date-time}
+                processedAt: {type: string, format: date-time, nullable: true}
+                source: {type: string, nullable: true}
+                action: {type: string, nullable: true, enum: [hold, consider_selling, add_more, watch_closely, consider_buying, wait, not_interesting, null]}
+                confidence: {type: string, nullable: true, enum: [low, medium, high, null]}
+                currency: {type: string, nullable: true}
+                fairPrice: {type: number, nullable: true}
+                low: {type: number, nullable: true}
+                high: {type: number, nullable: true}
+                sections:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ResearchAnalysisSection'
+        ResearchAnalysisSection:
+            type: object
+            additionalProperties: false
+            required: [label, text]
+            properties:
+                label: {type: string}
+                text: {type: string}
         StockReference:
             type: object
             additionalProperties: false

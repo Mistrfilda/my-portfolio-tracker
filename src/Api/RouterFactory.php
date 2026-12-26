@@ -20,6 +20,7 @@ use App\OAuth2\Http\RevocationController;
 use App\OAuth2\Http\TokenController;
 use App\OAuth2\OAuthScope;
 use App\Stock\Asset\Api\StockAssetController;
+use App\Stock\Asset\Api\StockResearchController;
 use App\Stock\Dividend\Api\DividendCalendarController;
 use App\Stock\Dividend\Api\StockDividendController;
 use App\Stock\Position\Api\ClosedPortfolioController;
@@ -75,6 +76,9 @@ class RouterFactory
 			$v1->get('/portfolio/goals', PortfolioGoalController::class . ':list');
 			$v1->get('/portfolio/stocks', StockPortfolioController::class . ':list');
 			$v1->get('/portfolio/stocks/closed', ClosedPortfolioController::class . ':list');
+			$v1->get('/portfolio/stocks/{id}/research', StockResearchController::class . ':detail');
+			$v1->get('/portfolio/valuations', StockResearchController::class . ':valuations');
+			$v1->get('/portfolio/watchlist', StockResearchController::class . ':watchlist');
 		});
 		$portfolioGroup->add($this->requestValidationMiddleware);
 		$portfolioGroup->add($this->authentication->create(OAuthScope::PORTFOLIO_READ, requireUser: true));

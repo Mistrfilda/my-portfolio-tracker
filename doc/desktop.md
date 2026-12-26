@@ -12,7 +12,7 @@ The PHP application stays in place. There is no root npm workspace: installing o
 
 ## Current scope
 
-The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, open stock holdings, closed positions and a dividend calendar. It opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. Position editing and automatic updates are still future work.
+The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, open stock holdings, closed positions, a dividend calendar, watchlists and stock research. It opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. Position editing and automatic updates are still future work.
 
 The initial target is Apple Silicon (arm64), matching the development machine. Intel macOS, Windows, and Linux packages are not configured. The application identifier is `com.mistrfilda.portfolio.desktop`.
 
@@ -130,7 +130,7 @@ clients/desktop/
 │   │   ├── api/              Shared authenticated HTTP and runtime value validation
 │   │   ├── auth/             Connection, PKCE callback, HTTP client, session and storage
 │   │   ├── dashboard/        Dashboard reads and response contracts
-│   │   ├── reports/          Closed stock positions and dividend calendar reads
+│   │   ├── reports/          Closed positions, dividend calendar and stock research reads
 │   │   └── stocks/           Stock holdings reads and response contracts
 │   ├── preload/               Small, typed bridge exposed to the renderer
 │   ├── shared/                Serializable bridge contracts and channel names
@@ -144,6 +144,7 @@ clients/desktop/
 │           ├── features/
 │           │   ├── dashboard/ Portfolio panels, loading and formatting
 │           │   ├── reports/   Sales, calendar, forecast and dividend history
+│           │   ├── research/  Watchlists, prices, valuations and saved AI analyses
 │           │   └── stocks/    Holdings, filtering and purchase details
 │           ├── lib/           Theme and class-name helpers
 │           └── styles.css     Tailwind and semantic theme tokens
@@ -156,7 +157,7 @@ clients/desktop/
 └── electron-builder.yml       macOS packaging
 ```
 
-Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `session` API (get state, sign in, cancel, retry, sign out, and subscribe to state changes), the argument-free `dashboard.get()` and `stocks.get()` operations, and two report queries, `reports.closed(year, rates)` and `reports.dividends(year, basis)`. The renderer is ordinary React with no Node access. It cannot choose IPC channels, authentication URLs, API paths, HTTP headers or token values. Main validates every IPC sender and rejects unexpected arguments.
+Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `session` API (get state, sign in, cancel, retry, sign out, and subscribe to state changes), the argument-free `dashboard.get()` and `stocks.get()` operations, and five report queries. These are `reports.closed(year, rates)`, `reports.dividends(year, basis)`, `reports.watchlist()`, `reports.valuations()` and `reports.research(stockId)`. The renderer is ordinary React with no Node access. It cannot choose IPC channels, authentication URLs, API paths, HTTP headers or token values. Main validates every IPC sender and rejects unexpected arguments.
 
 Compiled assets load from the internal `app://portfolio/index.html` URL. File resolution is confined to the renderer output directory. IPC validates the window, top-level frame, and exact renderer URL. New windows, page navigation, and unrequested browser permissions are denied. Development permits only the fixed loopback Vite URL; packaged apps ignore it. The production CSP allows bundled resources and contains no external API origins.
 
@@ -204,6 +205,16 @@ Deploy both routes with the updated [OpenAPI contract](openapi.yaml). They are r
 **Uzavřené pozice** uses `GET /api/v1/portfolio/stocks/closed`. Default `rates=closing` converts both broker amounts at the closing rate. Select `historical` for the purchase and sale dates respectively. The all-time result includes the company's net dividends. Selecting a sale year shows dividends separately. The yearly chart always excludes dividends. Company search and broker selection narrow the list and expanded sales. Totals remain for all accounts in the selected period.
 
 **Dividendy** uses `GET /api/v1/portfolio/dividends/calendar`. The server defaults to the current year and accepts years from 1900 through next year. Choose `basis=exDate` for entitlements or `basis=paymentDate` for payments. The monthly chart splits net CZK amounts at today's date and uses the web's ex-date conversion. The outlook distinguishes announced records from undated estimates in the user's finished default forecast. History shows personal gross and net amounts in their original currency. Missing exchange rates and unknown payment dates generate warnings and exclude affected amounts from the calendar. Records with no payment date remain searchable under their ex-date year.
+
+## Watchlists and stock research
+
+Deploy these three read-only routes together with [OpenAPI](openapi.yaml). They require a user token with the existing `portfolio:read` scope. Main validates the stock UUID and response fields, limits each response to 4 MiB and keeps no persistent research cache. A change of account closes the detail view and clears the lists.
+
+**Watchlist** loads `GET /api/v1/portfolio/watchlist`. Personal entries and targets are separate from the shared catalog's watchlist flag. Matching follows the web's exchange aliases, ticker and target currency. An exact single match pre-fills the comparison. With several matches, choose a quote explicitly. Manual prices stay in the current view. The percentage is the change from the selected price to the target.
+
+**Valuace** loads `GET /api/v1/portfolio/valuations` for stocks enabled for valuation. The backend uses the web's model consensus, analyst estimates, dividend safety score and margin calculation. Only the authenticated user's latest AI price can contribute. Incompatible currencies are excluded from the blended price. The percentage is relative to the current quote.
+
+**Detail akcie** opens from holdings, expanded sales, watchlist quotes and valuations. `GET /api/v1/portfolio/stocks/{id}/research` returns the user's open share count, a year of price history, up to eight company dividend events, individual valuation models and up to five recent analyses linked to the stock and owned by the user. The desktop displays selected result fields as plain text. It cannot start a run or retrieve prompts, raw model output or other companies' results through this view.
 
 ## React and shadcn conventions
 

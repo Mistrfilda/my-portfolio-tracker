@@ -2,6 +2,20 @@ import { describe, expect, it, vi } from 'vitest';
 import { defaultConnection } from '../../src/main/auth/config';
 import { ReportsClient } from '../../src/main/reports/client';
 import { parseCalendar, parseClosed } from '../../src/main/reports/contracts';
+import {
+	parseResearch,
+	parseValuations,
+	parseWatchlist,
+} from '../../src/main/reports/research';
+import {
+	researchFixture,
+	watchlistFixture,
+	valuationsFixture,
+} from '../fixtures/research';
+import {
+	targetChange,
+	compareValuations,
+} from '../../src/renderer/src/features/research/format';
 import type { SessionState } from '../../src/shared/session';
 import {
 	salesFixture,
@@ -30,6 +44,108 @@ function setup() {
 }
 
 describe('personal portfolio reports', () => {
+	it('only requests research for valid stock IDs and coalesces repeated reads for that ID', async () => {
+		const { request, reports } = setup();
+		const data = researchFixture();
+		const id = data.valuation.quote.stock.id;
+		for (const value of [
+			null,
+			12,
+			'',
+			[],
+			id + '?userId=1',
+			'../stocks',
+			id + '/../watchlist',
+		])
+			expect(() => reports.research(value as string)).toThrow();
+		expect(request).not.toHaveBeenCalled();
+		request
+			.mockResolvedValueOnce(Response.json(watchlistFixture()))
+			.mockResolvedValueOnce(Response.json(valuationsFixture()))
+			.mockResolvedValueOnce(Response.json(data))
+			.mockResolvedValueOnce(Response.json(data));
+		expect((await reports.watchlist()).data).toEqual(watchlistFixture());
+		expect((await reports.valuations()).data).toEqual(valuationsFixture());
+		const first = reports.research(id);
+		expect(reports.research(id)).toBe(first);
+		const other = reports.research(
+			valuationsFixture().items[1]!.quote.stock.id,
+		);
+		expect((await first).data).toEqual(data);
+		expect((await other).issue).toBe('invalid-response');
+		expect(
+			request.mock.calls
+				.slice(0, 3)
+				.map(([url]) => new URL(String(url)).pathname),
+		).toEqual([
+			'/api/v1/portfolio/watchlist',
+			'/api/v1/portfolio/valuations',
+			'/api/v1/portfolio/stocks/' + id + '/research',
+		]);
+	});
+
+	it('rejects invalid quote matches and impossible model counts', () => {
+		const data = watchlistFixture();
+		data.items[0]!.currency = 'EUR';
+		expect(() => parseWatchlist(data)).toThrow();
+		const valuations = valuationsFixture();
+		valuations.items[0]!.validModels = 7;
+		expect(() => parseValuations(valuations)).toThrow();
+	});
+
+	it('keeps only known research fields and checks the stock, timeline and saved analyses', () => {
+		const data = researchFixture();
+		const id = data.valuation.quote.stock.id;
+		const first = data.analyses[0]!;
+		expect(
+			parseResearch(
+				{
+					...data,
+					analyses: [{ ...first, prompt: 'hidden' }, data.analyses[1]],
+				},
+				id,
+			),
+		).toEqual(data);
+		expect(() =>
+			parseResearch({ ...data, history: data.history.slice().reverse() }, id),
+		).toThrow();
+		expect(() =>
+			parseResearch({ ...data, analyses: [{ ...first, action: 'other' }] }, id),
+		).toThrow();
+		expect(() =>
+			parseResearch({ ...data, analyses: Array(6).fill(first) }, id),
+		).toThrow();
+		expect(() =>
+			parseResearch(
+				{
+					...data,
+					dividends: [
+						{
+							...data.dividends[0],
+							stock: valuationsFixture().items[1]!.quote.stock,
+						},
+					],
+				},
+				id,
+			),
+		).toThrow();
+	});
+
+	it('compares targets to current prices and keeps unpriced estimates last in either direction', () => {
+		expect(targetChange(80, 100)).toBeCloseTo(-20);
+		expect(targetChange(80, 50)).toBeCloseTo(60);
+		for (const value of [0, null, -1])
+			expect(targetChange(80, value)).toBeNull();
+		for (const order of ['highest', 'lowest']) {
+			const rows = valuationsFixture().items.sort((a, b) =>
+				compareValuations(a, b, order),
+			);
+			expect(rows.at(-1)?.marginPercent).toBeNull();
+			expect(rows[0]?.quote.stock.ticker).toBe(
+				order === 'highest' ? 'EXM' : 'NWI',
+			);
+		}
+	});
 	it('restricts requests to fixed endpoints, coalescing only identical filters', async () => {
 		const { request, reports } = setup();
 		request

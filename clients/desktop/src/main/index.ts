@@ -162,7 +162,16 @@ if (hasInstanceLock)
 				return reports.dividends(...args);
 			},
 		);
+		ipcMain.handle(
+			REPORT_CHANNELS.research,
+			(event, ...args: Parameters<ReportsBridge['research']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.research(...args);
+			},
+		);
 		const handlers: Record<string, () => unknown> = {
+			[REPORT_CHANNELS.valuations]: reports.valuations,
+			[REPORT_CHANNELS.watchlist]: reports.watchlist,
 			[STOCKS_CHANNEL]: () => stocks.get(),
 			[DASHBOARD_CHANNEL]: () => dashboard.get(),
 			[SESSION_CHANNELS.get]: () => auth!.getState(),

@@ -88,7 +88,7 @@ class OAuthFlowTest extends ApiTestCase
 		$verifier = bin2hex(random_bytes(32));
 		[, , $form] = $this->authorizationForm($client, $verifier, ['scope' => 'portfolio:read market:read']);
 		self::assertStringContainsString(
-			'Čtení vlastního portfolia, dividend a identity uživatele',
+			'Čtení vlastního portfolia, dividend, watchlistu, valuací, AI analýz a identity uživatele',
 			(string) $form->getBody(),
 		);
 		self::assertStringContainsString(

@@ -6,6 +6,7 @@ namespace App\Stock\Valuation;
 
 use App\Admin\AppAdmin;
 use App\Asset\Price\AssetPrice;
+use App\Stock\AiAnalysis\StockAiAnalysisStockResult;
 use App\Stock\AiAnalysis\StockAiAnalysisStockResultRepository;
 use App\Stock\Asset\StockAsset;
 use App\Stock\Valuation\Data\StockValuationData;
@@ -47,12 +48,17 @@ class StockValuationPriceProvider
 			[StockValuationTypeEnum::ANALYST_PRICE_TARGET_AVERAGE],
 		)[StockValuationTypeEnum::ANALYST_PRICE_TARGET_AVERAGE->value] ?? null;
 
-		if (!($analyticsPrice instanceof StockValuationData) || $analyticsPrice->getFloatValue() === null) {
+		return $this->getAnalyticsPriceForData($analyticsPrice);
+	}
+
+	public function getAnalyticsPriceForData(StockValuationData|null $analyticsPrice): AssetPrice|null
+	{
+		if ($analyticsPrice?->getFloatValue() === null) {
 			return null;
 		}
 
 		return new AssetPrice(
-			$stockAsset,
+			$analyticsPrice->getStockAsset(),
 			$analyticsPrice->getFloatValue(),
 			$analyticsPrice->getCurrency(),
 		);
@@ -61,9 +67,12 @@ class StockValuationPriceProvider
 	public function getAiAnalysisPrice(StockAsset $stockAsset, AppAdmin|null $appAdmin = null): AssetPrice|null
 	{
 		$aiResults = $this->stockAiAnalysisStockResultRepository->findLatestForStockAsset($stockAsset, 1, $appAdmin);
-		$aiResult = $aiResults[0] ?? null;
+		return $this->getAiPriceForResult($aiResults[0] ?? null);
+	}
 
-		if ($aiResult?->getFairPrice() === null) {
+	public function getAiPriceForResult(StockAiAnalysisStockResult|null $aiResult): AssetPrice|null
+	{
+		if ($aiResult?->getFairPrice() === null || $aiResult->getStockAsset() === null) {
 			return null;
 		}
 
@@ -73,7 +82,7 @@ class StockValuationPriceProvider
 		}
 
 		return new AssetPrice(
-			$stockAsset,
+			$aiResult->getStockAsset(),
 			$aiResult->getFairPrice(),
 			$fairPriceCurrency,
 		);

@@ -32,6 +32,7 @@ use App\Stock\AiAnalysis\StockAiAnalysisStockResult;
 use App\Stock\Asset\StockAsset;
 use App\Stock\Asset\StockAssetExchange;
 use App\Stock\Asset\StockAssetRepository;
+use App\Stock\Asset\Watchlist\StockAssetWatchlist;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecast;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecastRecord;
 use App\Stock\Dividend\Forecast\StockAssetDividendTrendEnum;
@@ -42,6 +43,8 @@ use App\Stock\Position\Closed\StockClosedPosition;
 use App\Stock\Position\StockPosition;
 use App\Stock\Price\StockAssetPriceDownloaderEnum;
 use App\Stock\Price\StockAssetPriceRecord;
+use App\Stock\Valuation\Data\StockValuationData;
+use App\Stock\Valuation\StockValuationTypeEnum;
 use App\UI\Filter\CurrencyFilter;
 use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
@@ -100,8 +103,8 @@ class ApiDataIsolationTest extends ApiTestCase
 			15.0,
 			null,
 			true,
-			false,
-			false,
+			true,
+			true,
 			null,
 		);
 		$this->em->persist($this->stock);
@@ -411,6 +414,111 @@ class ApiDataIsolationTest extends ApiTestCase
 		], $this->data($this->api('GET', $path, $empty)));
 	}
 
+	public function testWatchlistMatchesOnlyActiveQuotesInTheTargetCurrencyAndFollowsOwner(): void
+	{
+		$now = $this->createDatetime();
+		$ticker = $this->stock->getTicker();
+		foreach ([CurrencyEnum::CZK, CurrencyEnum::EUR] as $index => $currency) {
+			$owner = $this->em->find(AppAdmin::class, $this->owners[$index]->getId());
+			self::assertNotNull($owner);
+			$this->em->persist(new StockAssetWatchlist(
+				$owner,
+				'Personal ' . $index,
+				'NYSE:' . $ticker,
+				100 + $index,
+				$currency,
+				$now,
+			));
+		}
+
+		$this->em->flush();
+		foreach ($this->owners as $index => $owner) {
+			$token = $this->getUserOAuthAccessToken($owner, ['portfolio:read']);
+			$data = $this->data($this->api('GET', '/portfolio/watchlist?userId=' . $this->owners[0]->getId(), $token));
+			self::assertContains($ticker, array_column(array_column($data['catalog'], 'stock'), 'ticker'));
+			if ($index === 2) {
+				self::assertSame([], $data['items']);
+				continue;
+			}
+
+			self::assertCount(1, $data['items']);
+			$item = $data['items'][0];
+			self::assertSame('Personal ' . $index, $item['name']);
+			self::assertEquals(100 + $index, $item['target']);
+			self::assertEquals($index === 0 ? [150] : [], array_column($item['quotes'], 'price'));
+		}
+	}
+
+	public function testResearchAndValuationsUseOnlyTheTokenOwnersPositionsAndAnalysis(): void
+	{
+		$id = $this->stock->getId()->toString();
+		$stock = $this->em->find(StockAsset::class, $id);
+		self::assertNotNull($stock);
+		$now = $this->createDatetime();
+		foreach ([
+			[StockValuationTypeEnum::ANALYST_PRICE_TARGET_AVERAGE, 8.0, CurrencyEnum::EUR],
+			[StockValuationTypeEnum::RETURN_ON_EQUITY, 12.5, CurrencyEnum::CZK],
+		] as [$type, $value, $currency]) {
+			$this->em->persist(new StockValuationData(
+				$stock,
+				$type,
+				$type->getTypeGroup(),
+				$type->getTypeValueType(),
+				$now,
+				(string) $value,
+				$value,
+				$currency,
+				$now,
+			));
+		}
+
+		$this->em->persist(new StockAssetPriceRecord(
+			$now->deductDaysFromDatetime(7),
+			CurrencyEnum::EUR,
+			6.5,
+			$stock,
+			StockAssetPriceDownloaderEnum::TWELVE_DATA,
+			$now,
+		));
+		$this->em->flush();
+		$path = '/portfolio/stocks/' . $id . '/research?userId=' . $this->owners[0]->getId();
+		foreach ([111, 222, null] as $index => $price) {
+			$token = $this->getUserOAuthAccessToken($this->owners[$index], ['portfolio:read']);
+			$data = $this->data($this->api('GET', $path, $token));
+			self::assertSame([10, 20, 0][$index], $data['pieces']);
+			self::assertEquals([150], array_column($data['history'], 'price'));
+			self::assertEquals([2], array_column($data['dividends'], 'grossAmountPerShare'));
+			$roe = array_find($data['models'], static fn (array $model): bool => $model['value'] === 12.5);
+			self::assertNotNull($roe);
+			self::assertSame('diagnostic', $roe['purpose']);
+			self::assertSame('%', $roe['unit']);
+			self::assertNull($roe['price']);
+			self::assertSame('EUR', $data['valuation']['analysts']['currency']);
+			self::assertStringContainsString('EUR', implode(' ', $data['valuationNotes']));
+			self::assertCount($price === null ? 0 : 1, $data['analyses']);
+			if ($price !== null) {
+				self::assertEquals($price, $data['analyses'][0]['fairPrice']);
+				self::assertSame('Analysis ' . $price, $data['analyses'][0]['sections'][0]['text']);
+				self::assertStringNotContainsString('Synthetic API isolation analysis', Json::encode($data));
+				if ($index === 1) {
+					self::assertEquals(200, $data['analyses'][0]['low']);
+					self::assertSame('Rizika', $data['analyses'][0]['sections'][1]['label']);
+					self::assertSame('Risk – Rationale', $data['analyses'][0]['sections'][1]['text']);
+					self::assertStringNotContainsString('Unrequested field', Json::encode($data));
+				}
+			}
+
+			self::assertEquals($price, $data['valuation']['ai']['price'] ?? null);
+			self::assertEquals($price, $data['valuation']['fairPrice']);
+			$list = $this->data($this->api('GET', '/portfolio/valuations', $token));
+			self::assertContains($data['valuation'], $list['items']);
+		}
+
+		$token = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:read']);
+		$this->data($this->api('GET', '/portfolio/stocks/not-an-id/research', $token), 400);
+		$this->data($this->api('GET', '/portfolio/stocks/' . $this->owners[0]->getId() . '/research', $token), 404);
+	}
+
 	public function testDashboardScopesDoNotImplyEachOtherOrLegacyApiRead(): void
 	{
 		$market = $this->getOAuthAccessToken(['market:read']);
@@ -424,6 +532,9 @@ class ApiDataIsolationTest extends ApiTestCase
 			'/portfolio/goals',
 			'/portfolio/stocks',
 			'/portfolio/stocks/closed',
+			'/portfolio/valuations',
+			'/portfolio/watchlist',
+			'/portfolio/stocks/' . $this->stock->getId() . '/research',
 		];
 		foreach ($personal as $path) {
 			self::assertSame('insufficient_scope', $this->data($this->api('GET', $path, $market), 403)['error']);
@@ -922,7 +1033,7 @@ class ApiDataIsolationTest extends ApiTestCase
 			interestingNews: null,
 			aiOpinion: null,
 			actionSuggestion: null,
-			reasoning: null,
+			reasoning: 'Analysis ' . $fairPrice,
 			news: null,
 			stockTicker: $this->stock->getTicker(),
 			stockName: $this->stock->getName(),
@@ -941,6 +1052,11 @@ class ApiDataIsolationTest extends ApiTestCase
 			fairPrice: $fairPrice,
 			fairPriceCurrency: CurrencyEnum::CZK,
 			now: $now,
+			structuredData: $fairPrice === 222.0 ? [
+				'valuation' => ['fairValueLow' => 200.0, 'fairValueHigh' => 240.0],
+				'risks' => [['title' => 'Risk', 'rationale' => 'Rationale']],
+				'internal' => 'Unrequested field',
+			] : null,
 		));
 	}
 

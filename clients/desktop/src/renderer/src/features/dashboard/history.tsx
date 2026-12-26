@@ -9,7 +9,7 @@ import {
 	PointElement,
 	Tooltip,
 } from 'chart.js';
-import type { HistoryRange } from '../../../../shared/dashboard';
+import type { Currency, HistoryRange } from '../../../../shared/dashboard';
 import { cn } from '@/lib/utils';
 import { change, date, money, percent, tint, tone } from './format';
 import { Panel, Segments } from './section';
@@ -47,21 +47,31 @@ const titles = {
 	['Vše']: 'Celá historie',
 };
 
-function draw(canvas: HTMLCanvasElement, { label, points }: HistoryRange) {
+interface PriceRange {
+	label: '1M' | '6M' | '1R';
+	currency: Currency;
+	points: { date: string; price: number }[];
+}
+
+function draw(canvas: HTMLCanvasElement, range: HistoryRange | PriceRange) {
+	const { label, points } = range;
+	const currency = 'currency' in range ? range.currency : null;
 	const styles = getComputedStyle(canvas);
 	const line = styles.getPropertyValue('--chart-1');
 	const text = styles.getPropertyValue('--muted-foreground');
 	const grid = styles.getPropertyValue('--border');
 	const daily = label === '1T' || label === '1M';
-	const format = daily ? day : month;
+	const format = daily || currency ? day : month;
 	return new Chart(canvas, {
 		type: 'line',
 		data: {
 			labels: points.map((point) => point.date),
 			datasets: [
 				{
-					label: 'Hodnota',
-					data: points.map((point) => point.currentValue),
+					label: currency ? 'Cena' : 'Hodnota',
+					data: points.map((point) =>
+						'price' in point ? point.price : point.currentValue,
+					),
 					borderColor: line,
 					borderWidth: 3,
 					fill: 'start',
@@ -94,14 +104,18 @@ function draw(canvas: HTMLCanvasElement, { label, points }: HistoryRange) {
 						return gradient;
 					},
 				},
-				{
-					label: 'Investováno',
-					data: points.map((point) => point.investedAmount),
-					borderDash: [5, 5],
-					borderColor: text,
-					borderWidth: 2,
-					backgroundColor: text,
-				},
+				...('currency' in range
+					? []
+					: [
+							{
+								label: 'Investováno',
+								data: range.points.map((point) => point.investedAmount),
+								borderDash: [5, 5],
+								borderColor: text,
+								borderWidth: 2,
+								backgroundColor: text,
+							},
+						]),
 			],
 		},
 		options: {
@@ -117,7 +131,12 @@ function draw(canvas: HTMLCanvasElement, { label, points }: HistoryRange) {
 				tooltip: {
 					callbacks: {
 						title: (items) => date(items[0]!.label),
-						label: (item) => item.dataset.label + '  ' + money(item.parsed.y!),
+						label: (item) =>
+							item.dataset.label +
+							'  ' +
+							(currency
+								? money(item.parsed.y!, currency, 2)
+								: money(item.parsed.y!)),
 					},
 				},
 			},
@@ -152,13 +171,17 @@ function draw(canvas: HTMLCanvasElement, { label, points }: HistoryRange) {
 	});
 }
 
-export default function History({ ranges }: { ranges: HistoryRange[] }) {
-	const [label, setLabel] = useState<HistoryRange['label']>('1R');
-	const range = ranges.find((item) => item.label === label) ?? ranges.at(-1);
+export function HistoryChart({
+	range,
+	description,
+}: {
+	range: HistoryRange | PriceRange;
+	description: string;
+}) {
 	const ref = useRef<HTMLCanvasElement>(null);
 	useEffect(() => {
 		const canvas = ref.current;
-		if (!canvas || !range) return;
+		if (!canvas) return;
 		let chart = draw(canvas, range);
 		const observer = new MutationObserver(() => {
 			chart.destroy();
@@ -173,6 +196,21 @@ export default function History({ ranges }: { ranges: HistoryRange[] }) {
 			chart.destroy();
 		};
 	}, [range]);
+	return (
+		<div className="relative mt-3 h-52 min-w-0 xl:h-60">
+			<canvas
+				ref={ref}
+				className="max-h-full max-w-full"
+				role="img"
+				aria-label={description}
+			/>
+		</div>
+	);
+}
+
+export default function History({ ranges }: { ranges: HistoryRange[] }) {
+	const [label, setLabel] = useState<HistoryRange['label']>('1R');
+	const range = ranges.find((item) => item.label === label) ?? ranges.at(-1);
 	if (!range) return null;
 	const first = range.points[0]!;
 	const last = range.points.at(-1)!;
@@ -224,14 +262,10 @@ export default function History({ ranges }: { ranges: HistoryRange[] }) {
 					</span>
 				</div>
 			</div>
-			<div className="relative mt-3 h-52 min-w-0 xl:h-60">
-				<canvas
-					ref={ref}
-					className="max-h-full max-w-full"
-					role="img"
-					aria-label="Vývoj hodnoty portfolia a investované částky v korunách"
-				/>
-			</div>
+			<HistoryChart
+				range={range}
+				description="Vývoj hodnoty portfolia a investované částky v korunách"
+			/>
 			<table className="sr-only">
 				<caption>Historické zůstatky portfolia</caption>
 				<thead>

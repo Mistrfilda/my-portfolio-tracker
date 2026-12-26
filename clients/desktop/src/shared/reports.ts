@@ -4,10 +4,18 @@ import type {
 	PortfolioDividend,
 	StockReference,
 } from './dashboard';
+import type {
+	StockWatchlist,
+	StockValuations,
+	StockResearch,
+} from './research';
 
 export const REPORT_CHANNELS = {
 	closed: 'reports:closed',
 	dividends: 'reports:dividends',
+	watchlist: 'reports:watchlist',
+	valuations: 'reports:valuations',
+	research: 'reports:research',
 } as const;
 
 export type ExchangeRatesMode = 'closing' | 'historical';
@@ -89,6 +97,9 @@ export interface DividendCalendar {
 }
 
 export interface ReportsBridge {
+	watchlist: () => Promise<DashboardResult<StockWatchlist>>;
+	valuations: () => Promise<DashboardResult<StockValuations>>;
+	research: (id: string) => Promise<DashboardResult<StockResearch>>;
 	closed: (
 		year: number | null,
 		rates: ExchangeRatesMode,

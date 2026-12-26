@@ -2,6 +2,7 @@ import type { StockHolding } from '../../../../shared/stocks';
 import { Badge } from '@/components/ui/badge';
 import { date, dateTime, money, percent, tone } from '../dashboard/format';
 import { Panel } from '../dashboard/section';
+import { ResearchButton } from '../research/research-dialog';
 
 export function HoldingDetail({ holding }: { holding: StockHolding }) {
 	const { stock, amounts, brokerAmounts, dividends } = holding;
@@ -26,6 +27,7 @@ export function HoldingDetail({ holding }: { holding: StockHolding }) {
 	return (
 		<Panel
 			title={'Pozice · ' + stock.name}
+			actions={<ResearchButton stock={stock} />}
 			description={`${stock.ticker} · ${stock.exchange} · ${holding.positions.length} otevřených pozic`}
 		>
 			<div className="space-y-6">

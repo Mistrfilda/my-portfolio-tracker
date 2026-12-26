@@ -21,6 +21,18 @@ const desktop: DesktopBridge = {
 			ipcRenderer.invoke(STOCKS_CHANNEL) as Promise<StockPortfolioResult>,
 	},
 	reports: {
+		watchlist: () =>
+			ipcRenderer.invoke(REPORT_CHANNELS.watchlist) as ReturnType<
+				ReportsBridge['watchlist']
+			>,
+		valuations: () =>
+			ipcRenderer.invoke(REPORT_CHANNELS.valuations) as ReturnType<
+				ReportsBridge['valuations']
+			>,
+		research: (id) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.research, id) as ReturnType<
+				ReportsBridge['research']
+			>,
 		closed: (year, rates) =>
 			ipcRenderer.invoke(REPORT_CHANNELS.closed, year, rates) as ReturnType<
 				ReportsBridge['closed']

@@ -31,8 +31,15 @@ class StockDividendSafetyScoreProvider
 			StockValuationTypeEnum::QUARTERLY_EARNINGS_GROWTH,
 		]);
 
-		$dividends = $this->stockAssetDividendRepository->findByStockAsset($stockAsset);
+		return $this->getForData($valuations, $this->stockAssetDividendRepository->findByStockAsset($stockAsset));
+	}
 
+	/**
+	 * @param array<string, StockValuationData> $valuations
+	 * @param array<StockAssetDividend> $dividends
+	 */
+	public function getForData(array $valuations, array $dividends): StockDividendSafetyScore
+	{
 		$score = 100;
 		$reasons = [];
 

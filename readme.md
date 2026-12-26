@@ -216,6 +216,9 @@ The [OpenAPI contract](doc/openapi.yaml) defines numeric responses and query val
 | `/api/v1/portfolio/goals` | `portfolio:read`, user token | Active goals and progress |
 | `/api/v1/portfolio/stocks` | `portfolio:read`, user token | Open stock holdings and purchases |
 | `/api/v1/portfolio/stocks/closed` | `portfolio:read`, user token | Sales by company, annual gains, optional sale year and exchange rate mode |
+| `/api/v1/portfolio/watchlist` | `portfolio:read`, user token | Personal targets with matching quotes and a separate shared watchlist |
+| `/api/v1/portfolio/valuations` | `portfolio:read`, user token | Model, analyst and personal AI estimates for stocks enabled for valuation |
+| `/api/v1/portfolio/stocks/{id}/research` | `portfolio:read`, user token | Price history, dividends, model details, own open share count and saved AI results |
 | `/api/v1/portfolio/dividends/calendar` | `portfolio:read`, user token | Personal calendar, history and forecast by year and date basis |
 | `/api/v1/portfolio/dividends?limit=8` | `portfolio:read`, user token | Latest personal dividend entitlements, including announced future events |
 | `/api/v1/exchange-rates` | `market:read` | Twelve shared pairs, each with its effective date, update timestamp and source |

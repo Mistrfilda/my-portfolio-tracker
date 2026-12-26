@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { DashboardResult } from '../../../../shared/dashboard';
 import type { DashboardSection } from '../dashboard/use-dashboard';
 
@@ -7,31 +7,31 @@ export function useReport<T, M extends string>(
 	year: number | null,
 	mode: M,
 ) {
+	return useResource(useCallback(() => load(year, mode), [load, year, mode]));
+}
+
+export function useResource<T>(load: () => Promise<DashboardResult<T>>) {
 	const [request, setRequest] = useState(0);
 	const [completed, setCompleted] = useState<{
-		year: number | null;
-		mode: M;
+		load: typeof load;
 		request: number;
 		view: DashboardSection<T>;
 	} | null>(null);
 
 	useEffect(() => {
 		let active = true;
-		void load(year, mode)
+		void load()
 			.catch((): DashboardResult<T> => ({ data: null, issue: 'network' }))
 			.then((next) => {
 				if (!active) return;
 				setCompleted((previous) => ({
-					year,
-					mode,
+					load,
 					request,
 					view: {
 						// Only a refresh of the same report may retain older figures.
 						data:
 							next.data ??
-							(previous?.year === year && previous.mode === mode
-								? previous.view.data
-								: null),
+							(previous?.load === load ? previous.view.data : null),
 						issue: next.issue,
 					},
 				}));
@@ -39,9 +39,8 @@ export function useReport<T, M extends string>(
 		return () => {
 			active = false;
 		};
-	}, [load, year, mode, request]);
-	const visible =
-		completed?.year === year && completed.mode === mode ? completed : null;
+	}, [load, request]);
+	const visible = completed?.load === load ? completed : null;
 	return {
 		view: visible?.view,
 		loading: visible?.request !== request,

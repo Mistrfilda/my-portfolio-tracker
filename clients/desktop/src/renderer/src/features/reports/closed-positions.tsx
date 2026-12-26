@@ -19,6 +19,7 @@ import { change, date, money, percent, tint, tone } from '../dashboard/format';
 import { Empty, Panel, Segments } from '../dashboard/section';
 import { Metric } from '../dashboard/totals';
 import { normalize } from '../stocks/filter';
+import { ResearchButton } from '../research/research-dialog';
 import { ReportLayout, ReportSearch } from './report-layout';
 import { useReport } from './use-report';
 
@@ -366,6 +367,9 @@ function SaleDetail({
 		.sort((a, b) => b.saleDate.localeCompare(a.saleDate));
 	return (
 		<div className="space-y-2 py-3">
+			<div className="flex justify-end">
+				<ResearchButton stock={holding.stock} />
+			</div>
 			{sales.map((sale) => (
 				<article
 					key={sale.id}

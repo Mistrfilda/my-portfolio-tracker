@@ -8,6 +8,17 @@ import { ApiClient } from '../api/client';
 import type { SessionService } from '../auth/session-service';
 import { nullable } from '../api/contracts';
 import { parseCalendar, parseClosed, reportYear } from './contracts';
+import {
+	parseResearch,
+	parseWatchlist,
+	parseValuations,
+	stockId,
+} from './research';
+import type {
+	StockResearch,
+	StockWatchlist,
+	StockValuations,
+} from '../../shared/research';
 
 type Reads<T> = Map<string, Promise<DashboardResult<T>>>;
 
@@ -17,6 +28,9 @@ export class ReportsClient extends ApiClient {
 	): ReportsBridge {
 		const closed: Reads<ClosedPortfolio> = new Map();
 		const dividends: Reads<DividendCalendar> = new Map();
+		const watchlist: Reads<StockWatchlist> = new Map();
+		const valuations: Reads<StockValuations> = new Map();
+		const research: Reads<StockResearch> = new Map();
 
 		function read<T>(
 			pending: Reads<T>,
@@ -38,6 +52,29 @@ export class ReportsClient extends ApiClient {
 		}
 
 		return {
+			watchlist: () => {
+				const path = 'portfolio/watchlist';
+				return read(watchlist, path, (token) =>
+					this.get(path, token, parseWatchlist, 4 * 1024 * 1024),
+				);
+			},
+			valuations: () => {
+				const path = 'portfolio/valuations';
+				return read(valuations, path, (token) =>
+					this.get(path, token, parseValuations, 4 * 1024 * 1024),
+				);
+			},
+			research: (id) => {
+				const path = 'portfolio/stocks/' + stockId(id) + '/research';
+				return read(research, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parseResearch(value, id),
+						4 * 1024 * 1024,
+					),
+				);
+			},
 			closed: (year, rates) => {
 				if (rates !== 'closing' && rates !== 'historical')
 					throw new Error('Invalid exchange rate mode.');

@@ -27,11 +27,18 @@ class StockValuationFacade
 	{
 	}
 
+	public function getCurrentStockValuation(StockAsset $stockAsset): StockValuation
+	{
+		return new StockValuation(
+			$stockAsset,
+			$this->stockValuationDataRepository->findLatestForStockAsset($stockAsset),
+		);
+	}
+
 	public function getStockValuation(UuidInterface $stockAssetId): StockValuation
 	{
 		$stockAsset = $this->stockAssetRepository->getById($stockAssetId);
-		$stockValuationData = $this->stockValuationDataRepository->findLatestForStockAsset($stockAsset);
-		$valuation = new StockValuation($stockAsset, $stockValuationData);
+		$valuation = $this->getCurrentStockValuation($stockAsset);
 		$importedAt = $valuation->getImportedAt();
 		$previous = $importedAt === null
 			? []
@@ -39,7 +46,7 @@ class StockValuationFacade
 				$stockAsset,
 				$importedAt,
 			);
-		return new StockValuation($stockAsset, $stockValuationData, $previous);
+		return new StockValuation($stockAsset, $valuation->getCurrentStockValuationData(), $previous);
 
 	}
 
