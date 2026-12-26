@@ -381,6 +381,7 @@ services:
 	- App\Dashboard\UI\DashboardValueControl\DashboardValueControlFactory
 	- App\Dashboard\DashboardDividendvalueBuilderFacade
 	- App\Dashboard\DashboardStockPerformanceProvider
+	- App\Dashboard\DashboardDailyHistoryProvider
 	- App\Stock\Dividend\Forecast\StockAssetDividendRemainingForecastProvider
 
 	#HTTP

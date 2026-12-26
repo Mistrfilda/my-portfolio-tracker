@@ -47,16 +47,17 @@
 			<h2 class="text-lg font-semibold tracking-tight text-gray-900">Vývoj hodnoty portfolia</h2>
 			<p class="mt-1 text-xs text-gray-500" x-text="period"></p>
 		</div>
-		<div class="inline-flex gap-1 rounded-lg bg-gray-100 p-1" role="group" aria-label="Období grafu">
+		<div class="flex w-full gap-1 rounded-lg bg-gray-100 p-1 sm:w-auto" role="group" aria-label="Období grafu">
 			<template x-for="range in ranges" :key="range.label">
-				<button type="button" class="rounded-md px-3 py-1.5 text-sm font-semibold" @click="select(range)" x-text="range.label"
+				<button type="button" class="flex-1 rounded-md px-1.5 py-2 text-sm font-semibold sm:flex-none sm:px-3 sm:py-1.5" @click="select(range)" x-text="range.label"
+					:title="range.label === '1T' ? '1 týden' : range.label === '1M' ? '1 měsíc' : null"
 					:aria-pressed="selected.label === range.label" :class="selected.label === range.label ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-600 hover:text-blue-700'"></button>
 			</template>
 		</div>
 	</div>
 	<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-gray-500" aria-live="polite">
 		<span>Změna včetně vkladů <strong class="ml-1 font-semibold" :class="difference < 0 ? 'text-red-700' : 'text-emerald-700'" x-text="amount"></strong></span>
-		<span class="rounded-md px-2 py-1 text-xs font-semibold" :class="selected.twr < 0 ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'" x-text="performance"></span>
+		<span class="rounded-md px-2 py-1 text-xs font-semibold" :class="selected.twr === null ? 'bg-gray-100 text-gray-600' : selected.twr < 0 ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'" x-text="performance"></span>
 	</div>
 	<div class="relative mt-3 h-48 min-w-0 sm:h-60">
 		<canvas x-init="draw($el)" role="img" aria-label="Vývoj hodnoty portfolia a investované částky v korunách"></canvas>

@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Dashboard\UI;
 
+use App\Dashboard\DashboardDailyHistoryProvider;
 use App\Dashboard\DashboardValueBuilderFacade;
 use App\Goal\UI\Control\PortfolioGoalControl;
 use App\Goal\UI\Control\PortfolioGoalControlFactory;
@@ -22,6 +23,7 @@ class DashboardPresenter extends BaseAdminPresenter
 	public function __construct(
 		private readonly DashboardValueBuilderFacade $dashboardValueBuilder,
 		private readonly PortfolioPerformanceMonthRepository $performanceMonths,
+		private readonly DashboardDailyHistoryProvider $dailyHistory,
 		private readonly DatetimeFactory $datetimeFactory,
 		private readonly PortfolioGoalControlFactory $portfolioGoalControlFactory,
 		private readonly PortfolioStatisticTotalControlFactory $portfolioStatisticTotalControl,
@@ -43,6 +45,7 @@ class DashboardPresenter extends BaseAdminPresenter
 		$this->template->history = new DashboardHistory(
 			$this->performanceMonths->findAllOrdered(),
 			$this->datetimeFactory->createNow(),
+			$this->dailyHistory->getRanges($this->currentAppAdminGetter->getAppAdmin()),
 		);
 		foreach ($this->dashboardValueBuilder->buildValues() as $group) {
 			$this->template->dashboardValueGroups[$group->getName()->value] = $group;

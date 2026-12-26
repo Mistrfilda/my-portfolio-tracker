@@ -1,7 +1,7 @@
 import Chart from 'chart.js/auto';
 
 type Point = [date: string, value: number, invested: number];
-type HistoryRange = {label: string; start: number; twr: number};
+type HistoryRange = {label: string; twr: number | null} & ({start: number} | {days: Point[]});
 
 const money = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 0});
 const change = new Intl.NumberFormat('cs-CZ', {maximumFractionDigits: 0, signDisplay: 'exceptZero'});
@@ -12,13 +12,18 @@ const date = new Intl.DateTimeFormat('cs-CZ', {dateStyle: 'medium', timeZone: 'U
 
 export default function dashboardHistory(data: string) {
 	const {points, ranges}: {points: Point[]; ranges: HistoryRange[]} = JSON.parse(data);
-	const last = points[points.length - 1];
 	const initial = ranges.find(r => r.label === '1R') ?? ranges[ranges.length - 1];
 	let chart: Chart<'line', number[], string> | undefined;
+	let daily = false;
+
+	function series(range: HistoryRange) {
+		return 'days' in range ? range.days : points.slice(range.start);
+	}
 
 	function update(range: HistoryRange) {
 		if (!chart) return;
-		const slice = points.slice(range.start);
+		daily = 'days' in range;
+		const slice = series(range);
 		chart.data.labels = slice.map(p => p[0]);
 		chart.data.datasets[0].data = slice.map(p => p[1]);
 		chart.data.datasets[1].data = slice.map(p => p[2]);
@@ -30,11 +35,13 @@ export default function dashboardHistory(data: string) {
 		selected: initial,
 
 		get period() {
-			return date.format(new Date(points[this.selected.start][0])) + ' – ' + date.format(new Date(last[0]));
+			const data = series(this.selected);
+			return date.format(new Date(data[0][0])) + ' – ' + date.format(new Date(data[data.length - 1][0]));
 		},
 
 		get difference() {
-			return last[1] - points[this.selected.start][1];
+			const data = series(this.selected);
+			return data[data.length - 1][1] - data[0][1];
 		},
 
 		get amount() {
@@ -42,6 +49,7 @@ export default function dashboardHistory(data: string) {
 		},
 
 		get performance() {
+			if (this.selected.twr === null) return 'TWR —';
 			return 'TWR ' + percentage.format(this.selected.twr) + ' %';
 		},
 
@@ -59,7 +67,10 @@ export default function dashboardHistory(data: string) {
 						{
 							label: 'Hodnota', data: [], borderColor: '#2563eb', borderWidth: 3,
 							fill: 'start',
-							pointRadius: ctx => ctx.dataIndex === ctx.dataset.data.length - 1 ? 4 : 0,
+							pointRadius: ctx => {
+								if (ctx.dataIndex === ctx.dataset.data.length - 1) return 4;
+								return daily && ctx.dataset.data.length <= 8 ? 3 : 0;
+							},
 							pointBackgroundColor: '#2563eb', pointBorderColor: '#fff', pointBorderWidth: 2,
 							backgroundColor: ({chart}) => {
 								const area = chart.chartArea;
@@ -97,6 +108,7 @@ export default function dashboardHistory(data: string) {
 								color: '#64748b',
 								callback(value) {
 									const point = new Date(this.getLabelForValue(Number(value)));
+									if (daily) return point.getUTCDate() + '. ' + (point.getUTCMonth() + 1) + '.';
 									return months[point.getUTCMonth()] + ' ' + point.getUTCFullYear();
 								},
 							},

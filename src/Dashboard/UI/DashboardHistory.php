@@ -4,11 +4,15 @@ declare(strict_types = 1);
 
 namespace App\Dashboard\UI;
 
+use App\Dashboard\DashboardDailyHistoryProvider;
 use App\Statistic\Performance\PortfolioPerformanceCalculator;
 use App\Statistic\Performance\PortfolioPerformanceMonth;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Nette\Utils\Json;
 
+/**
+ * @phpstan-import-type DailyRange from DashboardDailyHistoryProvider
+ */
 final readonly class DashboardHistory
 {
 
@@ -24,8 +28,9 @@ final readonly class DashboardHistory
 
 	/**
 	 * @param array<PortfolioPerformanceMonth> $months Chronological performance periods of one portfolio.
+	 * @param list<DailyRange> $dailyRanges
 	 */
-	public function __construct(array $months, ImmutableDateTime $now)
+	public function __construct(array $months, ImmutableDateTime $now, array $dailyRanges = [])
 	{
 		$currentYear = array_filter(
 			$months,
@@ -43,7 +48,7 @@ final readonly class DashboardHistory
 			? PortfolioPerformanceCalculator::calculateTimeWeightedReturn([$last])
 			: null;
 		if ($first === null || $last === null) {
-			$this->chart = null;
+			$this->chart = $dailyRanges !== [] ? Json::encode(['points' => [], 'ranges' => $dailyRanges]) : null;
 			return;
 		}
 
@@ -60,7 +65,7 @@ final readonly class DashboardHistory
 			];
 		}
 
-		$ranges = [];
+		$ranges = $dailyRanges;
 		$end = $last->getPeriodEndAt()->modify('first day of this month');
 		foreach ([6 => '6M', 12 => '1R', 36 => '3R'] as $length => $label) {
 			$start = $end->modify(sprintf('-%d months', $length - 1))->format('Y-m');
