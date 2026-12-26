@@ -17,6 +17,8 @@ import { APP_INFO_CHANNEL, type AppInfo } from '../shared/desktop';
 import { SESSION_CHANNELS } from '../shared/session';
 import { DASHBOARD_CHANNEL } from '../shared/dashboard';
 import { STOCKS_CHANNEL } from '../shared/stocks';
+import { REPORT_CHANNELS, type ReportsBridge } from '../shared/reports';
+import { ReportsClient } from './reports/client';
 import { StocksClient, StocksService } from './stocks/client';
 import { DashboardClient, DashboardService } from './dashboard/client';
 import { authorize } from './auth/authorize';
@@ -60,13 +62,17 @@ app.on('second-instance', () => {
 });
 app.on('before-quit', () => auth?.dispose());
 
-function assertTrustedSender(event: IpcMainInvokeEvent, args: unknown[]): void {
+function assertTrustedSender(
+	event: IpcMainInvokeEvent,
+	args: unknown[],
+	length = 0,
+): void {
 	if (
 		!mainWindow ||
 		event.sender !== mainWindow.webContents ||
 		event.senderFrame !== mainWindow.webContents.mainFrame ||
 		!isTrustedRendererUrl(event.senderFrame.url, developmentUrl) ||
-		args.length !== 0
+		args.length !== length
 	)
 		throw new Error('Untrusted desktop message sender or arguments.');
 }
@@ -141,6 +147,21 @@ if (hasInstanceLock)
 			new DashboardClient(defaultConnection),
 		);
 		const stocks = new StocksService(auth, new StocksClient(defaultConnection));
+		const reports = new ReportsClient(defaultConnection).connect(auth);
+		ipcMain.handle(
+			REPORT_CHANNELS.closed,
+			(event, ...args: Parameters<ReportsBridge['closed']>) => {
+				assertTrustedSender(event, args, 2);
+				return reports.closed(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.dividends,
+			(event, ...args: Parameters<ReportsBridge['dividends']>) => {
+				assertTrustedSender(event, args, 2);
+				return reports.dividends(...args);
+			},
+		);
 		const handlers: Record<string, () => unknown> = {
 			[STOCKS_CHANNEL]: () => stocks.get(),
 			[DASHBOARD_CHANNEL]: () => dashboard.get(),

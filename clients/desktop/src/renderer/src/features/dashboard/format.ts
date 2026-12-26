@@ -1,5 +1,20 @@
 import type { Currency } from '../../../../shared/dashboard';
 
+export const months = [
+	'Led',
+	'Úno',
+	'Bře',
+	'Dub',
+	'Kvě',
+	'Čvn',
+	'Čvc',
+	'Srp',
+	'Zář',
+	'Říj',
+	'Lis',
+	'Pro',
+];
+
 export function money(
 	value: number,
 	currency: Currency = 'CZK',

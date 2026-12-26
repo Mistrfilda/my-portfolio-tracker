@@ -15,7 +15,7 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { change, money, percent, tint, tone } from './format';
 
-function Metric({
+export function Metric({
 	label,
 	icon: Icon,
 	value,

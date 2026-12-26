@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router';
 import type {
 	CompanyDividend,
 	DashboardSummary,
 	PortfolioDividend,
 } from '../../../../shared/dashboard';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { date, money, percent, tint } from './format';
 import { DataIssue, Empty, Panel, Segments } from './section';
@@ -105,6 +108,13 @@ export function RecentDividends({
 	return (
 		<Panel
 			title="Dividendy"
+			actions={
+				<Button variant="ghost" size="sm" asChild className="text-primary">
+					<Link to="/dividends">
+						Dividendové centrum <ArrowRight aria-hidden="true" />
+					</Link>
+				</Button>
+			}
 			caption={
 				<Badge variant="secondary" className="rounded-md text-primary">
 					Ex-date

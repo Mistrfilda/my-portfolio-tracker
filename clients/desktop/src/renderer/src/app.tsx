@@ -5,6 +5,7 @@ import { SessionProvider } from '@/components/session-provider';
 import { OverviewPage } from '@/pages/overview';
 import { SettingsPage } from '@/pages/settings';
 import { StocksPage } from '@/pages/stocks';
+import { ReportPage } from '@/pages/report';
 
 export function App() {
 	return (
@@ -16,6 +17,14 @@ export function App() {
 							<Route index element={<OverviewPage />} />
 							<Route path="settings" element={<SettingsPage />} />
 							<Route path="stocks" element={<StocksPage />} />
+							<Route
+								path="stocks/closed"
+								element={<ReportPage kind="closed" />}
+							/>
+							<Route
+								path="dividends"
+								element={<ReportPage kind="dividends" />}
+							/>
 						</Route>
 					</Routes>
 				</MemoryRouter>

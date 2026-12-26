@@ -238,10 +238,13 @@ services:
 	- App\Dashboard\Api\DashboardSummaryProvider
 	- App\Dashboard\Api\DashboardHistoryController
 	- App\Currency\Api\ExchangeRateController
+	- App\Stock\Dividend\Api\DividendCalendarController
 	- App\Stock\Dividend\Api\StockDividendController
 	- App\Stock\Dividend\Api\StockDividendSerializer
 	- App\Goal\Api\PortfolioGoalController
 	- App\Goal\Api\PortfolioGoalSerializer
+	- App\Stock\Position\Api\ClosedPortfolioController
+	- App\Stock\Position\Api\ClosedPortfolioSerializer
 	- App\Stock\Position\Api\StockPortfolioController
 	- App\Stock\Position\Api\StockPortfolioProvider
 	- App\Stock\Position\Api\StockHoldingSerializer

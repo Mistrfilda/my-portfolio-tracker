@@ -207,18 +207,23 @@ This replaces the entire allowlist. Include `--scope=api:read` too if the applic
 
 ### Desktop dashboard API
 
-The [OpenAPI contract](doc/openapi.yaml) defines the numeric responses and query validation. These four read endpoints are available; the desktop dashboard currently uses the first three:
+The [OpenAPI contract](doc/openapi.yaml) defines numeric responses and query validation for the [desktop dashboard and reports](doc/desktop.md#portfolio-dashboard).
 
 | Endpoint | Required scope | Data |
 | --- | --- | --- |
 | `/api/v1/dashboard/summary` | `portfolio:read`, user token | CZK totals, stocks/crypto/Portu, annual dividends, remaining forecast, historical performance, best/worst owned stocks |
+| `/api/v1/dashboard/history` | `portfolio:read`, user token | Balance history, monthly and yearly performance |
+| `/api/v1/portfolio/goals` | `portfolio:read`, user token | Active goals and progress |
+| `/api/v1/portfolio/stocks` | `portfolio:read`, user token | Open stock holdings and purchases |
+| `/api/v1/portfolio/stocks/closed` | `portfolio:read`, user token | Sales by company, annual gains, optional sale year and exchange rate mode |
+| `/api/v1/portfolio/dividends/calendar` | `portfolio:read`, user token | Personal calendar, history and forecast by year and date basis |
 | `/api/v1/portfolio/dividends?limit=8` | `portfolio:read`, user token | Latest personal dividend entitlements, including announced future events |
 | `/api/v1/exchange-rates` | `market:read` | Twelve shared pairs, each with its effective date, update timestamp and source |
 | `/api/v1/stock-dividends?limit=8` | `market:read` | Shared company events and per-share amounts, with inclusive `exDateFrom`/`exDateTo` filters and `sort=exDateDesc` or `exDateAsc` |
 
-`/api/v1/me` accepts either `portfolio:read` or the existing `api:read`, always with a user token. Older endpoints retain `api:read`; it does not grant access to the new endpoints. List limits default to 8 and accept 1–50. To reproduce the web dashboard's last-year company-dividend window, request `exDateFrom` equal to today minus 380 days and `sort=exDateAsc`.
+`/api/v1/me` accepts either `portfolio:read` or the existing `api:read`, always with a user token. Older endpoints retain `api:read`. Personal reports require `portfolio:read`. The two recent dividend lists accept a limit from 1 to 50 and default to 8. To reproduce the web dashboard's last-year company-dividend window, request `exDateFrom` equal to today minus 380 days and `sort=exDateAsc`.
 
-Amounts are unformatted numbers, percentages use percentage points, and dates use ISO formats. Summary amounts use CZK; dividend lists retain their original currency. Annual dividends are grouped by ex-date year and include all recorded entitlements. No forecast or insufficient performance history returns `null`; an empty portfolio has zero totals and empty personal lists. `generatedAt` records response assembly, not price freshness. Missing required exchange rates return JSON 503 `data_unavailable`; invalid request parameters return JSON 400 `invalid_request`.
+Amounts are unformatted numbers, percentages use percentage points, and dates use ISO formats. Summary amounts use CZK and dividend lists retain their original currency. Annual dashboard dividends are grouped by ex-date year and include all recorded entitlements. No forecast or insufficient performance history returns `null` on the dashboard. An empty portfolio has zero totals and empty personal lists. `generatedAt` records response assembly. Prices may be older. Missing required rates return JSON 503 `data_unavailable` except in the dividend calendar, which reports incomplete totals via `missingRate`. Invalid parameters return JSON 400 `invalid_request`.
 
 ### OAuth client lifecycle
 

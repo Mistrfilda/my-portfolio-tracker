@@ -211,6 +211,7 @@ class StockAssetDividendRecordRepository extends BaseRepository
 	): array
 	{
 		$qb = $this->createQueryBuilder($appAdmin);
+		$qb->addSelect('stockAssetDividend', 'stockAsset');
 		$qb->andWhere(
 			$qb->expr()->gte('stockAssetDividend.exDate', ':start'),
 			$qb->expr()->lte('stockAssetDividend.exDate', ':end'),
@@ -231,6 +232,7 @@ class StockAssetDividendRecordRepository extends BaseRepository
 	): array
 	{
 		$qb = $this->createQueryBuilder($appAdmin);
+		$qb->addSelect('stockAssetDividend', 'stockAsset');
 		$qb->andWhere(
 			$qb->expr()->orX(
 				$qb->expr()->andX(

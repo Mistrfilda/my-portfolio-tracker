@@ -4,6 +4,8 @@ import {
 	Settings2,
 	UserRound,
 	ChartColumnIncreasing,
+	CalendarDays,
+	History,
 } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { buttonVariants } from '@/components/ui/button';
@@ -13,6 +15,8 @@ import { useSession } from '@/lib/session';
 const navigation = [
 	{ to: '/', label: 'Přehled', icon: LayoutDashboard },
 	{ to: '/stocks', label: 'Akcie a pozice', icon: ChartColumnIncreasing },
+	{ to: '/stocks/closed', label: 'Uzavřené pozice', icon: History },
+	{ to: '/dividends', label: 'Dividendy', icon: CalendarDays },
 	{ to: '/settings', label: 'Nastavení', icon: Settings2 },
 ];
 
@@ -85,7 +89,7 @@ export function AppLayout() {
 				</header>
 				<main
 					key={location.pathname + location.search}
-					className="flex-1 overflow-y-auto px-6 py-6 lg:px-8"
+					className="relative flex-1 overflow-y-auto px-6 py-6 lg:px-8"
 				>
 					<Outlet />
 				</main>

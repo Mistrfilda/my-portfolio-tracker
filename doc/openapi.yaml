@@ -135,6 +135,40 @@ paths:
                     $ref: '#/components/responses/Forbidden'
                 '503':
                     $ref: '#/components/responses/DataUnavailable'
+    /portfolio/stocks/closed:
+        get:
+            summary: Get the authenticated user's closed positions and individual sales
+            description: >-
+                CZK totals match the web overview. Without a year, results include the user's
+                net dividends for the stocks sold. Selecting a sale year shows that year's
+                dividends separately and excludes them from results. Annual gains always
+                exclude dividends. Rates use the sale date for both broker amounts by default.
+                Historical mode uses the purchase date for costs and sale date for proceeds.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: year
+                  in: query
+                  schema: {type: integer, minimum: 1900, maximum: 9999}
+                - name: rates
+                  in: query
+                  schema: {type: string, enum: [closing, historical], default: closing}
+            responses:
+                '200':
+                    description: Sales grouped by company, ordered by result descending
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ClosedPortfolio'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
     /portfolio/goals:
         get:
             summary: Get the authenticated user's active portfolio goals
@@ -192,6 +226,39 @@ paths:
                                         type: array
                                         items:
                                             $ref: '#/components/schemas/PortfolioDividend'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+    /portfolio/dividends/calendar:
+        get:
+            summary: Get the authenticated user's dividend calendar, forecast and records for one year
+            description: >-
+                Defaults to the current year and accepts years up to next year. Net CZK amounts
+                use ex-date FX. Paid means the selected date has passed or is today. Expected
+                includes future records and non-duplicated estimates from the finished default
+                forecast. Missing rates or payment dates are counted and omitted from monthly
+                sums. Records retain original currency and include unknown payment dates by
+                ex-date year. Prior year comparison uses the same elapsed period for this year.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: year
+                  in: query
+                  schema: {type: integer, minimum: 1900, maximum: 9999}
+                - name: basis
+                  in: query
+                  schema: {type: string, enum: [exDate, paymentDate], default: exDate}
+            responses:
+                '200':
+                    description: Twelve chronological months and personal records newest first
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DividendCalendar'
                 '400':
                     $ref: '#/components/responses/InvalidRequest'
                 '401':
@@ -830,6 +897,117 @@ components:
                             realizedProfit: {type: number}
                             netDividends: {type: number}
                             timeWeightedReturnPercent: {type: number}
+        ClosedPortfolio:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, year, rates, totals, yearlyGains, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                year: {type: integer, nullable: true}
+                rates: {type: string, enum: [closing, historical]}
+                totals:
+                    $ref: '#/components/schemas/ClosedAmounts'
+                yearlyGains:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [year, gain]
+                        properties:
+                            year: {type: integer}
+                            gain: {type: number}
+                items:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [stock, currency, pieces, lastSale, totals, sales]
+                        properties:
+                            stock:
+                                $ref: '#/components/schemas/StockReference'
+                            currency:
+                                $ref: '#/components/schemas/ApiCurrency'
+                            pieces: {type: integer}
+                            lastSale: {type: string, format: date}
+                            totals:
+                                $ref: '#/components/schemas/ClosedAmounts'
+                            sales:
+                                type: array
+                                minItems: 1
+                                items:
+                                    $ref: '#/components/schemas/StockSale'
+        ClosedAmounts:
+            type: object
+            additionalProperties: false
+            required: [cost, proceeds, gain, dividends, result, returnPercent]
+            properties:
+                cost: {type: number}
+                proceeds: {type: number}
+                gain: {type: number}
+                dividends: {type: number}
+                result: {type: number}
+                returnPercent: {type: number, nullable: true}
+        StockSale:
+            type: object
+            additionalProperties: false
+            required: [id, purchaseDate, saleDate, holdingDays, pieces, purchasePrice, salePrice, broker, brokerCurrency, brokerCost, brokerProceeds, costCzk, proceedsCzk, gainCzk]
+            properties:
+                id: {type: string, format: uuid}
+                purchaseDate: {type: string, format: date}
+                saleDate: {type: string, format: date}
+                holdingDays: {type: integer, minimum: 0}
+                pieces: {type: integer}
+                purchasePrice: {type: number, description: Per share in the stock's trading currency}
+                salePrice: {type: number, description: Per share in the stock's trading currency}
+                broker: {type: string, nullable: true}
+                brokerCurrency:
+                    $ref: '#/components/schemas/ApiCurrency'
+                brokerCost: {type: number}
+                brokerProceeds: {type: number}
+                costCzk: {type: number}
+                proceedsCzk: {type: number}
+                gainCzk: {type: number}
+        DividendCalendar:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, year, basis, hasForecast, paid, expected, previous, growthPercent, missingRate, unknownDate, months, records]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                year: {type: integer}
+                basis: {type: string, enum: [exDate, paymentDate]}
+                hasForecast: {type: boolean}
+                paid: {type: number}
+                expected: {type: number}
+                previous: {type: number}
+                growthPercent: {type: number, nullable: true}
+                missingRate: {type: integer, minimum: 0}
+                unknownDate: {type: integer, minimum: 0}
+                months:
+                    type: array
+                    minItems: 12
+                    maxItems: 12
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [paid, expected, items]
+                        properties:
+                            paid: {type: number}
+                            expected: {type: number}
+                            items:
+                                type: array
+                                items:
+                                    type: object
+                                    additionalProperties: false
+                                    required: [name, date, amount, expected]
+                                    properties:
+                                        name: {type: string}
+                                        date: {type: string, format: date, nullable: true, description: Null for monthly estimates}
+                                        amount: {type: number}
+                                        expected: {type: boolean}
+                records:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PortfolioDividend'
         StockPortfolio:
             type: object
             additionalProperties: false

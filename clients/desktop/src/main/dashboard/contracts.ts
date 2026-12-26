@@ -25,7 +25,7 @@ import {
 	timestamp,
 } from '../api/contracts';
 
-function integer(value: unknown, min: number, max: number): number {
+export function integer(value: unknown, min: number, max: number): number {
 	const n = number(value);
 	return Number.isInteger(n) && n >= min && n <= max ? n : invalid();
 }
@@ -39,7 +39,7 @@ function dividendYear(value: unknown): DividendYear {
 	};
 }
 
-function stock(value: unknown): StockReference {
+export function stock(value: unknown): StockReference {
 	const data = object(value);
 	return {
 		id: string(data.id),
@@ -194,26 +194,24 @@ export function parseCompanyDividends(value: unknown): CompanyDividend[] {
 	);
 }
 
+export function parseDividend(value: unknown): PortfolioDividend {
+	const data = object(value);
+	const dividend = object(data.dividend);
+	if (typeof data.reinvested !== 'boolean') return invalid();
+	return {
+		id: string(data.id),
+		stock: stock(dividend.stock),
+		exDate: date(dividend.exDate),
+		paymentDate: nullable(dividend.paymentDate, date),
+		currency: currency(data.currency),
+		grossAmount: number(data.grossAmount),
+		netAmount: number(data.netAmount),
+		reinvested: data.reinvested,
+	};
+}
+
 export function parseDividends(value: unknown): PortfolioDividend[] {
-	return list(
-		object(value).items,
-		(value) => {
-			const data = object(value);
-			const dividend = object(data.dividend);
-			if (typeof data.reinvested !== 'boolean') return invalid();
-			return {
-				id: string(data.id),
-				stock: stock(dividend.stock),
-				exDate: date(dividend.exDate),
-				paymentDate: nullable(dividend.paymentDate, date),
-				currency: currency(data.currency),
-				grossAmount: number(data.grossAmount),
-				netAmount: number(data.netAmount),
-				reinvested: data.reinvested,
-			};
-		},
-		8,
-	);
+	return list(object(value).items, parseDividend, 8);
 }
 
 export function parseGoals(value: unknown): PortfolioGoal[] {

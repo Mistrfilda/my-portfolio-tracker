@@ -227,11 +227,18 @@ export function PortfolioSummary({ summary }: { summary: DashboardSummary }) {
 				caption={share(stocks.amounts.currentValue)}
 				collapsible
 				actions={
-					<Button variant="ghost" size="sm" asChild className="text-primary">
-						<Link to="/stocks">
-							Otevřené pozice <ArrowRight aria-hidden="true" />
-						</Link>
-					</Button>
+					<>
+						<Button variant="ghost" size="sm" asChild className="text-primary">
+							<Link to="/stocks">
+								Otevřené pozice <ArrowRight aria-hidden="true" />
+							</Link>
+						</Button>
+						<Button variant="ghost" size="sm" asChild className="text-primary">
+							<Link to="/stocks/closed">
+								Uzavřené pozice <ArrowRight aria-hidden="true" />
+							</Link>
+						</Button>
+					</>
 				}
 			>
 				<AssetAmounts amounts={stocks.amounts} stocks={stocks} />

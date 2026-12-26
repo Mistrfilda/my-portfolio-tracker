@@ -1,0 +1,75 @@
+import type { DashboardResult } from '../../shared/dashboard';
+import type {
+	ClosedPortfolio,
+	DividendCalendar,
+	ReportsBridge,
+} from '../../shared/reports';
+import { ApiClient } from '../api/client';
+import type { SessionService } from '../auth/session-service';
+import { nullable } from '../api/contracts';
+import { parseCalendar, parseClosed, reportYear } from './contracts';
+
+type Reads<T> = Map<string, Promise<DashboardResult<T>>>;
+
+export class ReportsClient extends ApiClient {
+	connect(
+		auth: Pick<SessionService, 'readAuthenticated' | 'getState'>,
+	): ReportsBridge {
+		const closed: Reads<ClosedPortfolio> = new Map();
+		const dividends: Reads<DividendCalendar> = new Map();
+
+		function read<T>(
+			pending: Reads<T>,
+			path: string,
+			fetch: (token: string) => Promise<DashboardResult<T>>,
+		): Promise<DashboardResult<T>> {
+			const state = auth.getState();
+			if (state.status !== 'signed-in')
+				return Promise.resolve({ data: null, issue: 'session' });
+			const key = state.revision + ':' + path;
+			const current = pending.get(key);
+			if (current) return current;
+			const next = auth
+				.readAuthenticated(fetch)
+				.catch((): DashboardResult<T> => ({ data: null, issue: 'session' }))
+				.finally(() => pending.delete(key));
+			pending.set(key, next);
+			return next;
+		}
+
+		return {
+			closed: (year, rates) => {
+				if (rates !== 'closing' && rates !== 'historical')
+					throw new Error('Invalid exchange rate mode.');
+				const path = 'portfolio/stocks/closed?rates=' + rates + period(year);
+				return read(closed, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parseClosed(value, year, rates),
+						4 * 1024 * 1024,
+					),
+				);
+			},
+			dividends: (year, basis) => {
+				if (basis !== 'exDate' && basis !== 'paymentDate')
+					throw new Error('Invalid dividend date basis.');
+				const path =
+					'portfolio/dividends/calendar?basis=' + basis + period(year);
+				return read(dividends, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parseCalendar(value, year, basis),
+						4 * 1024 * 1024,
+					),
+				);
+			},
+		};
+	}
+}
+
+function period(input: unknown) {
+	const year = nullable(input, reportYear);
+	return year === null ? '' : '&year=' + year;
+}

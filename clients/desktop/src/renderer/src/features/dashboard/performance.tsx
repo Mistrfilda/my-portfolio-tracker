@@ -1,23 +1,9 @@
 import { useState } from 'react';
 import type { PerformancePeriod } from '../../../../shared/dashboard';
 import { cn } from '@/lib/utils';
-import { change, money, percent, tint, tone } from './format';
+import { change, money, months, percent, tint, tone } from './format';
 import { Panel, Segments } from './section';
 
-const months = [
-	'Led',
-	'Úno',
-	'Bře',
-	'Dub',
-	'Kvě',
-	'Čvn',
-	'Čvc',
-	'Srp',
-	'Zář',
-	'Říj',
-	'Lis',
-	'Pro',
-];
 const views = [
 	{ value: 'map', label: 'Mapa měsíců' },
 	{ value: 'chart', label: 'Graf' },

@@ -46,12 +46,26 @@ test('isolates Node, saves appearance, and starts and cancels PKCE login', async
 			'getAppInfo',
 			'dashboard',
 			'stocks',
+			'reports',
 			'session',
 		]);
 		expect(await page.evaluate(() => window.desktop!.stocks.get())).toEqual({
 			data: null,
 			issue: 'session',
 		});
+		expect(
+			await page.evaluate(() =>
+				window.desktop!.reports.closed(null, 'closing'),
+			),
+		).toEqual({ data: null, issue: 'session' });
+		expect(
+			await page.evaluate(() =>
+				window.desktop!.reports.dividends(null, 'paymentDate'),
+			),
+		).toEqual({ data: null, issue: 'session' });
+		await expect(
+			page.evaluate(() => window.desktop!.reports.closed(1.5, 'closing')),
+		).rejects.toThrow();
 		expect(
 			await page.evaluate(() => window.desktop!.dashboard.get()),
 		).toMatchObject({

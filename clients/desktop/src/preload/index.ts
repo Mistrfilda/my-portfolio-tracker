@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { SESSION_CHANNELS, type SessionState } from '../shared/session';
 import { DASHBOARD_CHANNEL, type DashboardSnapshot } from '../shared/dashboard';
 import { STOCKS_CHANNEL, type StockPortfolioResult } from '../shared/stocks';
+import { REPORT_CHANNELS, type ReportsBridge } from '../shared/reports';
 import {
 	APP_INFO_CHANNEL,
 	type AppInfo,
@@ -18,6 +19,16 @@ const desktop: DesktopBridge = {
 	stocks: {
 		get: () =>
 			ipcRenderer.invoke(STOCKS_CHANNEL) as Promise<StockPortfolioResult>,
+	},
+	reports: {
+		closed: (year, rates) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.closed, year, rates) as ReturnType<
+				ReportsBridge['closed']
+			>,
+		dividends: (year, basis) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.dividends, year, basis) as ReturnType<
+				ReportsBridge['dividends']
+			>,
 	},
 	session: {
 		getState: () =>

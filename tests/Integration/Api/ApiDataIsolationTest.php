@@ -32,6 +32,9 @@ use App\Stock\AiAnalysis\StockAiAnalysisStockResult;
 use App\Stock\Asset\StockAsset;
 use App\Stock\Asset\StockAssetExchange;
 use App\Stock\Asset\StockAssetRepository;
+use App\Stock\Dividend\Forecast\StockAssetDividendForecast;
+use App\Stock\Dividend\Forecast\StockAssetDividendForecastRecord;
+use App\Stock\Dividend\Forecast\StockAssetDividendTrendEnum;
 use App\Stock\Dividend\Record\StockAssetDividendRecord;
 use App\Stock\Dividend\StockAssetDividend;
 use App\Stock\Dividend\StockAssetDividendTypeEnum;
@@ -417,8 +420,10 @@ class ApiDataIsolationTest extends ApiTestCase
 			'/dashboard/summary',
 			'/dashboard/history',
 			'/portfolio/dividends',
+			'/portfolio/dividends/calendar',
 			'/portfolio/goals',
 			'/portfolio/stocks',
+			'/portfolio/stocks/closed',
 		];
 		foreach ($personal as $path) {
 			self::assertSame('insufficient_scope', $this->data($this->api('GET', $path, $market), 403)['error']);
@@ -455,10 +460,11 @@ class ApiDataIsolationTest extends ApiTestCase
 		}
 	}
 
-	public function testStockHoldingsContainOnlyTheOwnersOpenPositions(): void
+	public function testStockHoldingsSeparateTheOwnersOpenAndClosedPositions(): void
 	{
 		$stock = $this->getService(StockAssetRepository::class)->getById($this->stock->getId());
 		$now = $this->createDatetime();
+		$sales = [];
 		foreach ([0, 2] as $index) {
 			$owner = $this->em->find(AppAdmin::class, $this->owners[$index]->getId());
 			self::assertNotNull($owner);
@@ -481,6 +487,7 @@ class ApiDataIsolationTest extends ApiTestCase
 				$now,
 			);
 			$position->closePosition($closed);
+			$sales[$index] = $closed->getId()->toString();
 			$this->em->persist($position);
 			$this->em->persist($closed);
 		}
@@ -517,7 +524,177 @@ class ApiDataIsolationTest extends ApiTestCase
 				self::assertSame($data['total'], $item['brokerAmounts']);
 			}
 
+			$path = '/portfolio/stocks/closed?userId=' . $this->owners[0]->getId();
+			$response = $this->api('GET', $path, $tokens[$index]);
+			self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+			$all = $this->data($response);
+			self::assertNull($all['year']);
+			self::assertSame('closing', $all['rates']);
+			if ($index === 1) {
+				self::assertSame([], $all['items']);
+				self::assertSame([], $all['yearlyGains']);
+				self::assertNull($all['totals']['returnPercent']);
+			} else {
+				self::assertCount(1, $all['items']);
+				self::assertSame([$sales[$index]], array_column($all['items'][0]['sales'], 'id'));
+				self::assertSame(1000.0, $all['totals']['gain']);
+				self::assertSame($index === 0 ? 1017.0 : 1000.0, $all['totals']['result']);
+				self::assertSame($all['totals'], $all['items'][0]['totals']);
+				self::assertSame([['year' => $now->getYear(), 'gain' => 1000.0]], $all['yearlyGains']);
+				$year = $this->data($this->api(
+					'GET',
+					$path . '&year=' . $now->getYear() . '&rates=historical',
+					$tokens[$index],
+				));
+				self::assertSame('historical', $year['rates']);
+				self::assertSame($index === 0 ? 17.0 : 0.0, $year['totals']['dividends']);
+				self::assertSame(1000.0, $year['totals']['result']);
+				self::assertSame(100.0, $year['totals']['returnPercent']);
+				$other = $this->data($this->api('GET', $path . '&year=1990', $tokens[$index]));
+				self::assertSame([], $other['items']);
+				self::assertSame($all['yearlyGains'], $other['yearlyGains']);
+			}
+
 			self::assertNull($this->getService(CurrentAppAdminGetter::class)->getAppAdminOrNull());
+		}
+	}
+
+	public function testDividendCalendarUsesTheOwnersRecordsAndSelectedDate(): void
+	{
+		$stock = $this->getService(StockAssetRepository::class)->getById($this->stock->getId());
+		$owner = $this->em->find(AppAdmin::class, $this->owners[0]->getId());
+		self::assertNotNull($owner);
+		$now = $this->createDatetime();
+		foreach (['2020-12-20' => '2021-01-05', '2021-02-01' => null] as $ex => $payment) {
+			$event = new StockAssetDividend(
+				$stock,
+				$this->createDatetime($ex),
+				$payment !== null ? $this->createDatetime($payment) : null,
+				null,
+				CurrencyEnum::CZK,
+				10.0,
+				$now,
+				StockAssetDividendTypeEnum::SPECIAL,
+			);
+			$this->em->persist($event);
+			$this->em->persist(
+				new StockAssetDividendRecord($event, 10, 100, CurrencyEnum::CZK, null, null, $now, $owner),
+			);
+		}
+
+		$this->em->flush();
+		$path = '/portfolio/dividends/calendar?userId=' . $owner->getId();
+		foreach ($this->owners as $index => $user) {
+			$token = $this->getUserOAuthAccessToken($user, ['portfolio:read']);
+			$response = $this->api('GET', $path . '&basis=paymentDate', $token);
+			self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+			$data = $this->data($response);
+			self::assertCount(12, $data['months']);
+			self::assertSame($now->getYear(), $data['year']);
+			self::assertSame([17.0, 34.0, 0.0][$index], $data['paid']);
+			self::assertFalse($data['hasForecast']);
+			self::assertSame(
+				$index === 2 ? [] : [$this->dividendRecords[$index]->getId()->toString()],
+				array_column($data['records'], 'id'),
+			);
+			$payments = $this->data($this->api('GET', $path . '&year=2021&basis=paymentDate', $token));
+			if ($index !== 0) {
+				self::assertSame([], $payments['records']);
+				self::assertSame(0.0, $payments['paid']);
+				continue;
+			}
+
+			self::assertSame(1, $payments['unknownDate']);
+			self::assertCount(2, $payments['records']);
+			self::assertSame(85.0, $payments['months'][0]['paid']);
+			self::assertSame('2021-01-05', $payments['months'][0]['items'][0]['date']);
+			self::assertSame([], $payments['months'][1]['items']);
+			self::assertSame(85.0, $payments['paid']);
+			$exDates = $this->data($this->api('GET', $path . '&year=2021', $token));
+			self::assertSame('exDate', $exDates['basis']);
+			self::assertSame(0, $exDates['unknownDate']);
+			self::assertSame(85.0, $exDates['previous']);
+			self::assertSame(0.0, $exDates['growthPercent']);
+			self::assertSame('2021-02-01', $exDates['months'][1]['items'][0]['date']);
+			self::assertCount(1, $exDates['records']);
+		}
+	}
+
+	public function testCalendarIncludesOnlyTheOwnersFinishedDefaultForecast(): void
+	{
+		$now = $this->createDatetime();
+		$year = $now->getYear() + 1;
+		$stock = $this->getService(StockAssetRepository::class)->getById($this->stock->getId());
+		foreach ($this->owners as $index => $user) {
+			$owner = $this->em->find(AppAdmin::class, $user->getId());
+			self::assertNotNull($owner);
+			$forecast = new StockAssetDividendForecast($year, StockAssetDividendTrendEnum::NEUTRAL, $now, $owner);
+			if ($index !== 1) {
+				$forecast->recalculated($now);
+			}
+
+			if ($index !== 2) {
+				$forecast->defaultForYear();
+			}
+
+			$this->em->persist($forecast);
+			$this->em->persist(new StockAssetDividendForecastRecord(
+				$forecast,
+				$stock,
+				CurrencyEnum::CZK,
+				[3, 9],
+				[],
+				0,
+				0,
+				10,
+				17,
+				20,
+				17,
+				20,
+				17,
+				20,
+				null,
+				null,
+				null,
+				null,
+				$now,
+			));
+		}
+
+		$this->em->flush();
+		$this->em->clear();
+		foreach ($this->owners as $index => $user) {
+			$token = $this->getUserOAuthAccessToken($user, ['portfolio:read']);
+			$data = $this->data($this->api('GET', '/portfolio/dividends/calendar?year=' . $year, $token));
+			self::assertSame($index === 0, $data['hasForecast']);
+			self::assertSame([], $data['records']);
+			self::assertSame(0.0, $data['paid']);
+			self::assertSame($index === 0 ? 170.0 : 0.0, $data['expected']);
+			if ($index === 0) {
+				foreach ([2, 8] as $month) {
+					self::assertSame([[
+						'name' => $stock->getName(),
+						'date' => null,
+						'amount' => 85.0,
+						'expected' => true,
+					]], $data['months'][$month]['items']);
+				}
+			}
+		}
+	}
+
+	public function testPortfolioReportQueryValidation(): void
+	{
+		$token = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:read']);
+		foreach ([
+			'/portfolio/dividends/calendar?year=9999',
+			'/portfolio/dividends/calendar?basis=other',
+			'/portfolio/dividends/calendar?year=2023.5',
+			'/portfolio/stocks/closed?year=1899',
+			'/portfolio/stocks/closed?year[]=2024',
+			'/portfolio/stocks/closed?rates=other',
+		] as $path) {
+			self::assertSame('invalid_request', $this->data($this->api('GET', $path, $token), 400)['error']);
 		}
 	}
 
