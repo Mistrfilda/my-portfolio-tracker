@@ -36,7 +36,9 @@ export function useDashboard() {
 			.desktop!.dashboard.get()
 			.catch((): DashboardSnapshot => ({
 				summary: failed,
+				history: failed,
 				dividends: failed,
+				lastYear: failed,
 				rates: failed,
 				goals: failed,
 			}))
@@ -46,7 +48,9 @@ export function useDashboard() {
 						request,
 						view: {
 							summary: merge(previous?.view.summary, next.summary),
+							history: merge(previous?.view.history, next.history),
 							dividends: merge(previous?.view.dividends, next.dividends),
+							lastYear: merge(previous?.view.lastYear, next.lastYear),
 							rates: merge(previous?.view.rates, next.rates),
 							goals: merge(previous?.view.goals, next.goals),
 						},

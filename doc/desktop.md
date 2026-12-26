@@ -162,12 +162,14 @@ React Router uses in-memory navigation so application routes do not change the d
 
 ## Portfolio dashboard
 
-After login, the overview loads four fixed GET endpoints from the existing server:
+After login, the overview loads six GET endpoints.
 
-- `/api/v1/dashboard/summary`: open-position value, cost and profit in CZK, stocks/crypto/Portu allocation, stock trading currencies, historical performance, annual dividend entitlements, remaining dividend forecast and daily owned-stock movers.
-- `/api/v1/portfolio/dividends?limit=8`: latest personal entitlements, preserving each record's original currency and announced payment date.
-- `/api/v1/exchange-rates`: twelve shared currency pairs with their effective dates and sources.
-- `/api/v1/portfolio/goals`: the user's active, already-started goals, with stored values, target, starting amount, completion percentage, dates and recurrence. GET does not recalculate goals. Deploy the backend changes together with this client feature; an older server leaves only the goals panel unavailable.
+- `/api/v1/dashboard/summary` provides open-position value, cost and profit in CZK, allocation by asset and stock trading currency, lifetime performance, annual dividend entitlements, the remaining dividend forecast and daily stock movers.
+- `/api/v1/dashboard/history` provides portfolio balances, current year and month returns, and calendar statistics. Deploy the new backend route to enable history. On older servers the overview remains available with a history warning.
+- `/api/v1/portfolio/dividends?limit=8` provides personal entitlements in the record currency and announced payment dates.
+- `/api/v1/stock-dividends` supplies **Před rokem**. As on the web, this shows the first eight company events from 380 days ago, sorted by ex-date. Gross and net amounts are per share.
+- `/api/v1/exchange-rates` returns twelve shared currency pairs with their effective dates and sources.
+- `/api/v1/portfolio/goals` provides active goals and their stored progress. **Detail cílů** shows dates, starting values and targets.
 
 The goals panel groups full calendar-year goals under **Roční cíle**, monthly recurring goals and full calendar-month goals under **Měsíční cíle**, and weekly or custom periods under **Další cíle portfolia**. It uses the server's completion percentage relative to the starting amount; only the visual progress bar is limited to 0–100%, so exceeded or negative progress stays visible in the text. Empty and unavailable goals have distinct states. The light and dark themes share the web application's blue accent; gains and losses retain their semantic colors.
 
@@ -175,7 +177,9 @@ The existing `portfolio:read market:read` authorization is sufficient; no new cl
 
 The React feature lives in `src/renderer/src/features/dashboard/`. Data loads on entry and through **Obnovit**. Sections fail independently. A failed manual refresh preserves that section's last successful data in memory with an explicit stale-data warning; initial failure shows an error without fabricated totals. Leaving the screen or losing the signed-in state discards the view, including after account changes. There is no disk cache of portfolio data.
 
-Amounts and percentage points are formatted for Czech locale. Missing performance/forecasts remain unavailable, while real zero amounts remain zero. Annual dividends include future recorded entitlements and are not labelled as settled payments. The summary timestamp is its assembly time, not the freshness of every price. Historical portfolio value charts need a future API time-series contract; the current composition and dividend bars use real summary values.
+Amounts and percentage points are formatted for Czech locale. Missing performance and forecasts remain unavailable, while real zero amounts remain zero. Annual dividends include future recorded entitlements. The summary timestamp records assembly time. Individual prices can have older timestamps.
+
+The history chart compares value with invested capital. It defaults to one year when available and otherwise uses the longest range. Weekly and monthly views use daily balances. Longer ranges use monthly balances. The server calculates the time-weighted return for each range separately from the change in portfolio value including deposits. The calendar heatmap, bar chart and annual cards share the web dashboard's period statistics. Missing months stay blank.
 
 Native tests use synthetic fixtures; verify the deployed account manually by starting the app, signing in if necessary, and opening **Přehled**. No test reads real credentials or production portfolios.
 
@@ -184,6 +188,8 @@ Native tests use synthetic fixtures; verify the deployed account manually by sta
 **Akcie a pozice** loads `/api/v1/portfolio/stocks` with the existing `portfolio:read` scope. Deploy the backend endpoint together with the desktop change. It returns only the authenticated user's open stock positions, including holdings in disabled assets, following the web `/stock-asset-position-detail/` screen. Closed positions and other users' purchases are excluded server-side.
 
 The screen shows total stock value, historical invested cost and profit in CZK, then holdings with prices, pieces, portfolio weights, gross dividend yields and broker-currency profits. Search accepts company names and tickers without requiring Czech diacritics. Currency filtering and sorting do not change portfolio totals or weights. Selecting a holding shows each purchase's date, pieces, unit price, stored broker cost, current value and profit, plus separate trading- and broker-currency summaries.
+
+Daily movers link to the corresponding holding. Click column headers to sort. Prices and absolute profits sort within each currency. The two dividend yield columns share a relative scale across all open holdings, including filtered rows. **Sloupce** controls visibility and yield colors. Only these appearance preferences persist alongside the theme.
 
 Calculations reuse the existing stock position and currency services. Total invested CZK uses historical broker-cost conversions; individual broker costs retain their stored currencies. Dividend yields use the web's gross dividend events since 365 days ago, including announced future events, and are not personal net income or settled payments. A zero price or purchase-cost denominator yields an unavailable percentage. Quote timestamps are separate from the response assembly time.
 

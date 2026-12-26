@@ -236,6 +236,7 @@ services:
 	- App\Dashboard\Api\DashboardValueController
 	- App\Dashboard\Api\DashboardSummaryController
 	- App\Dashboard\Api\DashboardSummaryProvider
+	- App\Dashboard\Api\DashboardHistoryController
 	- App\Currency\Api\ExchangeRateController
 	- App\Stock\Dividend\Api\StockDividendController
 	- App\Stock\Dividend\Api\StockDividendSerializer

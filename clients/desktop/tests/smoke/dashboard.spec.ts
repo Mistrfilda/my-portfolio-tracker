@@ -95,12 +95,70 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 			page.getByRole('progressbar', { name: /Příjem z dividend/ }),
 		).toHaveAttribute('aria-valuetext', /125,38\s%/);
 		await expect(page.getByText('Nad cílem 5 075 Kč')).toBeVisible();
+		const graph = page.getByRole('img', { name: /Vývoj hodnoty portfolia/ });
+		await expect(graph).toBeVisible();
 		await page.locator('main').evaluate((element) => {
 			element.scrollTop = 0;
 		});
 		await page.screenshot({
 			path: test.info().outputPath('dashboard-light.png'),
+			scale: 'css',
 		});
+		const detail = page.getByRole('button', { name: 'Detail cílů' });
+		await expect(detail).toHaveAttribute('aria-expanded', 'false');
+		await detail.click();
+		await expect(page.getByText('1 500 000 Kč', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Skrýt detail' }).click();
+
+		await expect(
+			page.getByRole('button', { name: '1R', exact: true }),
+		).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByText('TWR +11,42 %')).toBeVisible();
+		await graph.scrollIntoViewIfNeeded();
+		await page.screenshot({
+			path: test.info().outputPath('history.png'),
+			scale: 'css',
+		});
+		await page.getByRole('button', { name: '1T', exact: true }).click();
+		await expect(page.getByText('TWR —')).toBeVisible();
+		await expect(page.getByText('+11 500 Kč', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Skrýt Výnosy od začátku' }).click();
+		await expect(page.getByText('MWR', { exact: true })).toBeHidden();
+		await page
+			.getByRole('button', { name: 'Zobrazit Výnosy od začátku' })
+			.click();
+		await expect(page.getByText('MWR', { exact: true })).toBeVisible();
+		await expect(page.getByText('+40,5 %', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Před rokem' }).click();
+		await expect(page.getByText('1,2750 €', { exact: true })).toBeVisible();
+		await expect(page.getByText('106,25 US$', { exact: true })).toBeHidden();
+		await page.getByRole('button', { name: 'Poslední a oznámené' }).click();
+		await expect(page.getByText('GBP / USD')).toBeHidden();
+		await page.getByText(/Další měnové páry/).click();
+		await expect(page.getByText('GBP / USD')).toBeVisible();
+
+		const performance = page.getByRole('heading', {
+			name: 'Výkonnost portfolia',
+		});
+		await performance.scrollIntoViewIfNeeded();
+		await expect(page.getByRole('button', { name: /Lis 2026/ })).toBeDisabled();
+		await page.getByRole('button', { name: /Srp 2026/ }).click();
+		await expect(page.getByRole('heading', { name: 'Srp 2026' })).toBeVisible();
+		await page
+			.getByRole('group', { name: 'Metrika' })
+			.getByRole('button', { name: 'Zisk' })
+			.click();
+		await expect(
+			page.getByRole('button', { name: /Srp 2026 · -27,5/ }),
+		).toHaveAttribute('aria-pressed', 'true');
+		await page.getByRole('button', { name: 'Graf', exact: true }).click();
+		await page
+			.getByRole('combobox', { name: 'Vybraný rok' })
+			.selectOption('2025');
+		await expect(page.getByRole('heading', { name: 'Pro 2025' })).toBeVisible();
+		await page.getByRole('button', { name: 'Roční karty' }).click();
+		await expect(page.getByRole('heading', { name: 'Rok 2026' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Rok 2025' })).toBeVisible();
 
 		await page.getByRole('link', { name: 'Nastavení', exact: true }).click();
 		await page.getByRole('button', { name: 'Tmavý', exact: true }).click();
@@ -115,8 +173,10 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 		await expect(
 			page.getByRole('button', { name: 'Obnovit', exact: true }),
 		).toBeEnabled();
+		await expect(graph).toBeVisible();
 		await page.screenshot({
 			path: test.info().outputPath('dashboard-dark.png'),
+			scale: 'css',
 		});
 		await page.locator('main').evaluate((element) => {
 			element.scrollTop = 850;
@@ -124,16 +184,23 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 		await page.screenshot({
 			path: test.info().outputPath('dashboard-details.png'),
 		});
+		await performance.scrollIntoViewIfNeeded();
+		await page.screenshot({
+			path: test.info().outputPath('performance-dark.png'),
+		});
 
 		const failed = { data: null, issue: 'network' } as const;
 		await respond({
 			summary: failed,
+			history: failed,
 			dividends: failed,
+			lastYear: failed,
 			rates: failed,
 			goals: failed,
 		});
 		await page.getByRole('button', { name: 'Obnovit', exact: true }).click();
-		await expect(page.getByText(/Zobrazená data pocházejí/)).toHaveCount(4);
+		await expect(page.getByText(/Zobrazená data pocházejí/)).toHaveCount(5);
+		await expect(graph).toBeVisible();
 		await expect(page.getByRole('progressbar')).toHaveCount(3);
 		await expect(
 			page.getByRole('heading', { name: 'Složení portfolia' }),
@@ -154,6 +221,36 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 		).toBe(true);
 		await page.screenshot({
 			path: test.info().outputPath('dashboard-small.png'),
+			scale: 'css',
+		});
+		await graph.scrollIntoViewIfNeeded();
+		await expect
+			.poll(() =>
+				graph.evaluate((canvas) => {
+					const width = canvas.parentElement!.clientWidth;
+					return canvas.clientWidth === width && width > 0;
+				}),
+			)
+			.toBe(true);
+		await performance.scrollIntoViewIfNeeded();
+		await expect(page.getByRole('button', { name: /Říj 2026/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /Pro 2025/ })).toBeHidden();
+		await page
+			.getByRole('group', { name: 'Metrika' })
+			.getByRole('button', { name: 'Dividendy' })
+			.click();
+		await page
+			.getByRole('combobox', { name: 'Vybraný rok' })
+			.selectOption('2025');
+		await expect(
+			page.getByRole('button', { name: /Pro 2025/ }),
+		).toHaveAttribute('aria-pressed', 'true');
+		await page.locator('main').evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		await page.screenshot({
+			path: test.info().outputPath('performance-small.png'),
+			scale: 'css',
 		});
 
 		const empty = dashboardFixture();
@@ -178,6 +275,15 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 			performance: null,
 		};
 		empty.dividends = { data: [], issue: null };
+		empty.history = {
+			data: {
+				yearReturnPercent: null,
+				monthReturnPercent: null,
+				ranges: [],
+				periods: [],
+			},
+			issue: null,
+		};
 		empty.goals = { data: [], issue: null };
 		await respond(empty);
 		await page.getByRole('button', { name: 'Obnovit', exact: true }).click();
@@ -194,6 +300,8 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 			page.getByText('Zatím nemáte žádné aktivní cíle portfolia.'),
 		).toBeVisible();
 		await expect(page.getByRole('progressbar')).toHaveCount(0);
+		await expect(graph).toHaveCount(0);
+		await expect(performance).toHaveCount(0);
 		await page.getByRole('link', { name: 'Nastavení', exact: true }).click();
 		await respond({ ...empty, goals: failed });
 		await page.getByRole('link', { name: 'Přehled', exact: true }).click();
@@ -201,8 +309,17 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 		await expect(
 			page.getByText('Zatím nemáte žádné aktivní cíle portfolia.'),
 		).toHaveCount(0);
+		await respond({
+			...dashboardFixture(),
+			history: { data: null, issue: 'server' },
+		});
+		await page.getByRole('button', { name: 'Obnovit', exact: true }).click();
+		await expect(page.getByRole('alert')).toContainText('Historie portfolia');
+		await expect(page.getByText('+21,25 %', { exact: true })).toBeVisible();
+		await expect(graph).toHaveCount(0);
 		await respond(dashboardFixture());
 		await page.getByRole('button', { name: 'Obnovit', exact: true }).click();
+		await expect(graph).toBeVisible();
 		await expect(page.getByRole('progressbar')).toHaveCount(3);
 
 		// A real lifecycle notification must immediately remove all personal data.

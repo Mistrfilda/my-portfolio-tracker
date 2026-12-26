@@ -7,16 +7,28 @@ import {
 	DashboardService,
 } from '../../src/main/dashboard/client';
 import {
+	parseCompanyDividends,
 	parseDividends,
 	parseGoals,
+	parseHistory,
 	parseRates,
 	parseSummary,
 } from '../../src/main/dashboard/contracts';
-import { dividendResponse, goals, rates, summary } from '../fixtures/dashboard';
+import {
+	dividendResponse,
+	goals,
+	rates,
+	summary,
+	history,
+	lastYear,
+} from '../fixtures/dashboard';
 
 function fixture() {
 	const request = vi.fn<typeof fetch>(async (input) => {
 		const path = new URL(String(input)).pathname;
+		if (path.endsWith('/history')) return Response.json(history);
+		if (path.endsWith('/stock-dividends'))
+			return Response.json({ items: lastYear });
 		return Response.json(
 			path.endsWith('/summary')
 				? summary
@@ -29,10 +41,12 @@ function fixture() {
 }
 
 describe('dashboard contracts and requests', () => {
-	it('loads only the four fixed endpoints with bearer auth, no cookies, redirects or cache', async () => {
+	it('loads only the six fixed endpoints with bearer auth, no cookies, redirects or cache', async () => {
 		const f = fixture();
 		const result = await f.client.load('test-access');
 		expect(result.summary.data).toEqual(summary);
+		expect(result.history.data).toEqual(history);
+		expect(result.lastYear.data).toEqual(lastYear);
 		expect(result.dividends.data?.[0]?.netAmount).toBe(106.25);
 		expect(result.rates.data).toEqual(rates);
 		expect(result.goals.data).toEqual(goals);
@@ -45,6 +59,10 @@ describe('dashboard contracts and requests', () => {
 			'/api/v1/portfolio/dividends?limit=8',
 			'/api/v1/exchange-rates',
 			'/api/v1/portfolio/goals',
+			'/api/v1/dashboard/history',
+			expect.stringMatching(
+				/^\/api\/v1\/stock-dividends\?exDateFrom=\d{4}-\d{2}-\d{2}&sort=exDateAsc&limit=8$/,
+			),
 		]);
 		for (const [, options] of f.request.mock.calls)
 			expect(options).toMatchObject({
@@ -56,6 +74,60 @@ describe('dashboard contracts and requests', () => {
 				signal: expect.any(AbortSignal),
 			});
 		expect(JSON.stringify(result)).not.toContain('test-access');
+	});
+	it('preserves empty history, unavailable TWR, and per-share dividend amounts', () => {
+		const empty = {
+			yearReturnPercent: null,
+			monthReturnPercent: null,
+			ranges: [],
+			periods: [],
+		};
+		expect(parseHistory(empty)).toEqual(empty);
+		expect(
+			parseHistory(history).ranges[0]?.timeWeightedReturnPercent,
+		).toBeNull();
+		expect(
+			parseCompanyDividends({ items: [{ ...lastYear[0], records: [] }] }),
+		).toEqual(lastYear);
+		expect(() => parseCompanyDividends(dividendResponse)).toThrow();
+	});
+	it('rejects invalid chart points and duplicate or out-of-range periods', () => {
+		const week = history.ranges[0]!;
+		for (const points of [
+			[],
+			week.points.slice(0, 1),
+			[...week.points].reverse(),
+			[week.points[0], { ...week.points[1], currentValue: '123' }],
+		]) {
+			expect(() =>
+				parseHistory({ ...history, ranges: [{ ...week, points }] }),
+			).toThrow();
+		}
+		expect(() => parseHistory({ ...history, ranges: [week, week] })).toThrow();
+		expect(() =>
+			parseHistory({
+				...history,
+				periods: [history.periods[0], history.periods[0]],
+			}),
+		).toThrow();
+		expect(() =>
+			parseHistory({
+				...history,
+				periods: [{ ...history.periods[0], month: 13 }],
+			}),
+		).toThrow();
+	});
+	it('keeps current totals on servers without a history endpoint', async () => {
+		const f = fixture();
+		const request = f.request.getMockImplementation()!;
+		f.request.mockImplementation(async (input, options) =>
+			new URL(String(input)).pathname.endsWith('/history')
+				? new Response('', { status: 404 })
+				: request(input, options),
+		);
+		const result = await f.client.load('test-access');
+		expect(result.history.issue).toBe('server');
+		expect(result.summary.data).toEqual(summary);
 	});
 	it('keeps a deployment subdirectory in each endpoint', async () => {
 		const f = fixture();

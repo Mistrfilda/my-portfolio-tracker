@@ -49,6 +49,29 @@ paths:
                     $ref: '#/components/responses/Forbidden'
                 '503':
                     $ref: '#/components/responses/DataUnavailable'
+    /dashboard/history:
+        get:
+            summary: Get the authenticated user's portfolio history and period results
+            description: >-
+                Uses the web dashboard's stored balances, daily ranges and calendar statistics.
+                Amounts are in CZK and returns in percentage points. Missing periods are
+                omitted. A missing return is null, including when daily balances are available.
+            tags: [Dashboard]
+            security:
+                - OAuth2: [portfolio:read]
+            responses:
+                '200':
+                    description: Personal history, with empty lists if no snapshots exist
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DashboardHistory'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
     /exchange-rates:
         get:
             summary: Get the twelve exchange-rate pairs used by the dashboard
@@ -633,7 +656,7 @@ components:
                     schema:
                         $ref: '#/components/schemas/OAuthErrorResponse'
         DataUnavailable:
-            description: Required exchange rate data or OAuth configuration is unavailable
+            description: Required exchange rate data, portfolio history or OAuth configuration is unavailable
             content:
                 application/json:
                     schema:
@@ -760,6 +783,53 @@ components:
                             maxItems: 4
                             items:
                                 $ref: '#/components/schemas/StockMover'
+        DashboardHistory:
+            type: object
+            additionalProperties: false
+            required: [yearReturnPercent, monthReturnPercent, ranges, periods]
+            properties:
+                yearReturnPercent: {type: number, nullable: true}
+                monthReturnPercent: {type: number, nullable: true}
+                ranges:
+                    type: array
+                    maxItems: 6
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [label, timeWeightedReturnPercent, points]
+                        properties:
+                            label: {type: string, enum: [1T, 1M, 6M, 1R, 3R, Vše]}
+                            timeWeightedReturnPercent: {type: number, nullable: true}
+                            points:
+                                description: Chronological daily (1T, 1M) or monthly balances including opening balance.
+                                type: array
+                                minItems: 2
+                                items:
+                                    type: object
+                                    additionalProperties: false
+                                    required: [date, currentValue, investedAmount]
+                                    properties:
+                                        date: {type: string, format: date}
+                                        currentValue: {type: number}
+                                        investedAmount: {type: number}
+                periods:
+                    type: array
+                    description: Calendar years and their available months, newest first. Year totals use a null month.
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [year, month, currentValue, investedAmount, profitIncludingIncome, realizedProfit, netDividends, timeWeightedReturnPercent]
+                        properties:
+                            year: {type: integer, minimum: 1000, maximum: 9999}
+                            month: {type: integer, minimum: 1, maximum: 12, nullable: true}
+                            currentValue: {type: number}
+                            investedAmount: {type: number}
+                            profitIncludingIncome:
+                                type: number
+                                description: Period profit including closed positions and net dividends.
+                            realizedProfit: {type: number}
+                            netDividends: {type: number}
+                            timeWeightedReturnPercent: {type: number}
         StockPortfolio:
             type: object
             additionalProperties: false

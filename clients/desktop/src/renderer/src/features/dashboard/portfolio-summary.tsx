@@ -1,259 +1,280 @@
-import { ArrowDownRight, ArrowUpRight, Wallet } from 'lucide-react';
-import type { DashboardSummary } from '../../../../shared/dashboard';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { date, dateTime, money, percent, tone } from './format';
+import { ArrowRight, Bitcoin, Wallet } from 'lucide-react';
+import { Link } from 'react-router';
+import type {
+	Currency,
+	DashboardSummary,
+	PortfolioAmounts,
+} from '../../../../shared/dashboard';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { change, date, money, percent, tone } from './format';
+import { StockMovers } from './market';
 import { Empty, Panel } from './section';
 
+const colors: Record<Currency, string> = {
+	USD: 'bg-chart-1',
+	CZK: 'bg-positive',
+	EUR: 'bg-chart-2',
+	GBP: 'bg-chart-3',
+	PLN: 'bg-muted-foreground',
+	NOK: 'bg-negative',
+};
+
+function Allocation({
+	items,
+}: {
+	items: { name: string; value: number; color: string }[];
+}) {
+	if (!items.some(({ value }) => value > 0)) return null;
+	return (
+		<div className="space-y-3">
+			<div
+				aria-hidden="true"
+				className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted"
+			>
+				{items.map(
+					({ name, value, color }) =>
+						value > 0 && (
+							<span
+								key={name}
+								title={name + ' · ' + money(value)}
+								className={color}
+								style={{ flexGrow: value }}
+							/>
+						),
+				)}
+			</div>
+			<dl className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
+				{items.map(({ name, value, color }) => (
+					<div key={name} className="flex items-center gap-2">
+						<dt className="flex items-center gap-1.5 text-muted-foreground">
+							<span className={cn('size-2 rounded-full', color)} />
+							{name}
+						</dt>
+						<dd className="font-semibold tabular-nums">{money(value)}</dd>
+					</div>
+				))}
+			</dl>
+		</div>
+	);
+}
+
+function Amount({
+	label,
+	value,
+	profit = false,
+	caption,
+}: {
+	label: string;
+	value: number;
+	profit?: boolean;
+	caption?: string;
+}) {
+	return (
+		<div className="min-w-0 px-4 first:pl-0 last:pr-0">
+			<dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+			<dd
+				className={cn(
+					'mt-1 text-base font-semibold tracking-tight xl:text-xl',
+					profit && tone(value),
+				)}
+			>
+				{profit ? change(value) : money(value)}
+			</dd>
+			{caption && (
+				<dd
+					className={cn(
+						'mt-1 text-xs',
+						profit ? tone(value) : 'text-muted-foreground',
+					)}
+				>
+					{caption}
+				</dd>
+			)}
+		</div>
+	);
+}
+
+function AssetAmounts({
+	amounts,
+	stocks,
+}: {
+	amounts: PortfolioAmounts;
+	stocks?: DashboardSummary['stocks'];
+}) {
+	return (
+		<dl
+			className={cn(
+				'grid divide-x tabular-nums',
+				stocks ? 'grid-cols-4' : 'grid-cols-3',
+			)}
+		>
+			<Amount label="Hodnota" value={amounts.currentValue} />
+			<Amount
+				label="Investováno"
+				value={amounts.investedAmount}
+				caption={stocks && 'V otevřených pozicích'}
+			/>
+			<Amount
+				label={
+					stocks
+						? 'Otevřené pozice'
+						: amounts.profit < 0
+							? 'Nerealizovaná ztráta'
+							: 'Nerealizovaný zisk'
+				}
+				value={amounts.profit}
+				profit
+				caption={percent(amounts.profitPercent)}
+			/>
+			{stocks && (
+				<Amount
+					label="Uzavřené pozice"
+					value={stocks.closedPositionsProfitIncludingDividends}
+					profit
+					caption="Včetně dividend"
+				/>
+			)}
+		</dl>
+	);
+}
+
 export function PortfolioSummary({ summary }: { summary: DashboardSummary }) {
-	const { total, performance } = summary;
+	const { total, stocks, performance } = summary;
 	const assets = [
-		{ name: 'Akcie', amounts: summary.stocks.amounts, color: 'bg-chart-1' },
-		{ name: 'Krypto', amounts: summary.crypto, color: 'bg-chart-2' },
-		{ name: 'Portu', amounts: summary.portu, color: 'bg-chart-3' },
+		{ name: 'Akcie', value: stocks.amounts.currentValue, color: 'bg-chart-1' },
+		{ name: 'Portu', value: summary.portu.currentValue, color: 'bg-positive' },
+		{ name: 'Krypto', value: summary.crypto.currentValue, color: 'bg-chart-3' },
 	];
-	const positiveTotal = assets.reduce(
-		(sum, item) => sum + Math.max(0, item.amounts.currentValue),
-		0,
-	);
-	const ProfitIcon = total.profit < 0 ? ArrowDownRight : ArrowUpRight;
-	const currencies = summary.stocks.byTradingCurrency.filter(
-		(item) => item.currentValue !== 0,
-	);
+	const share = (value: number) =>
+		total.currentValue > 0
+			? percent((value / total.currentValue) * 100, false) + ' portfolia'
+			: undefined;
+	const currencies = stocks.byTradingCurrency
+		.filter((item) => item.currentValue > 0)
+		.sort((a, b) => b.currentValue - a.currentValue);
 	return (
 		<>
-			<div className="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
-				<Card className="relative justify-between gap-8 overflow-hidden border-primary/20 bg-primary/5 p-6 shadow-none">
-					<div className="flex items-center justify-between">
-						<h2 className="text-sm font-medium text-muted-foreground">
-							Hodnota portfolia
-						</h2>
-						<Wallet className="size-5 text-primary" aria-hidden="true" />
-					</div>
-					<div>
-						<p className="text-4xl font-semibold tracking-tight tabular-nums 2xl:text-5xl">
-							{money(total.currentValue)}
+			<Panel
+				title="Výnosy od začátku"
+				collapsible
+				caption={
+					performance?.from && performance.to
+						? date(performance.from) + ' – ' + date(performance.to)
+						: undefined
+				}
+			>
+				{performance ? (
+					<dl className="grid grid-cols-4 divide-x">
+						{[
+							{
+								label: 'TWR',
+								value: performance.timeWeightedReturnPercent,
+								detail: 'Bez vlivu vkladů a výběrů',
+							},
+							{
+								label: 'TWR ročně',
+								value: performance.annualizedTimeWeightedReturnPercent,
+								detail: 'Přepočet TWR na rok',
+							},
+							{
+								label: 'MWR',
+								value: performance.moneyWeightedReturnPercent,
+								detail: 'Zohledňuje peněžní toky',
+							},
+							{
+								label: 'XIRR',
+								value: performance.xirrPercent,
+								detail: 'Roční výnos podle načasování toků',
+							},
+						].map(({ label, value, detail }) => (
+							<div key={label} className="px-4 first:pl-0 last:pr-0">
+								<dt className="text-xs font-medium text-muted-foreground">
+									{label}
+								</dt>
+								<dd
+									className={cn(
+										'mt-1 text-xl font-semibold tabular-nums',
+										tone(value),
+									)}
+								>
+									{percent(value)}
+								</dd>
+								<dd className="mt-1 text-xs leading-5 text-muted-foreground">
+									{value === null ? 'Nedostatek dat pro výpočet' : detail}
+								</dd>
+							</div>
+						))}
+					</dl>
+				) : (
+					<Empty>
+						Pro výpočet výkonnosti zatím není dostatek historických statistik.
+					</Empty>
+				)}
+			</Panel>
+			<Panel title="Složení portfolia" collapsible>
+				{total.currentValue === 0 && total.investedAmount === 0 ? (
+					<Empty>
+						V portfoliu zatím nejsou žádné otevřené investice. Po jejich přidání
+						ve webové aplikaci zde uvidíte přehled.
+					</Empty>
+				) : (
+					<Allocation items={assets} />
+				)}
+			</Panel>
+			<Panel
+				title="Akcie"
+				caption={share(stocks.amounts.currentValue)}
+				collapsible
+				actions={
+					<Button variant="ghost" size="sm" asChild className="text-primary">
+						<Link to="/stocks">
+							Otevřené pozice <ArrowRight aria-hidden="true" />
+						</Link>
+					</Button>
+				}
+			>
+				<AssetAmounts amounts={stocks.amounts} stocks={stocks} />
+				{currencies.length > 0 && (
+					<div className="mt-5">
+						<p className="mb-2 text-xs text-muted-foreground">
+							Akcie podle obchodní měny
 						</p>
-						<p className="mt-3 text-xs text-muted-foreground">
-							Aktuální hodnota otevřených pozic · CZK
-						</p>
+						<Allocation
+							items={currencies.map(({ currency, currentValue }) => ({
+								name: currency,
+								value: currentValue,
+								color: colors[currency],
+							}))}
+						/>
 					</div>
-				</Card>
-				<Card className="gap-5 p-6 shadow-none">
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<h2 className="text-sm font-medium text-muted-foreground">
-							Zisk / ztráta otevřených pozic
-						</h2>
-						<Badge variant="secondary" className={tone(total.profitPercent)}>
-							<ProfitIcon aria-hidden="true" />
-							{percent(total.profitPercent)}
-						</Badge>
-					</div>
-					<p
-						className={
-							'text-3xl font-semibold tracking-tight tabular-nums ' +
-							tone(total.profit)
+				)}
+				<StockMovers movers={summary.stockMovers} />
+			</Panel>
+			<div className="grid items-start gap-4 min-[1380px]:grid-cols-2">
+				{[
+					{ name: 'Portu', amounts: summary.portu, icon: Wallet },
+					{ name: 'Krypto', amounts: summary.crypto, icon: Bitcoin },
+				].map(({ name, amounts, icon: Icon }) => (
+					<Panel
+						key={name}
+						title={name}
+						caption={share(amounts.currentValue)}
+						collapsible
+						actions={
+							<Icon
+								className={cn(
+									'size-5',
+									name === 'Portu' ? 'text-positive' : 'text-warning',
+								)}
+								aria-hidden="true"
+							/>
 						}
 					>
-						{total.profit > 0 ? '+' : ''}
-						{money(total.profit)}
-					</p>
-					<div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
-						<span className="text-muted-foreground">
-							Investováno v otevřených pozicích
-						</span>
-						<span className="font-medium tabular-nums">
-							{money(total.investedAmount)}
-						</span>
-					</div>
-				</Card>
+						<AssetAmounts amounts={amounts} />
+					</Panel>
+				))}
 			</div>
-			{total.currentValue === 0 && total.investedAmount === 0 && (
-				<Empty>
-					V portfoliu zatím nejsou žádné otevřené investice. Po jejich přidání
-					ve webové aplikaci zde uvidíte přehled.
-				</Empty>
-			)}
-			<div className="grid items-start gap-4 xl:grid-cols-[1.25fr_1fr]">
-				<Panel
-					title="Složení portfolia"
-					description="Aktuální hodnota podle typu investice"
-				>
-					{positiveTotal > 0 && (
-						<div
-							className="mb-6 flex h-2.5 gap-1 overflow-hidden rounded-full"
-							aria-hidden="true"
-						>
-							{assets.map((asset) => (
-								<div
-									key={asset.name}
-									className={asset.color + ' rounded-full'}
-									style={{
-										width:
-											(Math.max(0, asset.amounts.currentValue) /
-												positiveTotal) *
-												100 +
-											'%',
-									}}
-								/>
-							))}
-						</div>
-					)}
-					<div className="overflow-x-auto">
-						<table className="w-full text-sm">
-							<caption className="sr-only">
-								Hodnota, podíl a zisk podle typu investice
-							</caption>
-							<thead className="text-xs text-muted-foreground">
-								<tr>
-									<th className="pb-3 text-left font-normal">Investice</th>
-									<th className="pb-3 text-right font-normal">
-										Hodnota / podíl
-									</th>
-									<th className="pb-3 pl-4 text-right font-normal">
-										Zisk / ztráta
-									</th>
-								</tr>
-							</thead>
-							<tbody className="divide-y">
-								{assets.map(({ name, amounts, color }) => (
-									<tr key={name}>
-										<th scope="row" className="py-4 pr-3 text-left font-medium">
-											<span
-												className={
-													'mr-2 inline-block size-2 rounded-full ' + color
-												}
-											/>
-											{name}
-										</th>
-										<td className="py-4 text-right tabular-nums">
-											<p className="whitespace-nowrap font-medium">
-												{money(amounts.currentValue)}
-											</p>
-											<p className="mt-1 text-xs text-muted-foreground">
-												{total.currentValue > 0
-													? percent(
-															(amounts.currentValue / total.currentValue) * 100,
-															false,
-														)
-													: '—'}
-											</p>
-										</td>
-										<td
-											className={
-												'whitespace-nowrap py-4 pl-4 text-right tabular-nums ' +
-												tone(amounts.profit)
-											}
-										>
-											<p>{money(amounts.profit)}</p>
-											<p className="mt-1 text-xs">
-												{percent(amounts.profitPercent)}
-											</p>
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-					{currencies.length > 0 && (
-						<div className="mt-3 border-t pt-4">
-							<p className="mb-3 text-xs text-muted-foreground">
-								Akcie podle obchodní měny · hodnoty v Kč
-							</p>
-							<div className="flex flex-wrap gap-2">
-								{currencies.map((item) => (
-									<Badge
-										key={item.currency}
-										variant="outline"
-										className="gap-2 py-1.5 font-normal"
-									>
-										<span className="font-medium">{item.currency}</span>
-										{money(item.currentValue)}
-									</Badge>
-								))}
-							</div>
-						</div>
-					)}
-				</Panel>
-				<Panel
-					title="Výkonnost portfolia"
-					description={
-						performance
-							? 'Uložené statistiky · ' +
-								date(performance.from) +
-								' – ' +
-								date(performance.to)
-							: 'Historické zhodnocení vašich investic'
-					}
-				>
-					{performance ? (
-						<dl className="grid grid-cols-2 gap-x-6 gap-y-7">
-							{[
-								{
-									label: 'TWR',
-									value: performance.timeWeightedReturnPercent,
-									detail: 'Bez vlivu vkladů a výběrů',
-								},
-								{
-									label: 'TWR ročně',
-									value: performance.annualizedTimeWeightedReturnPercent,
-									detail: 'Přepočet TWR na jeden rok',
-								},
-								{
-									label: 'MWR',
-									value: performance.moneyWeightedReturnPercent,
-									detail: 'Zohledňuje peněžní toky',
-								},
-								{
-									label: 'XIRR',
-									value: performance.xirrPercent,
-									detail: 'Roční výnos dle načasování toků',
-								},
-							].map((item) => (
-								<div key={item.label}>
-									<dt className="text-xs text-muted-foreground">
-										{item.label}
-									</dt>
-									<dd
-										className={
-											'mt-2 text-2xl font-semibold tabular-nums ' +
-											tone(item.value)
-										}
-									>
-										{percent(item.value)}
-									</dd>
-									<dd className="mt-1.5 text-xs leading-5 text-muted-foreground">
-										{item.value === null
-											? 'Nedostatek dat pro výpočet'
-											: item.detail}
-									</dd>
-								</div>
-							))}
-						</dl>
-					) : (
-						<Empty>
-							Pro výpočet výkonnosti zatím není dostatek historických statistik.
-						</Empty>
-					)}
-					<div className="mt-6 border-t pt-4">
-						<p className="text-xs leading-5 text-muted-foreground">
-							Realizovaný zisk akcií včetně dividend
-						</p>
-						<p
-							className={
-								'mt-1 text-lg font-semibold tabular-nums ' +
-								tone(summary.stocks.closedPositionsProfitIncludingDividends)
-							}
-						>
-							{money(summary.stocks.closedPositionsProfitIncludingDividends)}
-						</p>
-					</div>
-				</Panel>
-			</div>
-			<p className="text-xs leading-5 text-muted-foreground">
-				Souhrn sestaven {dateTime(summary.generatedAt)}. Jednotlivé ceny mohou
-				pocházet z různých okamžiků.
-			</p>
 		</>
 	);
 }

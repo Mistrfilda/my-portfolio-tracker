@@ -1,28 +1,35 @@
 import { LoaderCircle, RefreshCw } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { Button } from '@/components/ui/button';
-import { DividendSummary, RecentDividends } from './dividends';
+import { RecentDividends } from './dividends';
+import { dateTime } from './format';
 import { PortfolioGoals } from './goals';
-import { ExchangeRates, StockMovers } from './market';
+import { ExchangeRates } from './market';
+import { Performance } from './performance';
 import { PortfolioSummary } from './portfolio-summary';
 import { DataIssue } from './section';
+import { Totals } from './totals';
 import { useDashboard } from './use-dashboard';
+
+const History = lazy(() => import('./history'));
 
 export function Dashboard() {
 	const { view, loading, refresh } = useDashboard();
 	const summary = view?.summary.data;
+	const history = view?.history.data;
 	return (
-		<div className="mx-auto max-w-7xl space-y-6 pb-4">
+		<div className="mx-auto max-w-7xl space-y-4 pb-4">
 			<div className="flex flex-wrap items-center justify-between gap-4">
 				<div>
-					<p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
-						Vaše investice
-					</p>
-					<h1 className="text-3xl font-semibold tracking-tight">
+					<h1 className="text-2xl font-semibold tracking-tight">
 						Přehled portfolia
 					</h1>
-					<p className="mt-2 text-sm text-muted-foreground">
-						Hodnota, výkonnost a příjmy na jednom místě.
-					</p>
+					{summary && (
+						<p className="mt-1 text-xs text-muted-foreground">
+							Souhrn sestaven {dateTime(summary.generatedAt)} · Ceny mohou
+							pocházet z různých okamžiků.
+						</p>
+					)}
 				</div>
 				<Button
 					variant="outline"
@@ -56,21 +63,45 @@ export function Dashboard() {
 					))}
 				</div>
 			)}
-			{view && <PortfolioGoals section={view.goals} />}
+			{view && (
+				<PortfolioGoals
+					section={view.goals}
+					today={summary?.generatedAt.slice(0, 10)}
+				/>
+			)}
 			{view?.summary.issue && (
 				<DataIssue issue={view.summary.issue} stale={summary !== null} />
 			)}
-			{summary && <PortfolioSummary summary={summary} />}
-			{summary && (
-				<div className="grid items-start gap-4 xl:grid-cols-[0.85fr_1.15fr]">
-					<DividendSummary dividends={summary.dividends} />
-					<StockMovers movers={summary.stockMovers} />
-				</div>
+			{view?.history.issue && (
+				<DataIssue
+					issue={view.history.issue}
+					stale={history !== null}
+					section="Historie portfolia"
+				/>
 			)}
+			{summary && <Totals total={summary.total} history={history} />}
+			{history && history.ranges.length > 0 && (
+				<Suspense
+					fallback={
+						<div
+							className="h-80 animate-pulse rounded-2xl bg-card"
+							aria-label="Načítám graf"
+						/>
+					}
+				>
+					<History ranges={history.ranges} />
+				</Suspense>
+			)}
+			{summary && <PortfolioSummary summary={summary} />}
 			{view && (
 				<>
-					<RecentDividends section={view.dividends} />
+					<RecentDividends
+						section={view.dividends}
+						lastYear={view.lastYear}
+						dividends={summary?.dividends}
+					/>
 					<ExchangeRates section={view.rates} />
+					{history && <Performance periods={history.periods} />}
 				</>
 			)}
 		</div>

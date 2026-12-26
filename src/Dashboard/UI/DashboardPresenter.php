@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Dashboard\UI;
 
 use App\Dashboard\DashboardDailyHistoryProvider;
+use App\Dashboard\DashboardHistory;
 use App\Dashboard\DashboardValueBuilderFacade;
 use App\Goal\UI\Control\PortfolioGoalControl;
 use App\Goal\UI\Control\PortfolioGoalControlFactory;

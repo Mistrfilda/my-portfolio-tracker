@@ -7,6 +7,7 @@ namespace App\Api;
 use App\Api\Controller\MeController;
 use App\Api\Controller\PingController;
 use App\Currency\Api\ExchangeRateController;
+use App\Dashboard\Api\DashboardHistoryController;
 use App\Dashboard\Api\DashboardSummaryController;
 use App\Dashboard\Api\DashboardValueController;
 use App\Goal\Api\PortfolioGoalController;
@@ -66,6 +67,7 @@ class RouterFactory
 
 		$portfolioGroup = $slimApp->group('/api/v1', function (RouteCollectorProxy $v1): void {
 			$v1->get('/dashboard/summary', DashboardSummaryController::class . ':summary');
+			$v1->get('/dashboard/history', DashboardHistoryController::class . ':history');
 			$v1->get('/portfolio/dividends', StockDividendController::class . ':portfolio');
 			$v1->get('/portfolio/goals', PortfolioGoalController::class . ':list');
 			$v1->get('/portfolio/stocks', StockPortfolioController::class . ':list');

@@ -83,7 +83,10 @@ export function AppLayout() {
 					<p className="text-sm font-medium">{title}</p>
 					<p className="text-xs text-muted-foreground">My Portfolio pro Mac</p>
 				</header>
-				<main className="flex-1 overflow-y-auto px-6 py-8 lg:px-8">
+				<main
+					key={location.pathname + location.search}
+					className="flex-1 overflow-y-auto px-6 py-6 lg:px-8"
+				>
 					<Outlet />
 				</main>
 			</div>

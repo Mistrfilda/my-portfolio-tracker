@@ -2,9 +2,8 @@
 
 declare(strict_types = 1);
 
-namespace App\Dashboard\UI;
+namespace App\Dashboard;
 
-use App\Dashboard\DashboardDailyHistoryProvider;
 use App\Statistic\Performance\PortfolioPerformanceCalculator;
 use App\Statistic\Performance\PortfolioPerformanceMonth;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
@@ -25,6 +24,12 @@ final readonly class DashboardHistory
 	public ImmutableDateTime|null $to;
 
 	public string|null $chart;
+
+	/** @var list<array{string, float, float}> */
+	public array $points;
+
+	/** @var list<DailyRange|array{label: string, start: int, twr: float}> */
+	public array $ranges;
 
 	/**
 	 * @param array<PortfolioPerformanceMonth> $months Chronological performance periods of one portfolio.
@@ -48,6 +53,8 @@ final readonly class DashboardHistory
 			? PortfolioPerformanceCalculator::calculateTimeWeightedReturn([$last])
 			: null;
 		if ($first === null || $last === null) {
+			$this->points = [];
+			$this->ranges = $dailyRanges;
 			$this->chart = $dailyRanges !== [] ? Json::encode(['points' => [], 'ranges' => $dailyRanges]) : null;
 			return;
 		}
@@ -86,6 +93,8 @@ final readonly class DashboardHistory
 			'start' => 0,
 			'twr' => PortfolioPerformanceCalculator::calculateTimeWeightedReturn($months),
 		];
+		$this->points = $points;
+		$this->ranges = $ranges;
 		$this->chart = Json::encode(['points' => $points, 'ranges' => $ranges]);
 	}
 

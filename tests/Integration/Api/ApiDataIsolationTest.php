@@ -11,6 +11,7 @@ use App\Currency\CurrencyConversion;
 use App\Currency\CurrencyConversionRepository;
 use App\Currency\CurrencyEnum;
 use App\Currency\CurrencySourceEnum;
+use App\Dashboard\DashboardValueGroupEnum;
 use App\Goal\PortfolioGoal;
 use App\Goal\PortfolioGoalRepeatableEnum;
 use App\Goal\PortfolioGoalTypeEnum;
@@ -20,6 +21,11 @@ use App\Home\Device\Record\HomeDeviceRecord;
 use App\Home\Device\Record\HomeDeviceRecordRepository;
 use App\Home\Device\Record\HomeDeviceRecordUnit;
 use App\Home\Home;
+use App\Statistic\Performance\PortfolioPerformanceCalculator;
+use App\Statistic\PortfolioStatistic;
+use App\Statistic\PortfolioStatisticControlTypeEnum;
+use App\Statistic\PortfolioStatisticRecord;
+use App\Statistic\PortolioStatisticType;
 use App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum;
 use App\Stock\AiAnalysis\StockAiAnalysisRun;
 use App\Stock\AiAnalysis\StockAiAnalysisStockResult;
@@ -326,12 +332,95 @@ class ApiDataIsolationTest extends ApiTestCase
 		}
 	}
 
+	public function testDashboardHistoryIncludesOnlyTheAuthenticatedOwnersBalances(): void
+	{
+		$now = $this->createDatetime();
+		$owner = $this->em->find(AppAdmin::class, $this->owners[0]->getId());
+		self::assertNotNull($owner);
+		foreach (['2026-01-24' => 100, '2026-01-31' => 125] as $day => $value) {
+			$date = new ImmutableDateTime($day);
+			$record = new PortfolioStatisticRecord($owner, $date);
+			$this->em->persist($record);
+			foreach ([
+				PortolioStatisticType::TOTAL_INVESTED_IN_CZK->value => 100,
+				PortolioStatisticType::TOTAL_VALUE_IN_CZK->value => $value,
+			] as $type => $balance) {
+				$this->em->persist(new PortfolioStatistic(
+					$record,
+					$date,
+					DashboardValueGroupEnum::TOTAL_VALUES,
+					$type,
+					(string) $balance,
+					'blue',
+					null,
+					null,
+					PortolioStatisticType::from($type),
+					PortfolioStatisticControlTypeEnum::SIMPLE_VALUE,
+					null,
+				));
+			}
+		}
+
+		$this->em->persist(new PortfolioPerformanceCalculator()->calculateMonth(
+			$owner,
+			new ImmutableDateTime('2025-12-31'),
+			new ImmutableDateTime('2026-01-31'),
+			100,
+			100,
+			100,
+			125,
+			0,
+			0,
+			0,
+			$now,
+		));
+		$this->em->flush();
+
+		$path = '/dashboard/history?userId=' . $owner->getId();
+		$token = $this->getUserOAuthAccessToken($owner, ['portfolio:read']);
+		$data = $this->data($this->api('GET', $path, $token));
+		self::assertSame(['1T', 'Vše'], array_column($data['ranges'], 'label'));
+		self::assertSame('2026-01-24', $data['ranges'][0]['points'][0]['date']);
+		self::assertSame(25.0, $data['ranges'][0]['timeWeightedReturnPercent']);
+		self::assertSame([
+			'label' => 'Vše',
+			'timeWeightedReturnPercent' => 25.0,
+			'points' => [
+				['date' => '2025-12-31', 'currentValue' => 100.0, 'investedAmount' => 100.0],
+				['date' => '2026-01-31', 'currentValue' => 125.0, 'investedAmount' => 100.0],
+			],
+		], $data['ranges'][1]);
+		self::assertSame([null, 1], array_column($data['periods'], 'month'));
+		foreach ($data['periods'] as $period) {
+			self::assertSame(2026, $period['year']);
+			self::assertSame(125.0, $period['currentValue']);
+			self::assertSame(100.0, $period['investedAmount']);
+			self::assertSame(25.0, $period['profitIncludingIncome']);
+			self::assertSame(25.0, $period['timeWeightedReturnPercent']);
+		}
+
+		$empty = $this->getUserOAuthAccessToken($this->owners[2], ['portfolio:read']);
+		self::assertSame([
+			'yearReturnPercent' => null,
+			'monthReturnPercent' => null,
+			'ranges' => [],
+			'periods' => [],
+		], $this->data($this->api('GET', $path, $empty)));
+	}
+
 	public function testDashboardScopesDoNotImplyEachOtherOrLegacyApiRead(): void
 	{
 		$market = $this->getOAuthAccessToken(['market:read']);
 		$portfolio = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:read']);
 		$clientOnly = $this->getOAuthAccessToken(['portfolio:read', 'market:read']);
-		foreach (['/dashboard/summary', '/portfolio/dividends', '/portfolio/goals', '/portfolio/stocks'] as $path) {
+		$personal = [
+			'/dashboard/summary',
+			'/dashboard/history',
+			'/portfolio/dividends',
+			'/portfolio/goals',
+			'/portfolio/stocks',
+		];
+		foreach ($personal as $path) {
 			self::assertSame('insufficient_scope', $this->data($this->api('GET', $path, $market), 403)['error']);
 			self::assertSame(
 				'insufficient_scope',
@@ -355,14 +444,7 @@ class ApiDataIsolationTest extends ApiTestCase
 		}
 
 		self::assertSame('insufficient_scope', $this->data($this->api('GET', '/stocks', $portfolio), 403)['error']);
-		$paths = [
-			'/dashboard/summary',
-			'/portfolio/dividends',
-			'/portfolio/goals',
-			'/portfolio/stocks',
-			'/exchange-rates',
-			'/stock-dividends',
-		];
+		$paths = [...$personal, '/exchange-rates', '/stock-dividends'];
 		foreach ($paths as $path) {
 			$request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1' . $path);
 			self::assertSame(401, $this->app->handle($request)->getStatusCode());

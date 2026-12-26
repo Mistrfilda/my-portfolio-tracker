@@ -88,7 +88,15 @@ test('shows holdings and purchase lots, filters and sorts, and clears personal d
 		const holdings = page.getByRole('table', {
 			name: 'Přehled držených akcií',
 		});
-		await expect(holdings.getByRole('row')).toHaveCount(3);
+		const rows = holdings.locator('tbody').getByRole('row');
+		await expect(rows).toHaveCount(2);
+		await expect(
+			holdings.getByRole('columnheader', { name: 'Hodnota CZK' }),
+		).toHaveAttribute('aria-sort', 'descending');
+		await expect(
+			holdings.getByRole('button', { name: 'Z nákupu' }),
+		).toBeVisible();
+		await expect(rows.first().getByTitle(/Vyšší výnos/)).toBeVisible();
 		await expect(
 			page.getByRole('heading', {
 				name: 'Pozice · Example Technology',
@@ -115,7 +123,7 @@ test('shows holdings and purchase lots, filters and sorts, and clears personal d
 			name: 'Hledat akcii podle názvu nebo tickeru',
 		});
 		await search.fill('ceska');
-		await expect(holdings.getByRole('row')).toHaveCount(2);
+		await expect(rows).toHaveCount(1);
 		await expect(
 			page.getByRole('heading', {
 				name: 'Pozice · Česká energie',
@@ -134,14 +142,29 @@ test('shows holdings and purchase lots, filters and sorts, and clears personal d
 		await page
 			.getByRole('combobox', { name: 'Obchodní měna' })
 			.selectOption('EUR');
-		await expect(holdings.getByRole('row')).toHaveCount(2);
+		await expect(rows).toHaveCount(1);
 		await page
 			.getByRole('combobox', { name: 'Obchodní měna' })
 			.selectOption('');
 		await page
 			.getByRole('combobox', { name: 'Řazení akcií' })
 			.selectOption('profit-asc');
-		await expect(holdings.getByRole('row').nth(1)).toContainText('ENRG');
+		await expect(rows.first()).toContainText('ENRG');
+		await holdings.getByRole('button', { name: 'Z nákupu' }).click();
+		await expect(rows.first()).toContainText('EXM');
+		await holdings.getByRole('button', { name: 'Z nákupu' }).click();
+		await expect(rows.first()).toContainText('ENRG');
+		const columns = page.getByRole('button', { name: /Sloupce/ });
+		await columns.click();
+		await page.getByRole('menuitemcheckbox', { name: 'Burza' }).click();
+		await page
+			.getByRole('menuitemcheckbox', { name: 'Barvy dividendových výnosů' })
+			.click();
+		await expect(
+			holdings.getByRole('columnheader', { name: 'Burza' }),
+		).toHaveCount(0);
+		const legend = page.getByTitle(/Kladné výnosy z ceny/);
+		await expect(legend).toHaveCount(0);
 		await page
 			.getByRole('button', { name: 'Zobrazit pozice Example Technology' })
 			.click();
@@ -164,7 +187,20 @@ test('shows holdings and purchase lots, filters and sorts, and clears personal d
 		await page
 			.getByRole('link', { name: 'Akcie a pozice', exact: true })
 			.click();
-		await expect(holdings.getByRole('row')).toHaveCount(3);
+		await expect(rows).toHaveCount(2);
+		await expect(columns).toContainText('9');
+		await columns.click();
+		await page
+			.getByRole('menuitem', { name: 'Obnovit všechny sloupce' })
+			.click();
+		await expect(
+			holdings.getByRole('columnheader', { name: 'Burza' }),
+		).toBeVisible();
+		await columns.click();
+		await page
+			.getByRole('menuitemcheckbox', { name: 'Barvy dividendových výnosů' })
+			.click();
+		await expect(legend).toBeVisible();
 		await page.screenshot({
 			path: test.info().outputPath('stocks-dark.png'),
 			animations: 'disabled',
@@ -192,7 +228,7 @@ test('shows holdings and purchase lots, filters and sorts, and clears personal d
 		await respond(failed);
 		await page.getByRole('button', { name: 'Obnovit', exact: true }).click();
 		await expect(page.getByText(/Zobrazená data pocházejí/)).toBeVisible();
-		await expect(holdings.getByRole('row')).toHaveCount(3);
+		await expect(rows).toHaveCount(2);
 		await respond(ready);
 		await page.getByRole('button', { name: 'Obnovit', exact: true }).click();
 		await expect(page.getByRole('alert')).toHaveCount(0);
@@ -222,7 +258,12 @@ test('shows holdings and purchase lots, filters and sorts, and clears personal d
 		).toBeVisible();
 		await respond(ready);
 		await page.getByRole('button', { name: 'Obnovit', exact: true }).click();
-		await expect(holdings.getByRole('row')).toHaveCount(3);
+		await expect(rows).toHaveCount(2);
+		await page.getByRole('link', { name: 'Přehled', exact: true }).click();
+		await page.getByRole('link', { name: /EXM.*Example Technology/ }).click();
+		await expect(search).toHaveValue('EXM');
+		await expect(rows).toHaveCount(1);
+		await expect(rows.first()).toContainText('EXM');
 
 		// The next account must never see the preceding account's cached portfolio.
 		await respond(failed);
@@ -240,7 +281,7 @@ test('shows holdings and purchase lots, filters and sorts, and clears personal d
 		await expect(page.getByText(/Zobrazená data pocházejí/)).toHaveCount(0);
 		await respond(ready);
 		await page.getByRole('button', { name: 'Obnovit', exact: true }).click();
-		await expect(holdings.getByRole('row')).toHaveCount(3);
+		await expect(rows).toHaveCount(2);
 		await application.evaluate(({ BrowserWindow }) =>
 			BrowserWindow.getAllWindows()[0]!.webContents.send('session:changed', {
 				revision: 102,

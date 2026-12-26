@@ -1,6 +1,8 @@
-import { Check, Target } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type { PortfolioGoal } from '../../../../shared/dashboard';
-import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { date, dateTime, money, percent } from './format';
 import { goalPeriod } from './goal-period';
 import { DataIssue, Empty, Panel } from './section';
@@ -9,137 +11,198 @@ import type { DashboardSection } from './use-dashboard';
 const labels: Record<PortfolioGoal['type'], string> = {
 	total_invested_amount: 'Investovaná částka',
 	total_income: 'Příjem z práce',
-	total_dividend_amount: 'Příjem z dividend (po zdanění)',
+	total_dividend_amount: 'Příjem z dividend (čistý)',
 	monthly_income: 'Měsíční příjem z práce',
 };
 
-function GoalCard({ goal }: { goal: PortfolioGoal }) {
+const relative = new Intl.RelativeTimeFormat('cs-CZ', { numeric: 'auto' });
+
+function GoalCard({
+	goal,
+	detail,
+	today,
+}: {
+	goal: PortfolioGoal;
+	detail: boolean;
+	today?: string;
+}) {
 	const label = labels[goal.type];
 	const completion = percent(goal.completionPercent, false);
+	const progress = Math.min(100, Math.max(0, goal.completionPercent));
+	const done = goal.completionPercent >= 100;
+	const amount = (value: number) => money(value, goal.currency);
 	return (
-		<article className="space-y-4 rounded-xl border bg-background/50 p-4">
-			<div className="flex items-start justify-between gap-3">
-				<div>
-					<h4 className="text-sm font-medium">{label}</h4>
-					<p className="mt-1 text-xs text-muted-foreground">
+		<article className="min-w-0 space-y-2 rounded-xl border px-3.5 py-3 tabular-nums">
+			<div className="flex items-center justify-between gap-2">
+				<h4 className="text-sm font-semibold">{label}</h4>
+				<strong
+					className={cn(
+						'shrink-0 text-sm',
+						done ? 'text-positive' : 'text-primary',
+					)}
+				>
+					{completion}
+				</strong>
+			</div>
+			<div
+				role="progressbar"
+				aria-label={
+					label + ' · ' + date(goal.startDate) + ' – ' + date(goal.endDate)
+				}
+				aria-valuemin={0}
+				aria-valuemax={100}
+				aria-valuenow={progress}
+				aria-valuetext={completion}
+				className="h-2 overflow-hidden rounded-full bg-muted"
+			>
+				<div
+					className={cn(
+						'h-full rounded-full',
+						done ? 'bg-positive' : 'bg-primary',
+					)}
+					style={{ width: progress + '%' }}
+				/>
+			</div>
+			<div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+				<strong className="text-sm font-semibold">
+					{amount(goal.currentValue)}
+				</strong>
+				<span
+					className={cn(
+						'text-xs',
+						done ? 'text-positive' : 'text-muted-foreground',
+					)}
+				>
+					{goal.remainingAmount === 0
+						? 'Cíl splněn'
+						: (goal.remainingAmount < 0 ? 'Nad cílem ' : 'Zbývá ') +
+							amount(Math.abs(goal.remainingAmount))}
+				</span>
+			</div>
+			{detail && (
+				<div className="space-y-2 border-t pt-2 text-xs text-muted-foreground">
+					<p>
 						{date(goal.startDate)} – {date(goal.endDate)}
 						{goal.repeatable === 'weekly' && ' · Týdenní cíl'}
 					</p>
+					{today && (
+						<p>
+							Konec období{' '}
+							{relative.format(
+								(Date.parse(goal.endDate) - Date.parse(today)) / 86_400_000,
+								'day',
+							)}
+						</p>
+					)}
+					<dl className="flex flex-wrap justify-between gap-2">
+						<div>
+							<dt>Start</dt>
+							<dd className="mt-1 font-semibold text-foreground">
+								{amount(goal.valueAtStart)}
+							</dd>
+						</div>
+						<div>
+							<dt>Cíl</dt>
+							<dd className="mt-1 font-semibold text-foreground">
+								{amount(goal.targetValue)}
+							</dd>
+						</div>
+					</dl>
+					<p>Aktualizováno {dateTime(goal.updatedAt)}</p>
 				</div>
-				{goal.remainingAmount <= 0 ? (
-					<Badge variant="secondary" className="shrink-0 text-primary">
-						<Check aria-hidden="true" /> Splněno
-					</Badge>
-				) : (
-					<Target className="size-4 shrink-0 text-primary" aria-hidden="true" />
-				)}
-			</div>
-			<div className="flex flex-wrap items-baseline justify-between gap-2">
-				<p className="text-2xl font-semibold tracking-tight tabular-nums">
-					{money(goal.currentValue, goal.currency)}
-				</p>
-				<p className="text-xs text-muted-foreground">
-					Cíl{' '}
-					<span className="font-medium tabular-nums text-foreground">
-						{money(goal.targetValue, goal.currency)}
-					</span>
-				</p>
-			</div>
-			<div>
-				<div className="mb-2 flex flex-wrap justify-between gap-2 text-xs">
-					<span className="font-semibold tabular-nums text-primary">
-						{completion}
-					</span>
-					<span className="text-muted-foreground">
-						{goal.remainingAmount < 0 ? 'Nad cílem' : 'Do cíle'}{' '}
-						{money(Math.abs(goal.remainingAmount), goal.currency)}
-					</span>
-				</div>
-				<div
-					role="progressbar"
-					aria-label={`${label}: ${date(goal.startDate)} – ${date(goal.endDate)}`}
-					aria-valuemin={0}
-					aria-valuemax={100}
-					aria-valuenow={Math.min(100, Math.max(0, goal.completionPercent))}
-					aria-valuetext={completion}
-					className="h-2 overflow-hidden rounded-full bg-primary/10"
-				>
-					<div
-						className="h-full rounded-full bg-primary"
-						style={{
-							width: `${Math.min(100, Math.max(0, goal.completionPercent))}%`,
-						}}
-					/>
-				</div>
-			</div>
-			<div className="flex flex-wrap justify-between gap-2 border-t pt-3 text-[11px] text-muted-foreground">
-				<span>Start: {money(goal.valueAtStart, goal.currency)}</span>
-				<span>Aktualizováno {dateTime(goal.updatedAt)}</span>
-			</div>
+			)}
 		</article>
 	);
 }
 
 export function PortfolioGoals({
 	section,
+	today,
 }: {
 	section: DashboardSection<PortfolioGoal[]>;
+	today?: string;
 }) {
+	const [detail, setDetail] = useState(false);
 	const groups = [
-		{
-			key: 'yearly',
-			title: 'Roční cíle',
-			empty: 'Nemáte žádné aktivní roční cíle.',
-		},
-		{
-			key: 'monthly',
-			title: 'Měsíční cíle',
-			empty: 'Nemáte žádné aktivní měsíční cíle.',
-		},
-		{ key: 'other', title: 'Další cíle portfolia', empty: '' },
+		{ key: 'yearly', title: 'Roční cíle' },
+		{ key: 'monthly', title: 'Měsíční cíle' },
+		{ key: 'other', title: 'Další cíle portfolia' },
 	] as const;
+	const goals = section.data ?? [];
+	const completed = goals.filter(
+		(goal) => goal.completionPercent >= 100,
+	).length;
 	return (
 		<Panel
 			title="Aktuální cíle portfolia"
-			description="Vaše cíle a postup od počáteční hodnoty k cílové částce."
-		>
-			<div className="space-y-5">
-				{section.issue && (
+			caption={
+				goals.length > 0 && 'Splněno ' + completed + ' / ' + goals.length
+			}
+			actions={
+				goals.length > 0 && (
+					<Button
+						variant="ghost"
+						size="sm"
+						className="text-primary"
+						aria-expanded={detail}
+						aria-controls="portfolio-goals"
+						onClick={() => setDetail(!detail)}
+					>
+						{detail ? 'Skrýt detail' : 'Detail cílů'}
+						<ChevronDown
+							className={detail ? 'rotate-180' : ''}
+							aria-hidden="true"
+						/>
+					</Button>
+				)
+			}
+			notice={
+				section.issue && (
 					<DataIssue issue={section.issue} stale={section.data !== null} />
-				)}
-				{section.data?.length === 0 && (
-					<Empty>Zatím nemáte žádné aktivní cíle portfolia.</Empty>
-				)}
-				{section.data !== null && section.data.length > 0 && (
-					<div className="grid items-start gap-5 xl:grid-cols-2">
-						{groups.map((group) => {
-							const goals = section.data!.filter(
-								(goal) => goalPeriod(goal) === group.key,
-							);
-							if (group.key === 'other' && goals.length === 0) return null;
-							return (
-								<section
-									key={group.key}
-									aria-labelledby={`goals-${group.key}`}
-									className="space-y-3"
+				)
+			}
+		>
+			{section.data?.length === 0 && (
+				<Empty>Zatím nemáte žádné aktivní cíle portfolia.</Empty>
+			)}
+			{goals.length > 0 && (
+				<div id="portfolio-goals" className="flex flex-wrap gap-3">
+					{groups.map((group) => {
+						const members = goals.filter(
+							(goal) => goalPeriod(goal) === group.key,
+						);
+						if (!members.length) return null;
+						return (
+							<section
+								key={group.key}
+								aria-labelledby={'goals-' + group.key}
+								className="min-w-0 basis-0"
+								style={{
+									flexGrow: members.length,
+									minWidth: 'min(100%, 16rem)',
+								}}
+							>
+								<h3
+									id={'goals-' + group.key}
+									className="mb-2 text-xs font-medium text-muted-foreground"
 								>
-									<h3
-										id={`goals-${group.key}`}
-										className="text-xs font-semibold text-muted-foreground"
-									>
-										{group.title}
-									</h3>
-									{goals.length === 0 ? (
-										<Empty>{group.empty}</Empty>
-									) : (
-										goals.map((goal) => <GoalCard key={goal.id} goal={goal} />)
-									)}
-								</section>
-							);
-						})}
-					</div>
-				)}
-			</div>
+									{group.title}
+								</h3>
+								<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
+									{members.map((goal) => (
+										<GoalCard
+											key={goal.id}
+											goal={goal}
+											detail={detail}
+											today={today}
+										/>
+									))}
+								</div>
+							</section>
+						);
+					})}
+				</div>
+			)}
 		</Panel>
 	);
 }

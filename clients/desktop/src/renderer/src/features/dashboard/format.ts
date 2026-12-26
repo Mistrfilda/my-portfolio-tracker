@@ -13,13 +13,36 @@ export function money(
 	}).format(value);
 }
 
-export function percent(value: number | null, signed = true): string {
+export function percent(
+	value: number | null,
+	signed = true,
+	decimals = 2,
+): string {
 	if (value === null) return '—';
 	return new Intl.NumberFormat('cs-CZ', {
 		style: 'percent',
-		maximumFractionDigits: 2,
+		maximumFractionDigits: decimals,
 		signDisplay: signed ? 'exceptZero' : 'auto',
 	}).format(value / 100);
+}
+
+const difference = new Intl.NumberFormat('cs-CZ', {
+	style: 'currency',
+	currency: 'CZK',
+	maximumFractionDigits: 0,
+	signDisplay: 'exceptZero',
+});
+
+export function change(value: number): string {
+	return difference.format(value);
+}
+
+export function tint(value: number | null): string {
+	return value === null || value === 0
+		? 'bg-muted text-muted-foreground'
+		: value > 0
+			? 'bg-positive/10 text-positive'
+			: 'bg-negative/10 text-negative';
 }
 
 export function date(value: string | null): string {

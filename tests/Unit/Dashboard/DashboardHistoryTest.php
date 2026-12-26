@@ -4,7 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Test\Unit\Dashboard;
 
-use App\Dashboard\UI\DashboardHistory;
+use App\Dashboard\DashboardHistory;
 use App\Statistic\Performance\PortfolioPerformanceMonth;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Nette\Utils\Json;

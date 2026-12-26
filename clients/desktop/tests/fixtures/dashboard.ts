@@ -1,4 +1,6 @@
 import type {
+	CompanyDividend,
+	DashboardHistory,
 	DashboardSnapshot,
 	DashboardSummary,
 	ExchangeRate,
@@ -58,7 +60,7 @@ export const summary: DashboardSummary = {
 	stockMovers: {
 		best: [
 			{
-				stock: { id: 'stock-a', name: 'Example Technology', ticker: 'EXM' },
+				stock: { id: 'stock-tech', name: 'Example Technology', ticker: 'EXM' },
 				changePercent: 2.48,
 			},
 			{
@@ -80,7 +82,7 @@ export const dividendResponse = {
 		{
 			id: 'record-a',
 			dividend: {
-				stock: { id: 'stock-a', name: 'Example Technology', ticker: 'EXM' },
+				stock: { id: 'stock-tech', name: 'Example Technology', ticker: 'EXM' },
 				exDate: '2026-10-20',
 				paymentDate: '2026-11-03',
 			},
@@ -159,9 +161,119 @@ export const rates: ExchangeRate[] = [
 	source: 'CNB',
 }));
 
+export const lastYear: CompanyDividend[] = [
+	{
+		id: 'previous-event',
+		stock: { id: 'stock-b', name: 'Example Energy', ticker: 'ENE' },
+		exDate: '2025-10-12',
+		paymentDate: null,
+		currency: 'EUR',
+		grossAmountPerShare: 1.5,
+		netAmountPerShare: 1.275,
+	},
+];
+
+const balances = [
+	975, 991, 1020, 1005, 1070, 1050, 1095, 1075, 1130, 1170, 1150, 1195, 1212.5,
+].map((value, index) => ({
+	date: new Date(Date.UTC(2025, 10 + index, index === 12 ? -7 : 0))
+		.toISOString()
+		.slice(0, 10),
+	currentValue: value * 1000,
+	investedAmount: 880_000 + index * 10_000,
+}));
+
+export const history: DashboardHistory = {
+	yearReturnPercent: 9.18,
+	monthReturnPercent: 0.62,
+	ranges: [
+		{
+			label: '1T',
+			timeWeightedReturnPercent: null,
+			points: [
+				{
+					date: '2026-10-17',
+					currentValue: 1_201_000,
+					investedAmount: 1_000_000,
+				},
+				{
+					date: '2026-10-20',
+					currentValue: 1_196_000,
+					investedAmount: 1_000_000,
+				},
+				{
+					date: '2026-10-24',
+					currentValue: 1_212_500,
+					investedAmount: 1_000_000,
+				},
+			],
+		},
+		{ label: '6M', timeWeightedReturnPercent: 5.8, points: balances.slice(-7) },
+		{ label: '1R', timeWeightedReturnPercent: 11.42, points: balances },
+		{
+			label: 'Vše',
+			timeWeightedReturnPercent: 18.42,
+			points: [
+				{ date: '2024-01-01', currentValue: 710_000, investedAmount: 700_000 },
+				...balances,
+			],
+		},
+	],
+	periods: [
+		{
+			year: 2026,
+			month: null,
+			currentValue: 1_212_500,
+			investedAmount: 1_000_000,
+			profitIncludingIncome: 117_575,
+			realizedProfit: 0,
+			netDividends: 25_075,
+			timeWeightedReturnPercent: 9.18,
+		},
+		...[0.62, 3.2, -2.35, 2.8, 4.1, -2.7, 3.45, -2.75, 4.3, -2.4].map(
+			(twr, i) => ({
+				year: 2026,
+				month: 10 - i,
+				currentValue: balances[12 - i]!.currentValue,
+				investedAmount: balances[12 - i]!.investedAmount,
+				profitIncludingIncome:
+					balances[12 - i]!.currentValue -
+					balances[11 - i]!.currentValue -
+					10_000 +
+					(i === 0 ? 2575 : 2500),
+				realizedProfit: 0,
+				netDividends: i === 0 ? 2575 : 2500,
+				timeWeightedReturnPercent: twr,
+			}),
+		),
+		{
+			year: 2025,
+			month: null,
+			currentValue: 1_020_000,
+			investedAmount: 900_000,
+			profitIncludingIncome: 92_850,
+			realizedProfit: 5000,
+			netDividends: 17_850,
+			timeWeightedReturnPercent: 8.1,
+		},
+		{
+			year: 2025,
+			month: 12,
+			currentValue: 1_020_000,
+			investedAmount: 900_000,
+			profitIncludingIncome: 21_000,
+			realizedProfit: 0,
+			netDividends: 2_000,
+			timeWeightedReturnPercent: 2.1,
+		},
+	],
+};
+
 export function dashboardFixture(): DashboardSnapshot {
 	return structuredClone({
 		summary: { data: summary, issue: null },
+		history: { data: history, issue: null },
+		lastYear: { data: lastYear, issue: null },
 		dividends: {
 			data: [
 				{

@@ -6,7 +6,7 @@ namespace App\Test\Unit\Dashboard;
 
 use App\Admin\AppAdmin;
 use App\Dashboard\DashboardDailyHistoryProvider;
-use App\Dashboard\UI\DashboardHistory;
+use App\Dashboard\DashboardHistory;
 use App\Statistic\Performance\PortfolioPerformanceProvider;
 use App\Statistic\Performance\PortfolioPerformanceSummary;
 use App\Statistic\Performance\PortfolioPerformanceUnableToCalculateException;

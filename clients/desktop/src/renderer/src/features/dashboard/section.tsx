@@ -1,12 +1,9 @@
-import { CircleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ChevronDown, CircleAlert } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import type { DashboardIssue } from '../../../../shared/dashboard';
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 
 const messages: Record<DashboardIssue, string> = {
 	network: 'Server není dostupný. Zkontrolujte připojení k místní síti.',
@@ -20,9 +17,11 @@ const messages: Record<DashboardIssue, string> = {
 
 export function DataIssue({
 	issue,
+	section,
 	stale = false,
 }: {
 	issue: DashboardIssue;
+	section?: string;
 	stale?: boolean;
 }) {
 	return (
@@ -35,6 +34,7 @@ export function DataIssue({
 				aria-hidden="true"
 			/>
 			<p>
+				{section && <strong>{section} · </strong>}
 				{messages[issue]}
 				{stale && ' Zobrazená data pocházejí z posledního úspěšného načtení.'}
 			</p>
@@ -45,26 +45,104 @@ export function DataIssue({
 export function Panel({
 	title,
 	description,
+	caption,
+	actions,
+	collapsible,
+	notice,
 	children,
 	className = '',
 }: {
 	title: string;
 	description?: string;
+	caption?: ReactNode;
+	actions?: ReactNode;
+	collapsible?: boolean;
+	notice?: ReactNode;
 	children: ReactNode;
 	className?: string;
 }) {
+	const id = useId();
+	const [open, setOpen] = useState(true);
 	return (
-		<Card className={'gap-5 shadow-none ' + className}>
-			<CardHeader>
-				<h2 className="text-sm font-semibold">{title}</h2>
-				{description && (
-					<CardDescription className="text-xs leading-5">
-						{description}
-					</CardDescription>
+		<Card
+			className={cn(
+				'min-w-0 gap-4 rounded-2xl border-border/70 p-5',
+				className,
+			)}
+		>
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div>
+					<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+						<h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+						{caption && (
+							<span className="text-xs text-muted-foreground">{caption}</span>
+						)}
+					</div>
+					{description && (
+						<p className="mt-1 text-xs text-muted-foreground">{description}</p>
+					)}
+				</div>
+				{(actions || collapsible) && (
+					<div className="flex items-center gap-2">
+						{actions}
+						{collapsible && (
+							<Button
+								variant="ghost"
+								size="sm"
+								className="text-xs text-muted-foreground"
+								aria-controls={id}
+								aria-expanded={open}
+								onClick={() => setOpen(!open)}
+							>
+								{open ? 'Skrýt' : 'Zobrazit'}
+								<span className="sr-only"> {title}</span>
+								<ChevronDown
+									className={open ? 'rotate-180' : ''}
+									aria-hidden="true"
+								/>
+							</Button>
+						)}
+					</div>
 				)}
-			</CardHeader>
-			<CardContent>{children}</CardContent>
+			</div>
+			{notice}
+			<div id={id} hidden={!open} className="min-w-0 empty:hidden">
+				{children}
+			</div>
 		</Card>
+	);
+}
+
+export function Segments<T extends string>({
+	label,
+	options,
+	value,
+	onChange,
+}: {
+	label: string;
+	options: readonly { value: T; label: string; title?: string }[];
+	value: T;
+	onChange: (value: T) => void;
+}) {
+	return (
+		<div
+			role="group"
+			aria-label={label}
+			className="inline-flex gap-1 rounded-lg bg-muted p-1"
+		>
+			{options.map((option) => (
+				<button
+					key={option.value}
+					type="button"
+					aria-pressed={option.value === value}
+					title={option.title}
+					className="rounded-md px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-primary aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm"
+					onClick={() => onChange(option.value)}
+				>
+					{option.label}
+				</button>
+			))}
+		</div>
 	);
 }
 

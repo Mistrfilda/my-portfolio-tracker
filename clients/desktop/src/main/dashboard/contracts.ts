@@ -1,7 +1,11 @@
 import type {
+	CompanyDividend,
+	DashboardHistory,
 	DashboardSummary,
 	DividendYear,
 	ExchangeRate,
+	HistoryRange,
+	PerformancePeriod,
 	PortfolioDividend,
 	PortfolioGoal,
 	StockMover,
@@ -21,12 +25,15 @@ import {
 	timestamp,
 } from '../api/contracts';
 
+function integer(value: unknown, min: number, max: number): number {
+	const n = number(value);
+	return Number.isInteger(n) && n >= min && n <= max ? n : invalid();
+}
+
 function dividendYear(value: unknown): DividendYear {
 	const data = object(value);
-	const year = number(data.year);
-	if (!Number.isInteger(year) || year < 1000 || year > 9999) return invalid();
 	return {
-		year,
+		year: integer(data.year, 1000, 9999),
 		grossAmount: number(data.grossAmount),
 		netAmount: number(data.netAmount),
 	};
@@ -104,6 +111,87 @@ export function parseSummary(value: unknown): DashboardSummary {
 			worst: list(movers.worst, mover, 4),
 		},
 	};
+}
+
+function historyRange(value: unknown): HistoryRange {
+	const data = object(value);
+	const label = string(data.label);
+	if (!['1T', '1M', '6M', '1R', '3R', 'Vše'].includes(label)) return invalid();
+	const points = list(
+		data.points,
+		(value) => {
+			const point = object(value);
+			return {
+				date: date(point.date),
+				currentValue: number(point.currentValue),
+				investedAmount: number(point.investedAmount),
+			};
+		},
+		1200,
+	);
+	if (
+		points.length < 2 ||
+		points.some(
+			(point, index) => index > 0 && point.date < points[index - 1]!.date,
+		)
+	)
+		return invalid();
+	return {
+		label: label as HistoryRange['label'],
+		timeWeightedReturnPercent: nullable(data.timeWeightedReturnPercent, number),
+		points,
+	};
+}
+
+function period(value: unknown): PerformancePeriod {
+	const data = object(value);
+	return {
+		year: integer(data.year, 1000, 9999),
+		month: nullable(data.month, (month) => integer(month, 1, 12)),
+		currentValue: number(data.currentValue),
+		investedAmount: number(data.investedAmount),
+		profitIncludingIncome: number(data.profitIncludingIncome),
+		realizedProfit: number(data.realizedProfit),
+		netDividends: number(data.netDividends),
+		timeWeightedReturnPercent: number(data.timeWeightedReturnPercent),
+	};
+}
+
+export function parseHistory(value: unknown): DashboardHistory {
+	const data = object(value);
+	const ranges = list(data.ranges, historyRange, 6);
+	const periods = list(data.periods, period, 1300);
+	if (
+		new Set(ranges.map((range) => range.label)).size !== ranges.length ||
+		new Set(periods.map((row) => row.year + '-' + row.month)).size !==
+			periods.length
+	)
+		return invalid();
+	return {
+		yearReturnPercent: nullable(data.yearReturnPercent, number),
+		monthReturnPercent: nullable(data.monthReturnPercent, number),
+		ranges,
+		periods,
+	};
+}
+
+export function parseCompanyDividends(value: unknown): CompanyDividend[] {
+	return list(
+		object(value).items,
+		(value) => {
+			const data = object(value);
+			return {
+				id: string(data.id),
+				stock: stock(data.stock),
+				exDate: date(data.exDate),
+				paymentDate: nullable(data.paymentDate, date),
+				currency: currency(data.currency),
+				grossAmountPerShare: number(data.grossAmountPerShare),
+				netAmountPerShare: number(data.netAmountPerShare),
+			};
+		},
+		8,
+	);
 }
 
 export function parseDividends(value: unknown): PortfolioDividend[] {

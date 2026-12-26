@@ -63,6 +63,40 @@ export interface PortfolioDividend {
 	reinvested: boolean;
 }
 
+export interface CompanyDividend {
+	id: string;
+	stock: StockReference;
+	exDate: string;
+	paymentDate: string | null;
+	currency: Currency;
+	grossAmountPerShare: number;
+	netAmountPerShare: number;
+}
+
+export interface HistoryRange {
+	label: '1T' | '1M' | '6M' | '1R' | '3R' | 'Vše';
+	timeWeightedReturnPercent: number | null;
+	points: { date: string; currentValue: number; investedAmount: number }[];
+}
+
+export interface PerformancePeriod {
+	year: number;
+	month: number | null;
+	currentValue: number;
+	investedAmount: number;
+	profitIncludingIncome: number;
+	realizedProfit: number;
+	netDividends: number;
+	timeWeightedReturnPercent: number;
+}
+
+export interface DashboardHistory {
+	yearReturnPercent: number | null;
+	monthReturnPercent: number | null;
+	ranges: HistoryRange[];
+	periods: PerformancePeriod[];
+}
+
 export interface ExchangeRate {
 	fromCurrency: Currency;
 	toCurrency: Currency;
@@ -104,7 +138,9 @@ export type DashboardResult<T> =
 
 export interface DashboardSnapshot {
 	summary: DashboardResult<DashboardSummary>;
+	history: DashboardResult<DashboardHistory>;
 	dividends: DashboardResult<PortfolioDividend[]>;
+	lastYear: DashboardResult<CompanyDividend[]>;
 	rates: DashboardResult<ExchangeRate[]>;
 	goals: DashboardResult<PortfolioGoal[]>;
 }
