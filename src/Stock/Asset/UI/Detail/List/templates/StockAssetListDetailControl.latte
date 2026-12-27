@@ -1,175 +1,94 @@
-
 {templateType App\Stock\Asset\UI\Detail\List\StockAssetListDetailControlTemplate}
 
-{foreach $stockAssetsPositionDTOs as $stockPositionDTO}
-    {var $lastDaysDividendDetailDTO = $lastDaysDividendDetailDTOs[$stockPositionDTO->getStockAsset()->getId()->toString()]}
-    <div class="mt-6 bg-white shadow-sm rounded-lg border border-gray-200 overflow-hidden" id="{$stockPositionDTO->getHtmlTarget()}">
-        {* Hlavička s názvem akcie *}
-        <div class="px-5 py-4 bg-gray-50 border-b border-gray-200">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                    <h2 class="text-lg font-semibold text-gray-900">
-                        {$stockPositionDTO->getStockAsset()->getName()}
-                    </h2>
-                    <div class="mt-1 flex items-center gap-3">
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-sm font-medium bg-blue-100 text-blue-800">
-                            {$stockPositionDTO->getStockAsset()->getAssetCurrentPrice()|assetPriceFormat}
-                        </span>
-                        <span class="text-xs text-gray-500">
-                            Aktualizováno {$stockPositionDTO->getStockAsset()->getPriceDownloadedAt()|datetimeFormat}
-                        </span>
-                    </div>
-                </div>
-                <a href="{plink StockAssetDetail:detail, 'id' => $stockPositionDTO->getStockAsset()->getId()->toString()}"
-                   class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors ring-1 ring-inset ring-blue-700/10">
-                    Detail
-                </a>
-            </div>
-        </div>
+{var $closed = $assetDetailControlEnum === App\Stock\Asset\UI\Detail\List\StockAssetListDetailControlEnum::CLOSED_POSITIONS}
+{foreach $summaries as $summary}
+	{var $holding = $summary->holding}
+	{var $asset = $holding->getStockAsset()}
+	{var $currency = $asset->getCurrency()}
+	{var $target = $holding->getHtmlTarget()}
+	{var $weight = $totalInvestedAmountInCzk > 0 ? ($holding->getCurrentPriceInCzk()->getPrice()|ruleOfThree:$totalInvestedAmountInCzk) : 0.0}
+	<article id="{$target}" aria-labelledby="name-{$target}" x-data="{ purchasesOpen: true }"
+		class="@container mt-6 scroll-mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 shadow-sm">
+		<div class="flex flex-wrap items-center justify-between gap-2 bg-gray-50 px-3 py-2.5 @lg:px-4">
+			<div class="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 @2xl:w-auto">
+				<h2 id="name-{$target}" class="text-base font-semibold tracking-tight @lg:text-lg">{$asset->getName()}</h2>
+				<span class="rounded-md bg-blue-100 px-2.5 py-0.5 text-sm font-semibold text-blue-800">
+					{$asset->getAssetCurrentPrice()|assetPriceFormat}
+				</span>
+				<span class="text-xs text-gray-500">Aktualizováno {$asset->getPriceDownloadedAt()|datetimeFormat}</span>
+			</div>
+			<div class="flex w-full items-center gap-2 text-[13px] font-semibold text-blue-700 @2xl:w-auto">
+				<button type="button" class="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 whitespace-nowrap hover:bg-blue-100"
+					aria-controls="orders-{$target}" x-bind:aria-expanded="purchasesOpen" x-on:click="purchasesOpen = !purchasesOpen">
+					<span x-text="purchasesOpen ? 'Skrýt nákupy' : 'Zobrazit nákupy'">Skrýt nákupy</span>
+					<span x-bind:class="{ 'rotate-180': purchasesOpen }">{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4']}</span>
+				</button>
+				<a href="{plink StockAssetDetail:detail, id: $asset->getId()->toString()}" class="rounded-lg px-3 py-2 hover:bg-blue-100">Detail</a>
+			</div>
+		</div>
 
-        {* Tabulka pozic - responzivní *}
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
-                <tr>
-                    <th scope="col" class="py-3 pl-5 pr-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Pozice založena dne
-                    </th>
-                    <th scope="col" class="hidden sm:table-cell py-3 px-3 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Počet kusů
-                    </th>
-                    <th scope="col" class="hidden sm:table-cell py-3 px-3 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Nákupní cena
-                    </th>
-                    {if $assetDetailControlEnum === App\Stock\Asset\UI\Detail\List\StockAssetListDetailControlEnum::CLOSED_POSITIONS}
-                        <th scope="col" class="hidden sm:table-cell py-3 px-3 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                            Prodejní cena
-                        </th>
-                    {/if}
-                    <th scope="col" class="py-3 pl-3 pr-5 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                        Aktuální / Zisk
-                    </th>
-                </tr>
-                </thead>
-                <tbody class="bg-white divide-y divide-gray-100">
-                {foreach $stockPositionDTO->getPositions() as $position}
-                    <tr class="hover:bg-gray-50 transition-colors">
-                        <td class="py-3 pl-5 pr-3 text-sm">
-                            <div class="font-medium text-gray-900">
-                                {$position->getStockPosition()->getOrderDate()|datetimeFormat:App\Utils\Datetime\DatetimeConst::SYSTEM_DATE_FORMAT}
-                            </div>
-                            <div class="mt-0.5 text-xs text-gray-500 sm:hidden">
-                                {$position->getStockPosition()->getOrderPiecesCount()} ks × {$position->getStockPosition()->getPricePerPiece()|assetPriceFormat}
-                            </div>
-                        </td>
-                        <td class="hidden sm:table-cell py-3 px-3 text-right text-sm text-gray-700">
-                            {$position->getStockPosition()->getOrderPiecesCount()}
-                        </td>
-                        <td class="hidden sm:table-cell py-3 px-3 text-right text-sm text-gray-700">
-                            {$position->getStockPosition()->getPricePerPiece()|assetPriceFormat}
-                        </td>
-                        {if $assetDetailControlEnum === App\Stock\Asset\UI\Detail\List\StockAssetListDetailControlEnum::CLOSED_POSITIONS}
-                            <td class="hidden sm:table-cell py-3 px-3 text-right text-sm text-gray-700">
-                                {$position->getStockPosition()->getStockClosedPosition()?->getPricePerPiece()|assetPriceFormat}
-                            </td>
-                        {/if}
-                        <td class="py-3 pl-3 pr-5 text-right text-sm">
-                            <div class="font-medium text-gray-900 mb-1">
-                                {$position->getStockPosition()->getCurrentTotalAmount()|assetPriceFormat}
-                            </div>
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-{$position->getPriceDiff()->getTrend()->getTailwindColor()}-100 text-{$position->getPriceDiff()->getTrend()->getTailwindColor()}-800 ring-1 ring-inset ring-{$position->getPriceDiff()->getTrend()->getTailwindColor()}-600/20">
-                                {renderSvg $position->getPriceDiff()->getTrend()->getSvgIcon()->value, ['class' => 'h-3 w-3']}
-                                {$position->getPriceDiff()->getPriceDifference()|currency:$position->getPriceDiff()->getCurrencyEnum()}
-                            </span>
-                        </td>
-                    </tr>
-                {/foreach}
-                </tbody>
-            </table>
-        </div>
+		<div id="orders-{$target}" x-show="purchasesOpen" class="overflow-x-auto border-t border-gray-200">
+			<table class="w-full text-right text-xs leading-4 whitespace-nowrap tabular-nums @max-[315px]:text-[11px] @lg:text-[13px] @5xl:text-sm @5xl:leading-4
+				[&_td]:px-0.5 [&_th]:px-0.5 @min-[405px]:[&_td]:px-1 @min-[405px]:[&_th]:px-1 @lg:[&_td]:px-2 @lg:[&_th]:px-2">
+				<caption class="sr-only">Nákupy {$asset->getName()} v {$currency->format()}</caption>
+				<thead class="border-b border-gray-200 bg-gray-50 text-[11px] text-gray-700 @lg:text-xs">
+					<tr class="h-8 [&>th]:font-semibold">
+						<th scope="col" class="border-r border-gray-100 text-left"><span class="pl-0.5 @lg:pl-2">Datum<span class="hidden @lg:inline"> nákupu</span></span></th>
+						<th scope="col">Ks</th>
+						<th scope="col" class="hidden w-1/10 @min-[840px]:table-cell" title="Podíl nákupu na počtu držených akcií">Podíl v pozici</th>
+						<th scope="col">Cena / ks</th>
+						<th scope="col" n:if="$closed">Prodej / ks</th>
+						<th scope="col" class="hidden @min-[700px]:table-cell">Investováno</th>
+						<th scope="col">Hodnota<span class="hidden @lg:inline"> dnes</span></th>
+						<th scope="col" class="hidden border-l border-gray-200 bg-blue-50/60 @min-[355px]:table-cell">Změna</th>
+						<th scope="col" class="bg-blue-50/60"><span class="pr-0.5 @lg:pr-2">Zisk<span class="hidden @lg:inline"> / ztráta</span></span></th>
+					</tr>
+				</thead>
+				<tbody class="divide-y divide-gray-100">
+					{foreach $holding->getPositions() as $row}
+						{var $order = $row->getStockPosition()}
+						{var $cost = $order->getTotalInvestedAmount()}
+						{var $gain = $row->getPriceDiff()}
+						{var $difference = $gain->getPriceDifference()}
+						{var $share = $holding->getPiecesCount() > 0 ? ($order->getOrderPiecesCount()|ruleOfThree:$holding->getPiecesCount()) : 0}
+						<tr class="h-8 hover:bg-blue-50/60 @lg:h-[30px]">
+							<td class="border-r border-gray-100 text-left font-semibold">
+								<span class="hidden pl-1 @min-[405px]:inline @lg:pl-2">{$order->getOrderDate()|datetimeFormat:App\Utils\Datetime\DatetimeConst::SYSTEM_DATE_FORMAT}</span>
+								<time class="pl-0.5 tracking-tight @min-[405px]:hidden" datetime="{$order->getOrderDate()|datetimeFormat:'Y-m-d'}">{$order->getOrderDate()|datetimeFormat:'d.m.y'}</time>
+							</td>
+							<td>{$order->getOrderPiecesCount()}</td>
+							<td class="hidden @min-[840px]:table-cell">
+								{$share|percentage}
+								<div class="mt-px ml-auto h-0.5 max-w-20 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
+									<div class="h-full bg-blue-500" n:attr="style: 'width: ' . $share . '%'"></div>
+								</div>
+							</td>
+							<td>{include amount, $order->getPricePerPiece()->getPrice(), $currency}</td>
+							<td n:if="$closed">{$order->getStockClosedPosition()?->getPricePerPiece()|assetPriceFormat}</td>
+							<td class="hidden @min-[700px]:table-cell">{$cost|assetPriceFormat}</td>
+							<td class="font-semibold">{include amount, $order->getCurrentTotalAmount()->getPrice(), $currency}</td>
+							<td class="hidden border-l border-gray-200 @min-[355px]:table-cell">
+								<span n:if="$cost->getPrice() > 0"
+									n:class="'inline-flex items-center gap-0.5 rounded-md px-1 align-middle text-[11px] font-semibold @lg:px-1.5 @lg:text-xs',
+										$difference > 0 ? 'bg-emerald-50 text-emerald-700', $difference < 0 ? 'bg-red-50 text-red-700', $difference == 0 ? 'bg-gray-100 text-gray-700'">
+									{renderSvg $gain->getTrend()->getSvgIcon()->value, ['class' => 'hidden size-3 @lg:block']}
+									{$gain->getPercentageDifference()|percentage}
+								</span>
+								<span n:if="$cost->getPrice() <= 0">—</span>
+							</td>
+							<td n:class="'font-semibold', $difference > 0 ? 'text-emerald-700', $difference < 0 ? 'text-red-700'">
+								<span class="pr-0.5 @lg:pr-2">{include amount, $difference, $gain->getCurrencyEnum(), true}</span>
+							</td>
+						</tr>
+					{/foreach}
+				</tbody>
+			</table>
+		</div>
 
-        <div class="px-5 py-5 bg-gray-50 border-t border-gray-200">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-                <div class="bg-white rounded-lg border border-gray-200 p-3">
-                    <div class="text-xs font-medium text-gray-500 mb-1">Počet akcií</div>
-                    <div class="text-xl font-bold text-gray-900">{$stockPositionDTO->getPiecesCount()}</div>
-                </div>
-
-                <div class="bg-white rounded-lg border border-gray-200 p-3">
-                    <div class="text-xs font-medium text-gray-500 mb-1">Investováno</div>
-                    <div class="text-xl font-bold text-gray-900">{$stockPositionDTO->getTotalInvestedAmount()|summaryPriceFormat}</div>
-                </div>
-
-                <div class="bg-white rounded-lg border border-gray-200 p-3">
-                    <div class="text-xs font-medium text-gray-500 mb-1">Aktuální hodnota</div>
-                    <div class="text-xl font-bold text-gray-900">{$stockPositionDTO->getCurrentAmount()|summaryPriceFormat}</div>
-                </div>
-
-                <div class="bg-white rounded-lg border border-gray-200 p-3">
-                    <div class="text-xs font-medium text-gray-500 mb-1">Hodnota (CZK)</div>
-                    <div class="text-xl font-bold text-gray-900">{$stockPositionDTO->getCurrentPriceInCzk()|summaryPriceFormat}</div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div class="bg-white rounded-lg border-2 border-blue-200 p-4">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="text-xs font-medium text-gray-500 uppercase tracking-wider">Dividendový výnos 365 dní / aktuální cena</div>
-                    </div>
-                    <div class="text-2xl font-bold text-blue-700 mb-2">
-                        {if $lastDaysDividendDetailDTO->getDividendsSummaryPriceWithTax()->getPrice() !== 0.0}
-                        {$lastDaysDividendDetailDTO->getDividendsSummaryPriceWithTax()->getPrice()|ruleOfThree:$stockPositionDTO->getStockAsset()->getAssetCurrentPrice()->getPrice()|percentage}
-                        {else}
-                            0%
-                        {/if}
-                    </div>
-                    <div class="text-sm text-blue-700">
-                        Dividenda: {$lastDaysDividendDetailDTO->getDividendsSummaryPriceWithTax()|summaryPriceFormat}
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-lg border-2 border-green-200 p-4">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="text-xs font-medium text-gray-500 uppercase tracking-wider">Dividendový výnos 365 dní / nákupní cena</div>
-                    </div>
-                    <div class="text-2xl font-bold text-green-700 mb-2">
-                        {if $stockPositionDTO->getAveragePurchasePrice() !== 0.0}
-                            {$lastDaysDividendDetailDTO->getDividendsSummaryPriceWithTax()->getPrice()|ruleOfThree:$stockPositionDTO->getAveragePurchasePrice()|percentage}
-                        {else}
-                            0%
-                        {/if}
-                    </div>
-                    <div class="text-sm text-green-700">
-                        Dividenda: {$lastDaysDividendDetailDTO->getDividendsSummaryPriceWithTax()|summaryPriceFormat}
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-lg border-2 border-{$stockPositionDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor()}-200 p-4">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="text-xs font-medium text-gray-500 uppercase tracking-wider">Zisk/ztráta</div>
-                        {renderSvg $stockPositionDTO->getCurrentPriceDiff()->getTrend()->getSvgIcon()->value, ['class' => 'h-5 w-5 text-' . $stockPositionDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor() . '-600']}
-                    </div>
-                    <div class="text-2xl font-bold text-{$stockPositionDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor()}-700 mb-2">
-                        {$stockPositionDTO->getCurrentPriceDiff()->getPriceDifference()|currency:$stockPositionDTO->getCurrentPriceDiff()->getCurrencyEnum()}
-                    </div>
-                    <div class="text-sm text-{$stockPositionDTO->getCurrentPriceDiffInBrokerCurrency()->getTrend()->getTailwindColor()}-700">
-                        Měna brokera: {$stockPositionDTO->getCurrentPriceDiffInBrokerCurrency()->getPriceDifference()|currency:$stockPositionDTO->getCurrentPriceDiffInBrokerCurrency()->getCurrencyEnum()}
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-lg border-2 border-{$stockPositionDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor()}-200 p-4">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="text-xs font-medium text-gray-500 uppercase tracking-wider">Rozdíl v %</div>
-                        {renderSvg $stockPositionDTO->getCurrentPriceDiff()->getTrend()->getSvgIcon()->value, ['class' => 'h-5 w-5 text-' . $stockPositionDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor() . '-600']}
-                    </div>
-                    <div class="text-2xl font-bold text-{$stockPositionDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor()}-700 mb-2">
-                        {$stockPositionDTO->getCurrentPriceDiff()->getPercentageDifference()|percentage}
-                    </div>
-                    <div class="text-sm text-{$stockPositionDTO->getCurrentPriceDiffInBrokerCurrency()->getTrend()->getTailwindColor()}-700">
-                        Měna brokera: {$stockPositionDTO->getCurrentPriceDiffInBrokerCurrency()->getPercentageDifference()|percentage}
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+		{include 'stockPositionSummary.latte', summary: $summary, weight: $weight}
+	</article>
 {/foreach}
+
+{define amount, float $price, App\Currency\CurrencyEnum $currency, bool $signed = false}
+	{if $signed && $price > 0}+{/if}<span class="hidden @min-[640px]:inline">{$price|currency:$currency}</span><span class="@min-[640px]:hidden">{$price|number:2, '.', ' '}</span>
+{/define}

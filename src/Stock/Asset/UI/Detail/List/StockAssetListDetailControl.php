@@ -4,7 +4,6 @@ declare(strict_types = 1);
 
 namespace App\Stock\Asset\UI\Detail\List;
 
-use App\Stock\Asset\StockAssetDetailDTO;
 use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Dividend\UI\Detail\StockDividendDetailControl;
 use App\Stock\Dividend\UI\StockAssetDividendDetailService;
@@ -42,8 +41,7 @@ class StockAssetListDetailControl extends BaseControl
 			)
 			: $this->stockAssetRepository->findByIds($this->stockAssetIds);
 
-		$stockAssetsPositionDTOs = [];
-		$lastDaysDividendDetailDTOs = [];
+		$summaries = [];
 		$totalInvestedAmountInCzk = 0;
 		$lastDaysDividendFrom = $this->datetimeFactory->createNow()->deductDaysFromDatetime(
 			StockDividendDetailControl::DAYS_SINCE,
@@ -58,31 +56,19 @@ class StockAssetListDetailControl extends BaseControl
 				continue;
 			}
 
-			$stockAssetsPositionDTOs[] = $detailDTO;
-			$lastDaysDividendDetailDTOs[$asset->getId()->toString()] = $this->stockAssetDividendDetailService->getMarketDetailDTOFromDate(
+			$dividends = $this->stockAssetDividendDetailService->getMarketDetailDTOFromDate(
 				$asset,
 				$lastDaysDividendFrom,
 			);
+			$summaries[] = new StockPositionSummary($detailDTO, $dividends->getDividendsSummaryPriceWithTax());
 			$totalInvestedAmountInCzk += $detailDTO->getCurrentPriceInCzk()->getPrice();
 		}
 
 		$template = $this->createTemplate(StockAssetListDetailControlTemplate::class);
 		assert($template instanceof StockAssetListDetailControlTemplate);
-		$template->stockAssetsPositionDTOs = $stockAssetsPositionDTOs;
-
-		$sortedStockAssetsPositionsDTOs = $stockAssetsPositionDTOs;
-		usort($sortedStockAssetsPositionsDTOs, static function (StockAssetDetailDTO $a, StockAssetDetailDTO $b): int {
-			if ($a->getCurrentPriceInCzk()->getPrice() > $b->getCurrentPriceInCzk()->getPrice()) {
-				return -1;
-			}
-
-			return 1;
-		});
-
+		$template->summaries = $summaries;
 		$template->assetDetailControlEnum = $this->assetDetailControlEnum;
-		$template->lastDaysDividendDetailDTOs = $lastDaysDividendDetailDTOs;
 		$template->totalInvestedAmountInCzk = $totalInvestedAmountInCzk;
-		$template->sortedStockAssetsPositionsDTOs = $sortedStockAssetsPositionsDTOs;
 		$template->setFile(__DIR__ . '/templates/StockAssetListDetailControl.latte');
 		$template->render();
 	}
