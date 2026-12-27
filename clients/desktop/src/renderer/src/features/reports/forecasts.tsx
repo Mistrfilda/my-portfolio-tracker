@@ -1,5 +1,13 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import { CalendarClock, CalendarDays, Coins } from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+	CalendarClock,
+	CalendarDays,
+	Coins,
+	PencilLine,
+	Plus,
+	RefreshCw,
+	Star,
+} from 'lucide-react';
 import type {
 	DividendScenario,
 	ForecastAmount,
@@ -8,6 +16,8 @@ import type {
 	ForecastTotals,
 } from '../../../../shared/insights';
 import type { Currency } from '../../../../shared/dashboard';
+import type { PlanningReceipt } from '../../../../shared/portfolio';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { dateTime, money, months } from '../dashboard/format';
 import { DataIssue, Empty, Panel } from '../dashboard/section';
@@ -15,6 +25,7 @@ import { Metric } from '../dashboard/totals';
 import { ReportLayout, ReportSearch } from './report-layout';
 import { useResource } from './use-report';
 import { matches } from '../research/format';
+import { ForecastDialog, type ForecastAction } from './forecast-dialog';
 
 const load = () => window.desktop!.reports.forecasts();
 const states = {
@@ -53,6 +64,14 @@ export function Forecasts({
 	const report = useResource(load);
 	const data = report.view?.data;
 	const [selected, setSelected] = useState('');
+	const [action, setAction] = useState<ForecastAction | null>(null);
+	const [notice, setNotice] = useState<{
+		message: string;
+		queued: boolean | null;
+		before: Map<string, string | null>;
+		checks: number;
+	} | null>(null);
+	const currentYear = new Date().getFullYear();
 	const scenarios = (data?.items ?? [])
 		.slice()
 		.sort(
@@ -63,44 +82,166 @@ export function Forecasts({
 		);
 	const active =
 		scenarios.find((item) => item.id === selected) ??
-		scenarios.find(
-			(item) => item.year === (year ?? new Date().getFullYear()),
-		) ??
+		scenarios.find((item) => item.year === (year ?? currentYear)) ??
 		scenarios[0];
 	const detail = useForecast(active?.id);
 	const snapshot = detail.view?.data;
 	const scenario = snapshot?.scenario ?? active;
+	const loading = report.loading || detail.loading;
+	const disabled = loading || !!report.view?.issue;
+	const activeYears = scenarios.filter((item) => item.year >= currentYear);
+	const pending = (item: DividendScenario) =>
+		item.state !== 'finished' ||
+		(notice?.queued && notice.before.get(item.id) === item.calculatedAt);
+	const waiting =
+		notice?.queued &&
+		[...notice.before.keys()].some((id) => {
+			const item = scenarios.find((entry) => entry.id === id);
+			return !item || pending(item);
+		});
+
+	function refresh() {
+		report.refresh();
+		detail.refresh();
+	}
+
+	function saved({ id, queued }: PlanningReceipt) {
+		if (!action) return;
+		const changed =
+			action.type === 'create' ||
+			action.type === 'edit' ||
+			action.type === 'estimate';
+		const before = new Map<string, string | null>();
+		if (id) {
+			setSelected(id);
+			before.set(id, scenario?.id === id ? scenario.calculatedAt : null);
+		} else {
+			for (const item of activeYears) before.set(item.id, item.calculatedAt);
+		}
+		setNotice({
+			queued,
+			before,
+			checks: 0,
+			message:
+				queued === null
+					? 'Výchozí scénář byl nastaven.'
+					: (changed ? 'Změny byly uloženy. ' : '') +
+						(queued
+							? 'Přepočet byl zařazen do fronty.'
+							: 'Zařazení do fronty se nepodařilo potvrdit. Zkuste přepočet znovu.'),
+		});
+		setAction(null);
+		refresh();
+	}
+
+	// Poll only after our own submission, with a bound for an unavailable worker.
+	useEffect(() => {
+		if (
+			!waiting ||
+			!notice ||
+			notice.checks >= 6 ||
+			disabled ||
+			action ||
+			detail.view?.issue
+		)
+			return;
+		const timer = window.setTimeout(() => {
+			setNotice({ ...notice, checks: notice.checks + 1 });
+			report.refresh();
+			detail.refresh();
+		}, 3000);
+		return () => window.clearTimeout(timer);
+	}, [waiting, notice, disabled, action, report, detail]);
+
 	return (
 		<ReportLayout
 			title="Dividendové centrum"
 			{...report}
-			loading={report.loading || detail.loading}
-			refresh={() => {
-				report.refresh();
-				detail.refresh();
-			}}
+			loading={loading}
+			refresh={refresh}
 			controls={
 				<>
 					{tabs}
-					{active && (
-						<label className="flex items-center gap-2 text-sm">
-							Scénář
-							<select
-								className="max-w-96 rounded-lg border bg-card px-3 py-2 font-medium"
-								value={active.id}
-								onChange={(event) => setSelected(event.target.value)}
-							>
-								{scenarios.map((item) => (
-									<option key={item.id} value={item.id}>
-										{scenarioLabel(item)}
-									</option>
-								))}
-							</select>
-						</label>
+					{data && (
+						<Button
+							disabled={disabled}
+							onClick={() =>
+								setAction({ type: 'create', year: year ?? currentYear })
+							}
+						>
+							<Plus aria-hidden="true" /> Nový scénář
+						</Button>
 					)}
 				</>
 			}
 		>
+			{action && (
+				<ForecastDialog
+					action={action}
+					onClose={() => setAction(null)}
+					onSaved={saved}
+					refresh={refresh}
+				/>
+			)}
+			{active && (
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<label className="flex min-w-0 items-center gap-2 text-sm">
+						Scénář
+						<select
+							className="min-w-0 max-w-96 rounded-lg border bg-card px-3 py-2 font-medium"
+							value={active.id}
+							onChange={(event) => {
+								setSelected(event.target.value);
+								setNotice(null);
+							}}
+						>
+							{scenarios.map((item) => (
+								<option key={item.id} value={item.id}>
+									{scenarioLabel(item)}
+								</option>
+							))}
+						</select>
+					</label>
+					<div className="flex flex-wrap gap-2">
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={disabled}
+							onClick={() =>
+								setAction({ type: 'recalculate', scenario: active })
+							}
+						>
+							<RefreshCw aria-hidden="true" /> Přepočítat
+						</Button>
+						{activeYears.length > 0 && (
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={disabled}
+								onClick={() => setAction({ type: 'all' })}
+							>
+								Přepočítat všechny
+							</Button>
+						)}
+					</div>
+				</div>
+			)}
+			{notice && (
+				<p
+					role={notice.queued === false ? 'alert' : 'status'}
+					className={cn(
+						'text-sm font-medium',
+						notice.queued === false ? 'text-warning' : 'text-positive',
+					)}
+				>
+					{notice.queued && !waiting && !loading
+						? 'Přepočet byl dokončen.'
+						: notice.message}
+					{waiting &&
+						notice.checks >= 6 &&
+						' Výsledek můžete načíst tlačítkem Obnovit.'}
+				</p>
+			)}
 			{data && !active && (
 				<Empty>Zatím nemáte uloženou žádnou predikci dividend.</Empty>
 			)}
@@ -109,24 +250,68 @@ export function Forecasts({
 			)}
 			{scenario && (
 				<div className="flex items-center justify-between gap-3 flex-wrap">
-					<h2 className="text-base font-semibold">
-						{scenario.trend} · {scenario.year}
-						{scenario.isDefault && (
-							<span className="ml-2 rounded-md bg-primary/10 px-2 py-1 text-xs text-primary">
-								Výchozí
-							</span>
+					<div>
+						<h2 className="text-base font-semibold">
+							{scenario.trend} · {scenario.year}
+							{scenario.isDefault && (
+								<span className="ml-2 rounded-md bg-primary/10 px-2 py-1 text-xs text-primary">
+									Výchozí
+								</span>
+							)}
+						</h2>
+						<p
+							className={cn(
+								'text-xs',
+								pending(scenario) ? 'text-warning' : 'text-muted-foreground',
+							)}
+						>
+							{pending(scenario) && scenario.calculatedAt
+								? 'Čeká na přepočet · Zobrazené částky jsou z ' +
+									dateTime(scenario.calculatedAt)
+								: states[scenario.state] +
+									(scenario.calculatedAt
+										? ' · ' + dateTime(scenario.calculatedAt)
+										: '')}
+						</p>
+					</div>
+					<div className="flex flex-wrap gap-1">
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={disabled}
+							onClick={() => setAction({ type: 'edit', scenario })}
+						>
+							<PencilLine aria-hidden="true" /> Upravit trend
+						</Button>
+						{!scenario.isDefault && (
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={disabled}
+								onClick={() => setAction({ type: 'default', scenario })}
+							>
+								<Star aria-hidden="true" /> Nastavit jako výchozí
+							</Button>
 						)}
-					</h2>
-					<p className="text-xs text-muted-foreground">
-						{states[scenario.state]}
-						{scenario.calculatedAt &&
-							' · Poslední výpočet ' + dateTime(scenario.calculatedAt)}
-					</p>
+					</div>
 				</div>
 			)}
 			{snapshot &&
 				(snapshot.records.length ? (
-					<Scenario key={snapshot.scenario.id} detail={snapshot} />
+					<Scenario
+						key={snapshot.scenario.id}
+						detail={snapshot}
+						edit={
+							disabled || detail.view?.issue
+								? null
+								: (row) =>
+										setAction({
+											type: 'estimate',
+											scenario: snapshot.scenario,
+											row,
+										})
+						}
+					/>
 				) : (
 					<Empty>Pro tento scénář zatím nejsou vypočtené dividendy.</Empty>
 				))}
@@ -134,7 +319,15 @@ export function Forecasts({
 	);
 }
 
-function Scenario({ detail }: { detail: ForecastDetail }) {
+type EditEstimate = ((row: ForecastStock) => void) | null;
+
+function Scenario({
+	detail,
+	edit,
+}: {
+	detail: ForecastDetail;
+	edit: EditEstimate;
+}) {
 	const { totalCzk, byCurrency, records } = detail;
 	const [search, setSearch] = useState('');
 	const rows = records
@@ -167,7 +360,7 @@ function Scenario({ detail }: { detail: ForecastDetail }) {
 			<Panel
 				title="Podle společností"
 				caption={rows.length + ' / ' + records.length}
-				description="Rozbalením řádku zobrazíte měsíce výplat a výpočet na akcii."
+				description="Rozbalte řádek pro detail výplat a úpravu vlastního odhadu na akcii."
 				actions={<ReportSearch value={search} onChange={setSearch} />}
 			>
 				{rows.length === 0 ? (
@@ -177,7 +370,7 @@ function Scenario({ detail }: { detail: ForecastDetail }) {
 						<div className="min-w-[590px]">
 							<TotalsHeader label="Společnost" />
 							{rows.map((row) => (
-								<Company key={row.stock.id} row={row} />
+								<Company key={row.recordId} row={row} edit={edit} />
 							))}
 						</div>
 					</div>
@@ -334,8 +527,8 @@ function Totals({ totals }: { totals: ForecastTotals }) {
 function monthNames(values: number[]) {
 	return values.map((value) => months[value - 1]).join(', ') || '—';
 }
-function Company({ row }: { row: ForecastStock }) {
-	const { stock, totals, customNet, customGross, special } = row;
+function Company({ row, edit }: { row: ForecastStock; edit: EditEstimate }) {
+	const { stock, totals, customNet, customGross, special, specialGross } = row;
 	const currency = totals.currency;
 	return (
 		<details className="group border-t">
@@ -374,9 +567,20 @@ function Company({ row }: { row: ForecastStock }) {
 						<span>Vlastní hrubá · {money(customGross, currency, 4)}</span>
 					)}
 					{special !== null && (
-						<span>Mimořádná · {money(special, currency, 4)}</span>
+						<span>Mimořádná čistá · {money(special, currency, 4)}</span>
+					)}
+					{specialGross !== null && (
+						<span>Mimořádná hrubá · {money(specialGross, currency, 4)}</span>
 					)}
 				</div>
+				<Button
+					size="sm"
+					variant="outline"
+					disabled={!edit}
+					onClick={() => edit?.(row)}
+				>
+					<PencilLine aria-hidden="true" /> Upravit odhad
+				</Button>
 			</div>
 		</details>
 	);

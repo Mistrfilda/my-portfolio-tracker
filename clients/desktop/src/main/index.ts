@@ -19,7 +19,7 @@ import { DASHBOARD_CHANNEL } from '../shared/dashboard';
 import { STOCKS_CHANNEL } from '../shared/stocks';
 import { REPORT_CHANNELS, type ReportsBridge } from '../shared/reports';
 import { ReportsClient } from './reports/client';
-import { WRITE_CHANNELS, type PortfolioBridge } from '../shared/portfolio';
+import { WRITE_CHANNELS } from '../shared/portfolio';
 import { PortfolioClient } from './portfolio/client';
 import { StocksClient, StocksService } from './stocks/client';
 import { DashboardClient, DashboardService } from './dashboard/client';
@@ -151,27 +151,27 @@ if (hasInstanceLock)
 		const stocks = new StocksService(auth, new StocksClient(defaultConnection));
 		const reports = new ReportsClient(defaultConnection).connect(auth);
 		const writes = new PortfolioClient(defaultConnection).connect(auth);
-		ipcMain.handle(
-			WRITE_CHANNELS.portu,
-			(event, ...args: Parameters<PortfolioBridge['portu']>) => {
+		const registerWrite = <T>(
+			channel: string,
+			handler: (input: T) => unknown,
+		) => {
+			ipcMain.handle(channel, (event, ...args: [T]) => {
 				assertTrustedSender(event, args, 1);
-				return writes.portu(...args);
-			},
+				return handler(...args);
+			});
+		};
+		registerWrite(WRITE_CHANNELS.portu, writes.portu);
+		registerWrite(WRITE_CHANNELS.purchase, writes.purchase);
+		registerWrite(WRITE_CHANNELS.sale, writes.sale);
+		registerWrite(WRITE_CHANNELS.saveWatchlist, writes.saveWatchlist);
+		registerWrite(WRITE_CHANNELS.removeWatchlist, writes.removeWatchlist);
+		registerWrite(WRITE_CHANNELS.saveScenario, writes.saveScenario);
+		registerWrite(WRITE_CHANNELS.setDefaultScenario, writes.setDefaultScenario);
+		registerWrite(
+			WRITE_CHANNELS.recalculateScenario,
+			writes.recalculateScenario,
 		);
-		ipcMain.handle(
-			WRITE_CHANNELS.purchase,
-			(event, ...args: Parameters<PortfolioBridge['purchase']>) => {
-				assertTrustedSender(event, args, 1);
-				return writes.purchase(...args);
-			},
-		);
-		ipcMain.handle(
-			WRITE_CHANNELS.sale,
-			(event, ...args: Parameters<PortfolioBridge['sale']>) => {
-				assertTrustedSender(event, args, 1);
-				return writes.sale(...args);
-			},
-		);
+		registerWrite(WRITE_CHANNELS.saveEstimate, writes.saveEstimate);
 		ipcMain.handle(
 			REPORT_CHANNELS.announcements,
 			(event, ...args: Parameters<ReportsBridge['announcements']>) => {
@@ -299,6 +299,7 @@ if (hasInstanceLock)
 			},
 		);
 		const handlers: Record<string, () => unknown> = {
+			[WRITE_CHANNELS.recalculateAll]: writes.recalculateAll,
 			[REPORT_CHANNELS.forecasts]: reports.forecasts,
 			[REPORT_CHANNELS.fundamentals]: reports.fundamentals,
 			[REPORT_CHANNELS.orderOptions]: reports.orderOptions,

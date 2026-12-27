@@ -271,6 +271,26 @@ paths:
                     $ref: '#/components/responses/Unauthorized'
                 '403':
                     $ref: '#/components/responses/Forbidden'
+        post:
+            summary: Create a dividend scenario and request calculation
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DividendScenarioInput'
+            responses:
+                '200':
+                    $ref: '#/components/responses/PlanningResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
     /portfolio/dividends/forecasts/{id}:
         get:
             summary: One saved scenario with monthly cash flow and gross and net totals
@@ -296,6 +316,109 @@ paths:
                     $ref: '#/components/responses/PortfolioNotFound'
                 '503':
                     $ref: '#/components/responses/DataUnavailable'
+        put:
+            summary: Change the trend of a scenario and request recalculation. The year is immutable.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            parameters:
+                - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DividendScenarioInput'
+            responses:
+                '200':
+                    $ref: '#/components/responses/PlanningResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
+    /portfolio/dividends/forecasts/{id}/default:
+        post:
+            summary: Use this scenario as the default for its year
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            parameters:
+                - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+            responses:
+                '200':
+                    $ref: '#/components/responses/PlanningResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
+    /portfolio/dividends/forecasts/{id}/recalculate:
+        post:
+            summary: Queue recalculation of one personal scenario
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            parameters:
+                - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+            responses:
+                '200':
+                    $ref: '#/components/responses/PlanningResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
+    /portfolio/dividends/recalculate:
+        post:
+            summary: Queue recalculation of all personal scenarios from the current year onwards
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            responses:
+                '200':
+                    $ref: '#/components/responses/PlanningResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+    /portfolio/dividends/forecasts/{id}/estimates/{recordId}:
+        put:
+            summary: Replace per-share estimates for one company in this scenario and request recalculation
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            parameters:
+                - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+                - {name: recordId, in: path, required: true, schema: {type: string, format: uuid}}
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DividendEstimateInput'
+            responses:
+                '200':
+                    $ref: '#/components/responses/PlanningResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
     /portfolio/valuations/fundamentals:
         get:
             summary: Latest fundamental metrics for all companies enabled for valuation
@@ -718,6 +841,73 @@ paths:
                     $ref: '#/components/responses/Unauthorized'
                 '403':
                     $ref: '#/components/responses/Forbidden'
+        post:
+            summary: Add a personal watchlist entry
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/WatchlistInput'
+            responses:
+                '200':
+                    $ref: '#/components/responses/PlanningResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '409':
+                    $ref: '#/components/responses/DuplicateTicker'
+    /portfolio/watchlist/{id}:
+        put:
+            summary: Replace a personal watchlist entry and its target
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            parameters:
+                - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/WatchlistInput'
+            responses:
+                '200':
+                    $ref: '#/components/responses/PlanningResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
+                '409':
+                    $ref: '#/components/responses/DuplicateTicker'
+        delete:
+            summary: Remove a personal watchlist entry
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            parameters:
+                - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+            responses:
+                '200':
+                    $ref: '#/components/responses/PlanningResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
     /portfolio/valuations:
         get:
             summary: Compare stocks enabled for valuation
@@ -1420,6 +1610,23 @@ components:
             description: Maximum number of items to return.
             schema: {type: integer, minimum: 1, maximum: 50, default: 8}
     responses:
+        PlanningResult:
+            description: Entry or scenario ID (null for all scenarios). A null queued flag means no calculation was requested. False means dispatch failed and any saved changes are retained.
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [id, queued]
+                        properties:
+                            id: {type: string, format: uuid, nullable: true}
+                            queued: {type: boolean, nullable: true}
+        DuplicateTicker:
+            description: This ticker is already on the personal watchlist.
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/OAuthErrorResponse'
         PortfolioNotFound:
             description: Requested record is unavailable to the signed-in investor
             content:
@@ -1476,7 +1683,7 @@ components:
                         api:read: Read own portfolio and shared stock data
                         portfolio:read: Read own dashboard, holdings, goals, dividends, watchlists, stock research, saved analyses and identity
                         finance:read: Read own expenses, income, work reports and taxes
-                        portfolio:write: Record own Portu values, stock purchases and full lot sales
+                        portfolio:write: Record own Portu values, stock purchases and full lot sales, manage personal watchlists and dividend forecasts
                         market:read: Read shared exchange rates and company dividend events
                         home:read: Read own home devices and records
                         home:write: Create records for own home devices
@@ -2797,6 +3004,37 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/CompanyDividend'
+        WatchlistInput:
+            type: object
+            additionalProperties: false
+            required: [name, ticker, target, currency]
+            description: A target requires a currency. A null target clears the entry price.
+            properties:
+                name: {type: string, minLength: 1, maxLength: 255}
+                ticker: {type: string, minLength: 1, maxLength: 255}
+                target: {type: number, nullable: true, minimum: 0.01, maximum: 999999999999999}
+                currency: {type: string, nullable: true, enum: [USD, EUR, CZK, GBP, PLN, NOK, null]}
+        DividendTrend:
+            type: string
+            enum: [neutral, optimistic_15, optimistic_30, pessimistic_15, pessimistic_30]
+        DividendScenarioInput:
+            type: object
+            additionalProperties: false
+            required: [year, trendCode]
+            properties:
+                year: {type: integer, minimum: 2025, description: Through next calendar year}
+                trendCode:
+                    $ref: '#/components/schemas/DividendTrend'
+        DividendEstimateInput:
+            type: object
+            additionalProperties: false
+            description: Per share in the record currency. Regular estimates are per payment, special estimates cover the whole year. Use nulls to restore automatic values.
+            required: [customNet, customGross, special, specialGross]
+            properties:
+                customNet: {type: number, nullable: true, minimum: 0, maximum: 999999999999999}
+                customGross: {type: number, nullable: true, minimum: 0, maximum: 999999999999999}
+                special: {type: number, nullable: true, minimum: 0, maximum: 999999999999999}
+                specialGross: {type: number, nullable: true, minimum: 0, maximum: 999999999999999}
         DividendForecasts:
             type: object
             additionalProperties: false
@@ -2810,11 +3048,13 @@ components:
         DividendScenario:
             type: object
             additionalProperties: false
-            required: [id, year, trend, state, isDefault, calculatedAt]
+            required: [id, year, trend, trendCode, state, isDefault, calculatedAt]
             properties:
                 id: {type: string, format: uuid}
                 year: {type: integer}
                 trend: {type: string}
+                trendCode:
+                    $ref: '#/components/schemas/DividendTrend'
                 state: {type: string, enum: [pending, recalculating, recalculating_in_progress, finished]}
                 isDefault: {type: boolean}
                 calculatedAt: {type: string, format: date-time, nullable: true}
@@ -2894,8 +3134,9 @@ components:
         ForecastStock:
             type: object
             additionalProperties: false
-            required: [stock, pieces, usualMonths, receivedMonths, receivedPerShare, remainingPerShare, annualPerShare, customNet, customGross, special, totals]
+            required: [recordId, stock, pieces, usualMonths, receivedMonths, receivedPerShare, remainingPerShare, annualPerShare, customNet, customGross, special, specialGross, totals]
             properties:
+                recordId: {type: string, format: uuid}
                 stock:
                     $ref: '#/components/schemas/StockReference'
                 pieces: {type: integer}
@@ -2910,6 +3151,7 @@ components:
                 customNet: {type: number, nullable: true}
                 customGross: {type: number, nullable: true}
                 special: {type: number, nullable: true}
+                specialGross: {type: number, nullable: true}
                 totals:
                     $ref: '#/components/schemas/ForecastTotals'
         Fundamentals:

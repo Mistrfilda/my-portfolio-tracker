@@ -1,4 +1,6 @@
 import type { Currency, StockReference } from './dashboard';
+import type { DividendEstimate, DividendTrend } from './insights';
+import type { WatchlistEntry } from './research';
 
 export interface OrderOptions {
 	generatedAt: string;
@@ -39,19 +41,58 @@ export interface SaleInput extends StockOrder {
 	positionId: string;
 }
 
+export interface WatchlistInput extends Omit<WatchlistEntry, 'id' | 'quotes'> {
+	id: string | null;
+}
+
+export interface ScenarioInput {
+	id: string | null;
+	year: number;
+	trendCode: DividendTrend;
+}
+
+export interface EstimateInput extends DividendEstimate {
+	scenarioId: string;
+}
+
 export const WRITE_CHANNELS = {
 	portu: 'portfolio:portu-value',
 	purchase: 'portfolio:purchase',
 	sale: 'portfolio:sale',
+	saveWatchlist: 'portfolio:watchlist-save',
+	removeWatchlist: 'portfolio:watchlist-remove',
+	saveScenario: 'portfolio:scenario-save',
+	setDefaultScenario: 'portfolio:scenario-default',
+	recalculateScenario: 'portfolio:scenario-recalculate',
+	recalculateAll: 'portfolio:scenarios-recalculate',
+	saveEstimate: 'portfolio:estimate-save',
 } as const;
 
 export type WriteIssue =
-	'invalid' | 'session' | 'permissions' | 'conflict' | 'unknown' | 'busy';
-export type WriteResult =
-	{ positionId: string; issue: null } | { positionId: null; issue: WriteIssue };
+	| 'invalid'
+	| 'session'
+	| 'permissions'
+	| 'conflict'
+	| 'duplicate'
+	| 'unknown'
+	| 'busy';
+export interface PlanningReceipt {
+	id: string | null;
+	queued: boolean | null;
+}
+export type WriteResult<T = { positionId: string }> =
+	(T & { issue: null }) | { positionId: null; issue: WriteIssue };
+export type PlanningResult = WriteResult<PlanningReceipt>;
 
 export interface PortfolioBridge {
 	portu: (input: PortuInput) => Promise<WriteResult>;
 	purchase: (input: PurchaseInput) => Promise<WriteResult>;
 	sale: (input: SaleInput) => Promise<WriteResult>;
+	saveWatchlist: (input: WatchlistInput) => Promise<PlanningResult>;
+	removeWatchlist: (id: string) => Promise<PlanningResult>;
+	saveScenario: (input: ScenarioInput) => Promise<PlanningResult>;
+	setDefaultScenario: (id: string) => Promise<PlanningResult>;
+	recalculateScenario: (id: string) => Promise<PlanningResult>;
+	recalculateAll: () => Promise<PlanningResult>;
+	saveEstimate: (input: EstimateInput) => Promise<PlanningResult>;
 }

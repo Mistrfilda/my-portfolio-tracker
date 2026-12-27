@@ -39,6 +39,7 @@ export const scenarios: DividendScenarios = {
 			id: first,
 			year: 2026,
 			trend: 'Neutrální',
+			trendCode: 'neutral',
 			isDefault: true,
 			state: 'finished',
 			calculatedAt: generatedAt,
@@ -47,6 +48,7 @@ export const scenarios: DividendScenarios = {
 			id: second,
 			year: 2026,
 			trend: 'Optimistický',
+			trendCode: 'optimistic_15',
 			isDefault: false,
 			state: 'finished',
 			calculatedAt: generatedAt,
@@ -78,6 +80,7 @@ export const detail: ForecastDetail = {
 	}),
 	records: [
 		{
+			recordId: '4bf83db6-9f4f-4f4e-9972-b3bbc79b3a68',
 			stock: other,
 			pieces: 100,
 			usualMonths: [3, 11],
@@ -88,6 +91,7 @@ export const detail: ForecastDetail = {
 			customNet: null,
 			customGross: null,
 			special: 1.75,
+			specialGross: 2,
 			totals,
 		},
 	],

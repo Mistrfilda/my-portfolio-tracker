@@ -1,4 +1,5 @@
 import type {
+	PlanningReceipt,
 	PortfolioBridge,
 	PortuInput,
 	PurchaseInput,
@@ -7,12 +8,16 @@ import type {
 	WriteResult,
 	WriteIssue,
 } from '../../shared/portfolio';
+import { dividendTrends } from '../../shared/insights';
 import {
 	currency,
 	date,
 	invalid,
+	nullable,
 	number,
 	object,
+	option,
+	string,
 	uuid,
 } from '../api/contracts';
 import { integer } from '../dashboard/contracts';
@@ -71,9 +76,19 @@ function order(input: unknown): StockOrder {
 	};
 }
 
-function failure(issue: WriteIssue): WriteResult {
+function entryText(value: unknown) {
+	const text = string(value).trim();
+	return text && text.length <= 255 ? text : invalid();
+}
+
+function failure(issue: WriteIssue) {
 	return { positionId: null, issue };
 }
+
+type Method = 'POST' | 'PUT' | 'DELETE';
+
+const forecasts = 'dividends/forecasts';
+const estimate = (value: unknown) => nullable(value, (n) => amount(n, true));
 
 export class PortfolioClient {
 	constructor(
@@ -85,16 +100,18 @@ export class PortfolioClient {
 		auth: Pick<SessionService, 'getState' | 'writeAuthenticated'>,
 	): PortfolioBridge {
 		let saving = false;
-		const save = async (
+		const save = async <T extends object>(
+			method: Method,
 			path: string,
-			body: PortuInput | PurchaseInput | SaleInput,
-		): Promise<WriteResult> => {
+			body: object | undefined,
+			parse: (data: Record<string, unknown>) => T,
+		): Promise<WriteResult<T>> => {
 			if (auth.getState().status !== 'signed-in') return failure('session');
 			if (saving) return failure('busy');
 			saving = true;
 			try {
 				return await auth.writeAuthenticated((token) =>
-					this.post(token, path, body),
+					this.submit(token, method, path, body, parse),
 				);
 			} catch {
 				return failure('session');
@@ -102,40 +119,123 @@ export class PortfolioClient {
 				saving = false;
 			}
 		};
+		const position = (
+			path: string,
+			body: PortuInput | PurchaseInput | SaleInput,
+		) =>
+			save('POST', path, body, (data) => {
+				const positionId = uuid(data.positionId);
+				if ('positionId' in body && positionId !== body.positionId)
+					return invalid();
+				return { positionId };
+			});
+		const plan = (
+			method: Method,
+			path: string,
+			expectedId: string | null | undefined,
+			calculate: boolean,
+			body?: object,
+		) =>
+			save(method, path, body, (data): PlanningReceipt => {
+				const id = nullable(data.id, uuid);
+				const queued = nullable(data.queued, flag);
+				if (expectedId === undefined ? id === null : id !== expectedId)
+					return invalid();
+				if (calculate !== (queued !== null)) return invalid();
+				return { id, queued };
+			});
 		return {
-			portu: (input) => save('portu/values', portuInput(input)),
+			portu: (input) => position('portu/values', portuInput(input)),
 			purchase: (input) =>
-				save('stocks/purchases', {
+				position('stocks/purchases', {
 					...order(input),
 					...(input.accountId === undefined
 						? {}
 						: { accountId: uuid(input.accountId) }),
 				}),
 			sale: (input) =>
-				save('stocks/sales', {
+				position('stocks/sales', {
 					...order(input),
 					positionId: uuid(input.positionId),
 				}),
+			saveWatchlist: (input) => {
+				const data = object(input);
+				const id = nullable(data.id, uuid);
+				const target = nullable(data.target, amount);
+				const unit = nullable(data.currency, currency);
+				if (target !== null && (target < 0.01 || !unit)) return invalid();
+				return plan(
+					id ? 'PUT' : 'POST',
+					id ? 'watchlist/' + id : 'watchlist',
+					id ?? undefined,
+					false,
+					{
+						name: entryText(data.name),
+						ticker: entryText(data.ticker),
+						target,
+						currency: unit,
+					},
+				);
+			},
+			removeWatchlist: (id) =>
+				plan('DELETE', 'watchlist/' + uuid(id), id, false),
+			saveScenario: (input) => {
+				const data = object(input);
+				const id = nullable(data.id, uuid);
+				return plan(
+					id ? 'PUT' : 'POST',
+					id ? forecasts + '/' + id : forecasts,
+					id ?? undefined,
+					true,
+					{
+						year: integer(data.year, 2025, new Date().getFullYear() + 1),
+						trendCode: option(data.trendCode, dividendTrends),
+					},
+				);
+			},
+			setDefaultScenario: (id) =>
+				plan('POST', forecasts + '/' + uuid(id) + '/default', id, false),
+			recalculateScenario: (id) =>
+				plan('POST', forecasts + '/' + uuid(id) + '/recalculate', id, true),
+			recalculateAll: () => plan('POST', 'dividends/recalculate', null, true),
+			saveEstimate: (input) => {
+				const data = object(input);
+				const id = uuid(data.scenarioId);
+				return plan(
+					'PUT',
+					forecasts + '/' + id + '/estimates/' + uuid(data.recordId),
+					id,
+					true,
+					{
+						customNet: estimate(data.customNet),
+						customGross: estimate(data.customGross),
+						special: estimate(data.special),
+						specialGross: estimate(data.specialGross),
+					},
+				);
+			},
 		};
 	}
 
-	private async post(
+	private async submit<T extends object>(
 		token: string,
+		method: Method,
 		path: string,
-		body: PortuInput | PurchaseInput | SaleInput,
-	): Promise<WriteResult> {
+		body: object | undefined,
+		parse: (data: Record<string, unknown>) => T,
+	): Promise<WriteResult<T>> {
 		let response: Response;
 		try {
 			response = await this.request(
 				new URL('api/v1/portfolio/' + path, this.connection.serverUrl + '/'),
 				{
-					method: 'POST',
+					method,
 					headers: {
 						Accept: 'application/json',
-						'Content-Type': 'application/json',
+						...(body ? { 'Content-Type': 'application/json' } : {}),
 						Authorization: 'Bearer ' + token,
 					},
-					body: JSON.stringify(body),
+					...(body ? { body: JSON.stringify(body) } : {}),
 					redirect: 'error',
 					credentials: 'omit',
 					cache: 'no-store',
@@ -150,17 +250,15 @@ export class PortfolioClient {
 			if (response.status === 401) throw new AuthError('expired');
 			if (response.status === 403) return failure('permissions');
 			if (response.status === 400) return failure('invalid');
+			if (response.status === 409 && path.startsWith('watchlist'))
+				return failure('duplicate');
 			if (response.status === 409 || response.status === 404)
 				return failure('conflict');
 			return failure('unknown');
 		}
 		try {
-			const positionId = uuid(
-				object(await readJson(response, 4096)).positionId,
-			);
-			if ('positionId' in body && positionId !== body.positionId)
-				return failure('unknown');
-			return { positionId, issue: null };
+			const receipt = parse(object(await readJson(response, 4096)));
+			return { ...receipt, issue: null };
 		} catch {
 			return failure('unknown');
 		}

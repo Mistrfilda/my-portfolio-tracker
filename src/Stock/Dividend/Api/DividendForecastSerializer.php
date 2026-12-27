@@ -29,6 +29,7 @@ final readonly class DividendForecastSerializer
 			'id' => $forecast->getId()->toString(),
 			'year' => $forecast->getForYear(),
 			'trend' => $forecast->getTrend()->format(),
+			'trendCode' => $forecast->getTrend()->value,
 			'state' => $forecast->getState()->value,
 			'isDefault' => $forecast->isDefaultForYear(),
 			'calculatedAt' => $forecast->getLastRecalculatedAt()?->format(DATE_ATOM),
@@ -107,6 +108,7 @@ final readonly class DividendForecastSerializer
 	private function record(StockAssetDividendForecastRecord $record): array
 	{
 		return [
+			'recordId' => $record->getId()->toString(),
 			'stock' => StockAssetSerializer::reference($record->getStockAsset()),
 			'pieces' => $record->getPiecesCurrentlyHeld(),
 			'usualMonths' => array_values($record->getDividendUsuallyPaidAtMonths()),
@@ -126,6 +128,7 @@ final readonly class DividendForecastSerializer
 			'customNet' => $record->getCustomDividendUsedForCalculation(),
 			'customGross' => $record->getCustomGrossDividendUsedForCalculation(),
 			'special' => $record->getExpectedSpecialDividendThisYearPerStock(),
+			'specialGross' => $record->getExpectedSpecialDividendThisYearPerStockBeforeTax(),
 			'totals' => [
 				'currency' => $record->getCurrency()->value,
 				'received' => $this->amount(

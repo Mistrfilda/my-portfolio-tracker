@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronRight, Target } from 'lucide-react';
+import { ChevronRight, PencilLine, Plus, Target, Trash2 } from 'lucide-react';
 import type {
 	ResearchQuote,
 	StockWatchlist,
@@ -12,6 +12,7 @@ import { ReportLayout, ReportSearch } from '../reports/report-layout';
 import { useResource } from '../reports/use-report';
 import { matches, price, targetChange } from './format';
 import { ResearchButton } from './research-dialog';
+import { WatchlistDialog, type WatchlistAction } from './watchlist-dialog';
 
 const load = () => window.desktop!.reports.watchlist();
 
@@ -20,6 +21,14 @@ export function Watchlist() {
 	const data = report.view?.data;
 	const [search, setSearch] = useState('');
 	const [tab, setTab] = useState<'personal' | 'catalog'>('personal');
+	const [action, setAction] = useState<WatchlistAction | null>(null);
+	const [message, setMessage] = useState('');
+	const [selected, setSelected] = useState('');
+	const disabled = report.loading || !!report.view?.issue;
+	function open(action: WatchlistAction) {
+		setMessage('');
+		setAction(action);
+	}
 	const catalog = data?.catalog.filter((q) => matches(q.stock, search)) ?? [];
 	return (
 		<ReportLayout
@@ -30,7 +39,10 @@ export function Watchlist() {
 					<Segments
 						label="Typ watchlistu"
 						value={tab}
-						onChange={setTab}
+						onChange={(value) => {
+							setMessage('');
+							setTab(value);
+						}}
 						options={[
 							{
 								value: 'personal',
@@ -43,13 +55,50 @@ export function Watchlist() {
 							},
 						]}
 					/>
-					<ReportSearch value={search} onChange={setSearch} />
+					<div className="flex flex-wrap gap-2">
+						<ReportSearch value={search} onChange={setSearch} />
+						{tab === 'personal' && data && (
+							<Button disabled={disabled} onClick={() => open({ type: 'add' })}>
+								<Plus aria-hidden="true" /> Přidat titul
+							</Button>
+						)}
+					</div>
 				</>
 			}
 		>
+			{action && (
+				<WatchlistDialog
+					action={action}
+					refresh={report.refresh}
+					onClose={() => setAction(null)}
+					onSaved={({ id }) => {
+						setAction(null);
+						if (action.type === 'remove') {
+							setMessage(action.entry.ticker + ' byl odebrán z watchlistu.');
+						} else {
+							setTab('personal');
+							setSearch('');
+							setSelected(id ?? '');
+							setMessage(
+								action.type === 'edit'
+									? 'Změny byly uloženy.'
+									: 'Titul byl přidán na watchlist.',
+							);
+						}
+						report.refresh();
+					}}
+				/>
+			)}
+			{message && (
+				<p role="status" className="text-sm font-medium text-positive">
+					{message}
+				</p>
+			)}
 			{data &&
 				(tab === 'personal' ? (
-					<Personal data={data} search={search} />
+					<Personal
+						{...{ data, search, disabled, selected, setSelected, open }}
+					/>
 				) : (
 					<Panel
 						title="Sledované akcie"
@@ -58,28 +107,51 @@ export function Watchlist() {
 						{catalog.length ? (
 							<div className="divide-y">
 								{catalog.map((q) => (
-									<ResearchButton key={q.stock.id} stock={q.stock}>
-										<span className="grid grow grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-6">
-											<span className="truncate font-medium">
-												{q.stock.name}
-												<span className="mt-1 block text-xs text-muted-foreground">
-													{q.stock.ticker} · {q.exchange}
+									<div key={q.stock.id} className="flex items-center gap-3">
+										<div className="min-w-0 flex-1">
+											<ResearchButton stock={q.stock}>
+												<span className="grid grow grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-6">
+													<span className="truncate font-medium">
+														{q.stock.name}
+														<span className="mt-1 block text-xs text-muted-foreground">
+															{q.stock.ticker} · {q.exchange}
+														</span>
+													</span>
+													<span className="text-right font-semibold tabular-nums">
+														{price(q.price, q.currency)}
+														<span className="mt-1 block text-xs font-normal text-muted-foreground">
+															{q.pricedAt
+																? dateTime(q.pricedAt)
+																: 'Bez aktuální ceny'}
+														</span>
+													</span>
+													<ChevronRight
+														className="size-4 text-muted-foreground"
+														aria-hidden="true"
+													/>
 												</span>
+											</ResearchButton>
+										</div>
+										{data.items.some(
+											(item) => item.ticker === q.stock.ticker,
+										) ? (
+											<span className="text-xs text-muted-foreground">
+												V mém seznamu
 											</span>
-											<span className="text-right font-semibold tabular-nums">
-												{price(q.price, q.currency)}
-												<span className="mt-1 block text-xs font-normal text-muted-foreground">
-													{q.pricedAt
-														? dateTime(q.pricedAt)
-														: 'Bez aktuální ceny'}
-												</span>
-											</span>
-											<ChevronRight
-												className="size-4 text-muted-foreground"
-												aria-hidden="true"
-											/>
-										</span>
-									</ResearchButton>
+										) : (
+											<Button
+												variant="outline"
+												size="sm"
+												disabled={disabled}
+												aria-label={
+													'Přidat ' + q.stock.ticker + ' do mého seznamu'
+												}
+												onClick={() => open({ type: 'add', quote: q })}
+											>
+												<Plus aria-hidden="true" /> Přidat
+											</Button>
+										)}
+									</div>
 								))}
 							</div>
 						) : (
@@ -95,8 +167,21 @@ export function Watchlist() {
 	);
 }
 
-function Personal({ data, search }: { data: StockWatchlist; search: string }) {
-	const [selected, setSelected] = useState('');
+function Personal({
+	data,
+	search,
+	disabled,
+	selected,
+	setSelected,
+	open,
+}: {
+	data: StockWatchlist;
+	search: string;
+	disabled: boolean;
+	selected: string;
+	setSelected: (id: string) => void;
+	open: (action: WatchlistAction) => void;
+}) {
 	const selector = useRef<HTMLSelectElement>(null);
 	const items = data.items.filter((item) => matches(item, search));
 	const targets = items.filter(
@@ -108,7 +193,7 @@ function Personal({ data, search }: { data: StockWatchlist; search: string }) {
 			<Empty>
 				{data.items.length
 					? 'Hledání neodpovídá žádný titul.'
-					: 'Váš watchlist je prázdný. Tituly a vstupní ceny můžete přidat na webu.'}
+					: 'Váš watchlist je prázdný. Přidejte první titul nebo si vyberte ze sdíleného seznamu.'}
 			</Empty>
 		);
 	return (
@@ -144,7 +229,7 @@ function Personal({ data, search }: { data: StockWatchlist; search: string }) {
 					{items.map((item) => (
 						<div
 							key={item.id}
-							className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] items-center gap-4 py-3 text-sm first:pt-0 last:pb-0"
+							className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_auto] items-center gap-3 py-3 text-sm first:pt-0 last:pb-0"
 						>
 							<div className="min-w-0">
 								<p className="truncate font-medium" title={item.name}>
@@ -180,6 +265,29 @@ function Personal({ data, search }: { data: StockWatchlist; search: string }) {
 										)}
 									</div>
 								)}
+							</div>
+							<div className="flex items-center gap-1">
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									disabled={disabled}
+									aria-label={'Upravit ' + item.ticker}
+									title="Upravit titul a cílovou cenu"
+									onClick={() => open({ type: 'edit', entry: item })}
+								>
+									<PencilLine aria-hidden="true" />
+								</Button>
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									className="text-muted-foreground hover:text-destructive"
+									disabled={disabled}
+									aria-label={'Odebrat ' + item.ticker}
+									title="Odebrat z watchlistu"
+									onClick={() => open({ type: 'remove', entry: item })}
+								>
+									<Trash2 aria-hidden="true" />
+								</Button>
 							</div>
 						</div>
 					))}

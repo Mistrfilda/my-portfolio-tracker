@@ -18,10 +18,20 @@ export interface AnnouncementPage {
 	})[];
 }
 
+export const dividendTrends = [
+	'neutral',
+	'optimistic_15',
+	'optimistic_30',
+	'pessimistic_15',
+	'pessimistic_30',
+] as const;
+export type DividendTrend = (typeof dividendTrends)[number];
+
 export interface DividendScenario {
 	id: string;
 	year: number;
 	trend: string;
+	trendCode: DividendTrend;
 	state: 'pending' | 'recalculating' | 'recalculating_in_progress' | 'finished';
 	isDefault: boolean;
 	calculatedAt: string | null;
@@ -43,7 +53,15 @@ export interface ForecastTotals {
 	annual: ForecastAmount;
 }
 
-export interface ForecastStock {
+export interface DividendEstimate {
+	recordId: string;
+	customNet: number | null;
+	customGross: number | null;
+	special: number | null;
+	specialGross: number | null;
+}
+
+export interface ForecastStock extends DividendEstimate {
 	stock: StockReference;
 	pieces: number;
 	usualMonths: number[];
@@ -51,9 +69,6 @@ export interface ForecastStock {
 	receivedPerShare: ForecastAmount;
 	remainingPerShare: ForecastAmount;
 	annualPerShare: ForecastAmount;
-	customNet: number | null;
-	customGross: number | null;
-	special: number | null;
 	totals: ForecastTotals;
 }
 

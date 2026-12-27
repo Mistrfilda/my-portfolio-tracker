@@ -26,6 +26,7 @@ use App\Home\Device\Record\HomeDeviceRecordRepository;
 use App\Home\Device\Record\HomeDeviceRecordUnit;
 use App\Home\Home;
 use App\JobRequest\JobRequestFacade;
+use App\JobRequest\JobRequestTypeEnum;
 use App\Portu\Asset\PortuAsset;
 use App\Portu\Position\PortuPosition;
 use App\Portu\Price\PortuAssetPriceRecord;
@@ -57,6 +58,7 @@ use App\Stock\Broker\StockBrokerAccountTypeEnum;
 use App\Stock\Broker\StockBrokerProviderEnum;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecast;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecastRecord;
+use App\Stock\Dividend\Forecast\StockAssetDividendForecastRecordFacade;
 use App\Stock\Dividend\Forecast\StockAssetDividendTrendEnum;
 use App\Stock\Dividend\Record\StockAssetDividendRecord;
 use App\Stock\Dividend\StockAssetDividend;
@@ -73,6 +75,8 @@ use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Nette\Utils\Json;
 use Psr\Http\Message\ResponseInterface;
+use Ramsey\Uuid\Uuid;
+use RuntimeException;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 
@@ -103,10 +107,7 @@ class ApiDataIsolationTest extends ApiTestCase
 	protected function setUp(): void
 	{
 		parent::setUp();
-		foreach ($this->container->findByType(JobRequestFacade::class) as $serviceName) {
-			$this->container->removeService($serviceName);
-			$this->container->addService($serviceName, self::createStub(JobRequestFacade::class));
-		}
+		$this->replaceQueue(self::createStub(JobRequestFacade::class));
 
 		$this->em = $this->getService(EntityManagerInterface::class);
 		$now = $this->createDatetime();
@@ -797,6 +798,41 @@ class ApiDataIsolationTest extends ApiTestCase
 		}
 	}
 
+	public function testWatchlistWritesValidateTargetsAndKeepChangesPersonal(): void
+	{
+		$path = '/portfolio/watchlist';
+		$owner = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:write', 'portfolio:read']);
+		$other = $this->getUserOAuthAccessToken($this->owners[1], ['portfolio:write']);
+		$read = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:read']);
+		$body = ['name' => ' Example ', 'ticker' => ' abc ', 'target' => 12.34, 'currency' => 'USD'];
+		$this->data($this->api('POST', $path, $read, $body), 403);
+		$this->data($this->api('POST', $path, $this->getOAuthAccessToken(['portfolio:write']), $body), 403);
+		foreach (['name' => ' ', 'ticker' => ' ', 'target' => 0, 'currency' => null, 'userId' => 'other'] as $key => $value) {
+			$this->data($this->api('POST', $path, $owner, [$key => $value] + $body), 400);
+		}
+
+		$id = $this->data($this->api('POST', $path, $owner, $body))['id'];
+		self::assertIsString($id);
+		$this->data($this->api('POST', $path, $owner, ['ticker' => 'ABC'] + $body), 409);
+		$this->data($this->api('POST', $path, $other, $body));
+		$item = self::section($this->data($this->api('GET', $path, $owner)), 'items', 0);
+		self::assertSame('Example', $item['name']);
+		self::assertSame('ABC', $item['ticker']);
+		self::assertSame(12.34, $item['target']);
+		$entry = $path . '/' . $id;
+		$update = ['name' => 'Updated', 'ticker' => 'XYZ', 'target' => null, 'currency' => null];
+		$this->data($this->api('PUT', $entry, $other, $update), 404);
+		$this->data($this->api('DELETE', $entry, $other), 404);
+		$this->data($this->api('PUT', $entry, $owner, $update));
+		$item = self::section($this->data($this->api('GET', $path, $owner)), 'items', 0);
+		self::assertSame('XYZ', $item['ticker']);
+		self::assertNull($item['target']);
+		self::assertNull($item['currency']);
+		$this->data($this->api('DELETE', $entry, $owner));
+		self::assertSame([], $this->data($this->api('GET', $path, $owner))['items']);
+		$this->data($this->api('DELETE', $entry, $owner), 404);
+	}
+
 	public function testResearchAndValuationsUseOnlyTheTokenOwnersPositionsAndAnalysis(): void
 	{
 		$id = $this->stock->getId()->toString();
@@ -1177,6 +1213,90 @@ class ApiDataIsolationTest extends ApiTestCase
 				}
 			}
 		}
+	}
+
+	public function testForecastWritesQueueOnlyOwnedScenariosAndMatchRecordsToTheirScenario(): void
+	{
+		$jobs = [];
+		$queue = $this->createStub(JobRequestFacade::class);
+		$queue->method('addToQueue')->willReturnCallback(
+			static function (JobRequestTypeEnum $type, array $data) use (&$jobs): void {
+				$jobs[] = [$type, $data];
+			},
+		);
+		$this->replaceQueue($queue);
+
+		$owner = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:write', 'portfolio:read']);
+		$other = $this->getUserOAuthAccessToken($this->owners[1], ['portfolio:write']);
+		$read = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:read']);
+		$path = '/portfolio/dividends/forecasts';
+		$year = $this->dividend->getExDate()->getYear();
+		$body = ['year' => $year, 'trendCode' => 'neutral'];
+		$this->data($this->api('POST', $path, $read, $body), 403);
+		$this->data($this->api('POST', $path, $owner, ['year' => $year + 3] + $body), 400);
+		$this->data($this->api('POST', $path, $owner, ['trendCode' => 'other'] + $body), 400);
+		$created = $this->data($this->api('POST', $path, $owner, $body));
+		self::assertTrue($created['queued']);
+		$id = $created['id'];
+		self::assertIsString($id);
+		$scenario = $path . '/' . $id;
+		$second = $this->data($this->api('POST', $path, $owner, ['trendCode' => 'pessimistic_30'] + $body))['id'];
+		self::assertIsString($second);
+		$this->data($this->api('POST', $scenario . '/recalculate', $other), 404);
+		$this->data($this->api('POST', $scenario . '/default', $other), 404);
+		$this->data($this->api('PUT', $scenario, $other, $body), 404);
+		$this->data($this->api('PUT', $scenario, $owner, ['year' => $year + 1] + $body), 400);
+		$this->data($this->api('PUT', $scenario, $owner, ['trendCode' => 'optimistic_15'] + $body));
+		$this->data($this->api('POST', $scenario . '/default', $owner));
+		$this->data($this->api('POST', $scenario . '/recalculate', $owner));
+		$this->getService(StockAssetDividendForecastRecordFacade::class)->recalculate(Uuid::fromString($id));
+		$this->em->clear();
+		$detail = $this->data($this->api('GET', $scenario, $owner));
+		self::assertTrue(self::section($detail, 'scenario')['isDefault']);
+		self::assertSame('optimistic_15', self::section($detail, 'scenario')['trendCode']);
+		$recordId = self::section($detail, 'records', 0)['recordId'];
+		self::assertIsString($recordId);
+		$suffix = '/estimates/' . $recordId;
+		$estimate = ['customNet' => null, 'customGross' => 10, 'special' => 0, 'specialGross' => 0];
+		$this->data($this->api('PUT', $scenario . $suffix, $other, $estimate), 404);
+		$this->data($this->api('PUT', $path . '/' . $second . $suffix, $owner, $estimate), 404);
+		$this->data($this->api('PUT', $scenario . $suffix, $owner, ['special' => -1] + $estimate), 400);
+		$this->data($this->api('PUT', $scenario . $suffix, $owner, $estimate));
+		$detail = $this->data($this->api('GET', $scenario, $owner));
+		self::assertSame('pending', self::section($detail, 'scenario')['state']);
+		self::assertSame(8.5, self::section($detail, 'records', 0)['customNet']);
+		self::assertEquals(0, self::section($detail, 'records', 0)['specialGross']);
+		$this->data($this->api('PUT', $scenario . $suffix, $owner, array_fill_keys(array_keys($estimate), null)));
+		$detail = $this->data($this->api('GET', $scenario, $owner));
+		self::assertNull(self::section($detail, 'records', 0)['customGross']);
+		$this->data($this->api('POST', '/portfolio/dividends/recalculate', $owner));
+		$single = JobRequestTypeEnum::STOCK_ASSET_DIVIDEND_FORECAST_RECALCULATE;
+		self::assertSame([
+			[$single, ['id' => $id]],
+			[$single, ['id' => $second]],
+			[$single, ['id' => $id]],
+			[$single, ['id' => $id]],
+			[$single, ['id' => $id]],
+			[$single, ['id' => $id]],
+			[JobRequestTypeEnum::STOCK_ASSET_DIVIDEND_FORECAST_RECALCULATE_ALL, [
+				'appAdminId' => $this->owners[0]->getId()->toString(),
+			]],
+		], $jobs);
+	}
+
+	public function testForecastCreationKeepsTheSavedIdWhenDispatchFails(): void
+	{
+		$queue = $this->createStub(JobRequestFacade::class);
+		$queue->method('addToQueue')->willThrowException(new RuntimeException('Queue unavailable.'));
+		$this->replaceQueue($queue);
+
+		$owner = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:write', 'portfolio:read']);
+		$path = '/portfolio/dividends/forecasts';
+		$result = $this->data($this->api('POST', $path, $owner, ['year' => 2025, 'trendCode' => 'neutral']));
+		self::assertFalse($result['queued']);
+		$scenario = self::section($this->data($this->api('GET', $path, $owner)), 'items', 0);
+		self::assertSame($result['id'], $scenario['id']);
+		self::assertNull($scenario['calculatedAt']);
 	}
 
 	public function testPortfolioReportQueryValidation(): void
@@ -1731,6 +1851,14 @@ class ApiDataIsolationTest extends ApiTestCase
 		}
 
 		return $value;
+	}
+
+	private function replaceQueue(JobRequestFacade $queue): void
+	{
+		foreach ($this->container->findByType(JobRequestFacade::class) as $service) {
+			$this->container->removeService($service);
+			$this->container->addService($service, $queue);
+		}
 	}
 
 	/** @param array<string, mixed>|null $body */

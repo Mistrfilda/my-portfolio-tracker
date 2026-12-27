@@ -3,7 +3,11 @@ import { SESSION_CHANNELS, type SessionState } from '../shared/session';
 import { DASHBOARD_CHANNEL, type DashboardSnapshot } from '../shared/dashboard';
 import { STOCKS_CHANNEL, type StockPortfolioResult } from '../shared/stocks';
 import { REPORT_CHANNELS, type ReportsBridge } from '../shared/reports';
-import { WRITE_CHANNELS, type WriteResult } from '../shared/portfolio';
+import {
+	WRITE_CHANNELS,
+	type PlanningResult,
+	type WriteResult,
+} from '../shared/portfolio';
 import {
 	APP_INFO_CHANNEL,
 	type AppInfo,
@@ -137,6 +141,40 @@ const desktop: DesktopBridge = {
 			) as Promise<WriteResult>,
 		sale: (input) =>
 			ipcRenderer.invoke(WRITE_CHANNELS.sale, input) as Promise<WriteResult>,
+		saveWatchlist: (input) =>
+			ipcRenderer.invoke(
+				WRITE_CHANNELS.saveWatchlist,
+				input,
+			) as Promise<PlanningResult>,
+		removeWatchlist: (input) =>
+			ipcRenderer.invoke(
+				WRITE_CHANNELS.removeWatchlist,
+				input,
+			) as Promise<PlanningResult>,
+		saveScenario: (input) =>
+			ipcRenderer.invoke(
+				WRITE_CHANNELS.saveScenario,
+				input,
+			) as Promise<PlanningResult>,
+		setDefaultScenario: (input) =>
+			ipcRenderer.invoke(
+				WRITE_CHANNELS.setDefaultScenario,
+				input,
+			) as Promise<PlanningResult>,
+		recalculateScenario: (input) =>
+			ipcRenderer.invoke(
+				WRITE_CHANNELS.recalculateScenario,
+				input,
+			) as Promise<PlanningResult>,
+		saveEstimate: (input) =>
+			ipcRenderer.invoke(
+				WRITE_CHANNELS.saveEstimate,
+				input,
+			) as Promise<PlanningResult>,
+		recalculateAll: () =>
+			ipcRenderer.invoke(
+				WRITE_CHANNELS.recalculateAll,
+			) as Promise<PlanningResult>,
 	},
 	session: {
 		getState: () =>

@@ -23,6 +23,7 @@ import {
 	fundamentals,
 } from '../fixtures/insights';
 import type { AnnouncementQuery } from '../../src/shared/insights';
+import type { EstimateInput, ScenarioInput } from '../../src/shared/portfolio';
 
 test('explores scenarios and fundamentals and records portfolio changes in isolation', async () => {
 	const userData = await mkdtemp(join(tmpdir(), 'portfolio-desktop-entries-'));
@@ -129,6 +130,54 @@ test('explores scenarios and fundamentals and records portfolio changes in isola
 					},
 					issue: null,
 				}));
+				const scenarios = data.responses['reports:forecasts'].items;
+				for (const name of [
+					'scenario-save',
+					'estimate-save',
+					'scenario-default',
+					'scenario-recalculate',
+					'scenarios-recalculate',
+				])
+					ipcMain.removeHandler('portfolio:' + name);
+				ipcMain.handle('portfolio:scenario-save', (_, input: ScenarioInput) => {
+					const id = input.id ?? 'new-scenario';
+					const scenario = {
+						...scenarios[0]!,
+						...input,
+						id,
+						trend: input.trendCode,
+						isDefault: false,
+					};
+					if (input.id)
+						scenarios[scenarios.findIndex((item) => item.id === id)] = scenario;
+					else scenarios.push(scenario);
+					return { id, issue: null, queued: false };
+				});
+				ipcMain.handle('portfolio:estimate-save', (_, input: EstimateInput) => {
+					const row = data.detail.records.find(
+						(row) => row.recordId === input.recordId,
+					);
+					if (!row) throw new Error('Unknown estimate.');
+					Object.assign(row, input);
+					return { id: input.scenarioId, issue: null, queued: true };
+				});
+				ipcMain.handle('portfolio:scenario-default', (_, id: string) => {
+					for (const item of scenarios) item.isDefault = item.id === id;
+					return { id, issue: null, queued: null };
+				});
+				ipcMain.handle('portfolio:scenario-recalculate', (_, id: string) => {
+					// The first refresh still sees the previous calculation.
+					const scenario = scenarios.find((item) => item.id === id)!;
+					setTimeout(() => {
+						scenario.calculatedAt = '2026-12-10T12:00:00Z';
+					}, 500);
+					return { id, issue: null, queued: true };
+				});
+				ipcMain.handle('portfolio:scenarios-recalculate', () => ({
+					id: null,
+					issue: null,
+					queued: true,
+				}));
 				ipcMain.handle(
 					'reports:announcements',
 					(_, query: AnnouncementQuery) => ({
@@ -172,6 +221,49 @@ test('explores scenarios and fundamentals and records portfolio changes in isola
 		await main.locator('summary').filter({ hasText: 'Česká energie' }).click();
 		await expect(main.getByText('Na akcii', { exact: true })).toBeVisible();
 		await capture('forecast');
+		await button('Upravit odhad').click();
+		await expect(dialog.getByLabel('Hrubá celkem')).toHaveValue('2');
+		await dialog
+			.getByRole('button', { name: 'Obnovit automatický odhad' })
+			.click();
+		await expect(dialog.getByLabel('Hrubá celkem')).toHaveValue('');
+		await dialog.getByLabel('Čistá dividenda').fill('-1');
+		const submit = dialog.getByRole('button', { name: 'Uložit a přepočítat' });
+		await expect(submit).toBeDisabled();
+		await dialog.getByLabel('Čistá dividenda').fill('0,85');
+		await dialog.getByLabel('Hrubá celkem').fill('0');
+		await capture('estimate');
+		await submit.click();
+		await expect(main.getByText(/Vlastní čistá · 0,8500/)).toBeVisible();
+		await expect(main.getByText(/Mimořádná hrubá · 0,0000/)).toBeVisible();
+		await button('Nový scénář').click();
+		await dialog.getByLabel('Trend').selectOption('pessimistic_15');
+		await capture('create-scenario');
+		await dialog.getByRole('button', { name: 'Vytvořit a vypočítat' }).click();
+		await expect(main.getByLabel('Scénář')).toHaveValue('new-scenario');
+		await expect(main.getByRole('alert')).toContainText('Změny byly uloženy');
+		await button('Upravit trend').click();
+		await expect(dialog.getByLabel('Rok')).toBeDisabled();
+		await dialog.getByLabel('Trend').selectOption('pessimistic_30');
+		await submit.click();
+		await expect(
+			main.getByRole('heading', { name: /pessimistic_30/ }),
+		).toBeVisible();
+		await button('Nastavit jako výchozí').click();
+		await dialog.getByRole('button', { name: 'Nastavit jako výchozí' }).click();
+		await expect(main.getByText('Výchozí scénář byl nastaven.')).toBeVisible();
+		await button('Přepočítat').click();
+		await dialog.getByRole('button', { name: 'Přepočítat' }).click();
+		await expect(main.getByText(/Zobrazené částky jsou z/)).toBeVisible();
+		await expect(main.getByText('Přepočet byl dokončen.')).toBeVisible({
+			timeout: 8000,
+		});
+		await expect(main.getByText(/Zobrazené částky jsou z/)).toHaveCount(0);
+		await button('Přepočítat všechny').click();
+		await dialog.getByRole('button', { name: 'Přepočítat všechny' }).click();
+		await expect(
+			main.getByText('Přepočet byl zařazen do fronty.'),
+		).toBeVisible();
 		await button('Oznámené').click();
 		await expect(main.getByText('Mimořádná')).toBeVisible();
 		await button('Další stránka').click();

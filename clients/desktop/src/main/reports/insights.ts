@@ -7,6 +7,7 @@ import type {
 	ForecastTotals,
 	Fundamentals,
 } from '../../shared/insights';
+import { dividendTrends } from '../../shared/insights';
 import type { OrderOptions } from '../../shared/portfolio';
 import {
 	currency,
@@ -63,6 +64,7 @@ function scenario(input: unknown): DividendScenario {
 		id: uuid(data.id),
 		year: reportYear(data.year),
 		trend: string(data.trend),
+		trendCode: option(data.trendCode, dividendTrends),
 		state: option(data.state, [
 			'pending',
 			'recalculating',
@@ -141,6 +143,7 @@ export function parseForecast(input: unknown, id: string): ForecastDetail {
 			(input) => {
 				const row = object(input);
 				return {
+					recordId: uuid(row.recordId),
 					stock: stock(row.stock),
 					pieces: integer(row.pieces, 0, Number.MAX_SAFE_INTEGER),
 					usualMonths: list(row.usualMonths, monthNumber, 12),
@@ -151,6 +154,7 @@ export function parseForecast(input: unknown, id: string): ForecastDetail {
 					customNet: nullable(row.customNet, number),
 					customGross: nullable(row.customGross, number),
 					special: nullable(row.special, number),
+					specialGross: nullable(row.specialGross, number),
 					totals: totals(row.totals),
 				};
 			},

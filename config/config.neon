@@ -236,6 +236,7 @@ services:
 	- App\Api\Controller\FinanceController
 	- App\Api\Controller\PortfolioInsightsController
 	- App\Api\Controller\PortfolioWriteController
+	- App\Api\Controller\PortfolioPlanningController
 	- App\Stock\Valuation\Api\StockFundamentalsProvider
 	- App\Stock\Dividend\Api\DividendForecastSerializer
 	- App\Cash\Expense\Api\ExpenseOverviewProvider

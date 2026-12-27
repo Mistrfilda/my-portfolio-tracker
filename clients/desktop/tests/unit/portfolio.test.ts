@@ -87,6 +87,129 @@ describe('portfolio insights', () => {
 });
 
 describe('portfolio entries', () => {
+	it('validates watchlist inputs, replaces or clears a target and confirms removal', async () => {
+		const { request, writes } = setup();
+		const entry = {
+			id: null,
+			name: ' Example ',
+			ticker: 'EXM',
+			target: 12.25,
+			currency: 'USD',
+		} as const;
+		for (const bad of [
+			{ id: '../' },
+			{ name: ' ' },
+			{ ticker: '' },
+			{ target: 0.001 },
+			{ currency: null },
+		]) {
+			expect(() => writes.saveWatchlist({ ...entry, ...bad })).toThrow();
+		}
+		expect(() => writes.removeWatchlist('other')).toThrow();
+		expect(request).not.toHaveBeenCalled();
+		const receipt = { id: first, queued: null };
+		request.mockResolvedValueOnce(Response.json(receipt));
+		const input = { ...entry, owner: 'other' };
+		expect(await writes.saveWatchlist(input)).toEqual({
+			...receipt,
+			issue: null,
+		});
+		request.mockResolvedValueOnce(new Response(null, { status: 409 }));
+		expect((await writes.saveWatchlist(entry)).issue).toBe('duplicate');
+		request.mockResolvedValueOnce(Response.json(receipt));
+		expect(
+			(
+				await writes.saveWatchlist({
+					...entry,
+					id: first,
+					target: null,
+					currency: null,
+				})
+			).issue,
+		).toBeNull();
+		request.mockResolvedValueOnce(Response.json(receipt));
+		expect((await writes.removeWatchlist(first)).issue).toBeNull();
+		const path = '/api/v1/portfolio/watchlist';
+		expect(
+			request.mock.calls.map(([url, config]) => [
+				config?.method,
+				new URL(String(url)).pathname,
+			]),
+		).toEqual([
+			['POST', path],
+			['POST', path],
+			['PUT', path + '/' + first],
+			['DELETE', path + '/' + first],
+		]);
+		expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
+			name: 'Example',
+			ticker: 'EXM',
+			target: 12.25,
+			currency: 'USD',
+		});
+		expect(request.mock.calls[3]![1]?.body).toBeUndefined();
+	});
+
+	it('limits scenario and estimate writes to fixed paths and checks the dispatch receipt', async () => {
+		const { request, writes } = setup();
+		const input = { id: null, year: 2025, trendCode: 'neutral' } as const;
+		const values = {
+			customNet: null,
+			customGross: 2.5,
+			special: 0,
+			specialGross: null,
+		};
+		const row = { scenarioId: first, recordId: second, ...values };
+		expect(() => writes.saveScenario({ ...input, year: 2024 })).toThrow();
+		expect(() =>
+			writes.saveScenario({ ...input, year: new Date().getFullYear() + 2 }),
+		).toThrow();
+		expect(() => writes.saveEstimate({ ...row, special: -0.1 })).toThrow();
+		expect(() => writes.saveEstimate({ ...row, customNet: NaN })).toThrow();
+		expect(() =>
+			writes.saveEstimate({ ...row, recordId: '../wrong' }),
+		).toThrow();
+		expect(() => writes.recalculateScenario('not-an-id')).toThrow();
+		expect(request).not.toHaveBeenCalled();
+		const receipt = { id: first, queued: true };
+		request.mockResolvedValueOnce(Response.json(receipt));
+		expect(await writes.saveScenario(input)).toEqual({
+			...receipt,
+			issue: null,
+		});
+		request.mockResolvedValueOnce(Response.json({ ...receipt, queued: false }));
+		expect(await writes.saveEstimate(row)).toEqual({
+			id: first,
+			queued: false,
+			issue: null,
+		});
+		request.mockResolvedValueOnce(Response.json({ ...receipt, id: null }));
+		expect((await writes.recalculateAll()).issue).toBeNull();
+		request.mockResolvedValueOnce(Response.json(receipt));
+		expect((await writes.recalculateScenario(second)).issue).toBe('unknown');
+		request.mockResolvedValueOnce(Response.json({ id: first, queued: null }));
+		expect((await writes.setDefaultScenario(first)).issue).toBeNull();
+		request.mockResolvedValueOnce(Response.json({ id: first }));
+		expect((await writes.saveScenario({ ...input, id: first })).issue).toBe(
+			'unknown',
+		);
+		const path = '/api/v1/portfolio/dividends/forecasts';
+		expect(
+			request.mock.calls.map(([url, config]) => [
+				config?.method,
+				new URL(String(url)).pathname,
+			]),
+		).toEqual([
+			['POST', path],
+			['PUT', path + '/' + first + '/estimates/' + second],
+			['POST', '/api/v1/portfolio/dividends/recalculate'],
+			['POST', path + '/' + second + '/recalculate'],
+			['POST', path + '/' + first + '/default'],
+			['PUT', path + '/' + first],
+		]);
+		expect(JSON.parse(String(request.mock.calls[1]![1]?.body))).toEqual(values);
+	});
+
 	it('validates decimal inputs without silently rounding or changing signs', () => {
 		expect(decimal(' 12,25 ')).toBe(12.25);
 		expect(decimal('10.5')).toBe(10.5);

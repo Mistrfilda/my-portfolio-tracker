@@ -21,7 +21,7 @@ class StockAssetDividendForecastFacade
 	{
 	}
 
-	public function create(int $forYear, StockAssetDividendTrendEnum $trend): void
+	public function create(int $forYear, StockAssetDividendTrendEnum $trend): StockAssetDividendForecast
 	{
 		$stockAssetDividendForecast = new StockAssetDividendForecast(
 			$forYear,
@@ -32,6 +32,8 @@ class StockAssetDividendForecastFacade
 
 		$this->entityManager->persist($stockAssetDividendForecast);
 		$this->entityManager->flush();
+
+		return $stockAssetDividendForecast;
 	}
 
 	public function update(UuidInterface $id, StockAssetDividendTrendEnum $trend): void

@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button';
 const messages: Record<WriteIssue, string> = {
 	permissions:
 		'Chybí oprávnění portfolio:write. Po jeho povolení se přihlaste znovu.',
-	invalid: 'Zápis se nepodařilo uložit. Zkontrolujte datum, částky a měnu.',
+	invalid: 'Zápis se nepodařilo uložit. Zkontrolujte zadané údaje.',
+	duplicate:
+		'Tento ticker už ve vašem watchlistu je. Zvolte jiný nebo upravte existující titul.',
 	conflict:
 		'Údaje se změnily nebo už nejsou dostupné. Zavřete formulář a zkontrolujte obnovený přehled.',
 	unknown:
@@ -17,27 +19,29 @@ const messages: Record<WriteIssue, string> = {
 	session: 'Přihlášení vypršelo. Přihlaste se znovu.',
 };
 
-export interface EntryActions {
+export interface EntryActions<T = { positionId: string }> {
 	onClose: () => void;
 	refresh: () => void;
-	onSaved: () => void;
+	onSaved: (receipt: T) => void;
 }
 
-export function EntryDialog({
+export function EntryDialog<T extends object>({
 	title,
 	description,
 	submitLabel,
+	destructive = false,
 	onClose,
 	onSaved,
 	refresh,
 	save,
 	children,
-}: EntryActions & {
+}: EntryActions<T> & {
 	title: string;
 	description: string;
 	submitLabel: string;
-	save: (() => Promise<WriteResult>) | null;
-	children: ReactNode;
+	destructive?: boolean;
+	save: (() => Promise<WriteResult<T>>) | null;
+	children?: ReactNode;
 }) {
 	const lock = useRef(false);
 	const [busy, setBusy] = useState(false);
@@ -48,14 +52,14 @@ export function EntryDialog({
 		lock.current = true;
 		setBusy(true);
 		setIssue(null);
-		let result: WriteResult;
+		let result: WriteResult<T>;
 		try {
 			result = await save();
 		} catch {
 			result = { positionId: null, issue: 'unknown' };
 		}
 		if (result.issue === null) {
-			onSaved();
+			onSaved(result);
 			return;
 		}
 		lock.current = false;
@@ -75,6 +79,10 @@ export function EntryDialog({
 					<Dialog.Content className="w-full max-w-[560px] overflow-hidden rounded-2xl border bg-card shadow-xl">
 						<form
 							className="flex max-h-[90vh] flex-col"
+							onChange={() => {
+								if (issue === 'duplicate' || issue === 'invalid')
+									setIssue(null);
+							}}
 							onSubmit={(event) => {
 								event.preventDefault();
 								void submit();
@@ -101,14 +109,16 @@ export function EntryDialog({
 									</Button>
 								</Dialog.Close>
 							</div>
-							<div className="min-h-0 overflow-y-auto px-6 py-5">
-								<fieldset
-									disabled={busy || blocked}
-									className="min-w-0 space-y-4 text-sm"
-								>
-									{children}
-								</fieldset>
-							</div>
+							{children && (
+								<div className="min-h-0 overflow-y-auto px-6 py-5">
+									<fieldset
+										disabled={busy || blocked}
+										className="min-w-0 space-y-4 text-sm"
+									>
+										{children}
+									</fieldset>
+								</div>
+							)}
 							<div className="space-y-3 border-t px-6 py-4">
 								{issue && (
 									<p
@@ -124,7 +134,11 @@ export function EntryDialog({
 											{blocked ? 'Zavřít' : 'Zrušit'}
 										</Button>
 									</Dialog.Close>
-									<Button type="submit" disabled={!save || busy || blocked}>
+									<Button
+										type="submit"
+										variant={destructive ? 'destructive' : 'default'}
+										disabled={!save || busy || blocked}
+									>
 										{busy && <LoaderCircle className="animate-spin" />}
 										{busy ? 'Ukládám…' : submitLabel}
 									</Button>
@@ -149,28 +163,39 @@ export function AmountField({
 	value,
 	onChange,
 	allowZero = false,
+	optional = false,
+	minimum,
 }: {
 	label: string;
 	value: string;
 	onChange: (value: string) => void;
 	allowZero?: boolean;
+	optional?: boolean;
+	minimum?: number;
 }) {
-	const invalid = value !== '' && decimal(value, allowZero) === null;
+	const parsed = decimal(value, allowZero);
+	const invalid =
+		value !== '' &&
+		(parsed === null || (minimum !== undefined && parsed < minimum));
 	return (
 		<label className={field}>
 			<span>{label}</span>
 			<input
 				className={input}
 				inputMode="decimal"
-				placeholder="0,00"
-				required
+				placeholder={optional ? 'Nepovinné' : '0,00'}
+				required={!optional}
 				aria-invalid={invalid}
 				value={value}
 				onChange={(event) => onChange(event.target.value)}
 			/>
 			{invalid && (
 				<span className="text-xs text-negative">
-					{allowZero ? 'Zadejte nezápornou částku.' : 'Zadejte kladnou částku.'}
+					{minimum !== undefined
+						? 'Minimum je ' + minimum.toLocaleString('cs-CZ') + '.'
+						: allowZero
+							? 'Zadejte nezápornou částku.'
+							: 'Zadejte kladnou částku.'}
 				</span>
 			)}
 		</label>

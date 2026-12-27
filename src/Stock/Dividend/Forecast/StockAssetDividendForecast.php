@@ -49,7 +49,7 @@ class StockAssetDividendForecast implements Entity
 	private StockAssetDividendForecastStateEnum $state;
 
 	#[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
-	private ImmutableDateTime|null $lastRecalculatedAt;
+	private ImmutableDateTime|null $lastRecalculatedAt = null;
 
 	#[ORM\Column(type: Types::BOOLEAN)]
 	private bool $defaultForYear;

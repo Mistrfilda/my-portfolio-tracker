@@ -12,7 +12,7 @@ The PHP application stays in place. There is no root npm workspace: installing o
 
 ## Current scope
 
-The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, performance comparisons, saved reports, stock and cryptocurrency positions, a dividend calendar, watchlists, stock research, saved AI investment plans, Portu portfolios and investment goals. [Finance](#finance) covers expenses, work income, standup reports and taxes. The app opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. You can record Portu balances, stock purchases and sales in the desktop app. Finance stays read-only. Use the web application to create reports and investment plans.
+The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, performance comparisons, saved reports, stock and cryptocurrency positions, a dividend calendar, watchlists, stock research, saved AI investment plans, Portu portfolios and investment goals. [Finance](#finance) covers expenses, work income, standup reports and taxes. The app opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. You can record Portu balances, stock purchases and sales, manage personal watchlist targets and maintain dividend scenarios in the desktop app. Finance stays read-only. Use the web application to create reports and investment plans.
 
 The initial target is Apple Silicon (arm64), matching the development machine. Intel macOS, Windows, and Linux packages are not configured. The application identifier is `com.mistrfilda.portfolio.desktop`.
 
@@ -161,7 +161,7 @@ clients/desktop/
 └── electron-builder.yml       macOS packaging
 ```
 
-Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `session` API (get state, sign in, cancel, retry, sign out, and subscribe to state changes), the argument-free `dashboard.get()` and `stocks.get()` operations, read-only report queries and three typed portfolio operations.
+Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `session` API (get state, sign in, cancel, retry, sign out, and subscribe to state changes), the argument-free `dashboard.get()` and `stocks.get()` operations, read-only report queries and typed portfolio operations.
 
 - Stocks and dividends use `reports.closed(year, rates)`, `reports.dividends(year, basis)`, `reports.watchlist()`, `reports.valuations()` and `reports.research(stockId)`.
 - Cryptocurrency, Portu and goals use `reports.crypto()`, `reports.cryptoClosed(rates)`, `reports.portu()` and `reports.goalOverview(year)`.
@@ -243,7 +243,7 @@ Deploy these four GET endpoints with the desktop update. They require a user tok
 
 ## Watchlists and stock research
 
-Deploy these read-only routes together with [OpenAPI](openapi.yaml). They require a user token with the existing `portfolio:read` scope. Main validates the stock UUID and response fields, limits the fundamentals matrix to 16 MiB and other research responses to 4 MiB, and keeps no persistent research cache. A change of account closes the detail view and clears the lists.
+Deploy the research queries together with [OpenAPI](openapi.yaml). They require a user token with the existing `portfolio:read` scope. Main validates the stock UUID and response fields, limits the fundamentals matrix to 16 MiB and other research responses to 4 MiB, and keeps no persistent research cache. A change of account closes the detail view and clears the lists.
 
 **Watchlist** loads `GET /api/v1/portfolio/watchlist`. Personal entries and targets are separate from the shared catalog's watchlist flag. Matching follows the web's exchange aliases, ticker and target currency. An exact single match pre-fills the comparison. With several matches, choose a quote explicitly. Manual prices stay in the current view. The percentage is the change from the selected price to the target.
 
@@ -276,17 +276,22 @@ The four Finance screens read the signed-in user's data through five GET endpoin
 
 ## Recording portfolio changes
 
-The three POST routes under `/api/v1/portfolio` require a user token with `portfolio:write`. They update records in the tracker only. There is no connection to a brokerage trading system.
+Write operations under `/api/v1/portfolio` require a user token with `portfolio:write`. They update records in the tracker only. There is no connection to a brokerage trading system.
 
 - **Portu → Aktualizovat hodnotu** posts to `/portu/values`. Choose whether to update the current balance along with the historical value. Replacing an existing entry requires confirmation and the previously displayed amounts. The server rejects stale data.
 - **Akcie a pozice → Přidat pozici** loads the stock catalogue and active personal broker accounts from `GET /stocks/order-options` with `portfolio:read`. It posts the purchase to `/stocks/purchases`. The default broker total is the number of shares times the unit price in the trading currency. Enter the actual broker amount and currency separately when they differ.
 - **Akcie a pozice → Uzavřít** posts the sale of one full purchase lot to `/stocks/sales`. The price is per share in the trading currency. Broker proceeds must use the purchase's settlement currency.
+- **Watchlist → Můj seznam** adds personal entries with `POST /watchlist` and uses `PUT` or `DELETE /watchlist/{id}` for existing entries. A target requires a currency. Clear the price to remove the target. Adding a shared quote pre-fills the personal form and leaves the shared catalog unchanged.
+- **Dividendy → Predikce** creates a scenario with `POST /dividends/forecasts` and updates the trend with `PUT /dividends/forecasts/{id}`. Select the yearly default for the calendar or request recalculation of a single scenario or all active scenarios (current and future years).
+- **Predikce → Podle společností → Upravit odhad** replaces the per-share estimates with `PUT /dividends/forecasts/{id}/estimates/{recordId}`. Regular values cover one payment. Special values cover the year. Empty fields allow the server to calculate the corresponding amounts. Zero is an explicit override.
 
-Main validates each payload and serializes writes with session changes. It never automatically retries a POST. If confirmation is lost, check the refreshed portfolio before making another entry. Separate purchases with identical details are distinct records.
+Creating a scenario or changing its trend or estimates queues recalculation after persistence. The desktop checks for completion for a limited time. Use **Obnovit** to check later. If dispatch fails after saving, retry **Přepočítat** on the saved scenario. These operations use the existing `portfolio:write` permission. Deploy the updated API and OpenAPI together before updating the client.
+
+Main validates each payload and serializes writes with session changes. It never automatically retries a write. If confirmation is lost, check the refreshed portfolio before making another entry. Separate purchases with identical details are distinct records.
 
 ### Upgrading an existing desktop registration
 
-Deploy the backend and [OpenAPI contract](openapi.yaml) first. Before using the new desktop build, update the public desktop client's scope allowlist on that server. For the bundled internal client, the command is
+Deploy the backend and [OpenAPI contract](openapi.yaml) first. If the public desktop client does not yet allow all four scopes below, update its scope allowlist on that server. For the bundled internal client, the command is
 
 ```bash
 bin/console oauth:client:scopes 16ed2d5cc4b880ca0d45a3262e02c61d71a194b9 --scope=portfolio:read --scope=market:read --scope=finance:read --scope=portfolio:write

@@ -10,6 +10,7 @@ import {
 import { dashboardFixture } from '../fixtures/dashboard';
 import { stocksFixture } from '../fixtures/stocks';
 import { salesFixture } from '../fixtures/reports';
+import type { WatchlistInput } from '../../src/shared/portfolio';
 import {
 	researchFixture,
 	watchlistFixture,
@@ -77,6 +78,33 @@ test('compares watchlist targets, valuations and saved analyses in an isolated p
 					ipcMain.removeHandler(name);
 					ipcMain.handle(name, () => value);
 				}
+				ipcMain.removeHandler('portfolio:watchlist-save');
+				ipcMain.handle(
+					'portfolio:watchlist-save',
+					(_, input: WatchlistInput) => {
+						const entries = data.watchlist.items;
+						if (
+							entries.some(
+								(entry) =>
+									entry.ticker === input.ticker && entry.id !== input.id,
+							)
+						)
+							return { issue: 'duplicate', positionId: null };
+						const id = input.id ?? 'new-entry';
+						const saved = { ...input, id, quotes: [] };
+						if (input.id)
+							entries[entries.findIndex((entry) => entry.id === id)] = saved;
+						else entries.push(saved);
+						return { id, queued: null, issue: null };
+					},
+				);
+				ipcMain.removeHandler('portfolio:watchlist-remove');
+				ipcMain.handle('portfolio:watchlist-remove', (_, id: string) => {
+					data.watchlist.items = data.watchlist.items.filter(
+						(entry) => entry.id !== id,
+					);
+					return { id, queued: null, issue: null };
+				});
 				ipcMain.removeHandler('reports:research');
 				ipcMain.handle('reports:research', (_, id: string) =>
 					id === data.research.valuation.quote.stock.id
@@ -117,7 +145,39 @@ test('compares watchlist targets, valuations and saved analyses in an isolated p
 			dialog.getByRole('heading', { name: 'Vývoj ceny' }),
 		).toBeVisible();
 		await page.keyboard.press('Escape');
+		await main.getByRole('button', { name: 'Přidat titul' }).click();
+		await dialog.getByLabel('Název společnosti').fill('Orbit');
+		await dialog.getByLabel('Ticker').fill('EXM');
+		await dialog.getByLabel('Cílová nákupní cena').fill('12,25');
+		const add = dialog.getByRole('button', { name: 'Přidat titul' });
+		await expect(add).toBeDisabled();
+		await dialog.getByLabel('Měna').selectOption('EUR');
+		await add.click();
+		await expect(dialog.getByRole('alert')).toContainText('Tento ticker');
+		await dialog.getByLabel('Ticker').fill('ORB');
+		await expect(dialog.getByRole('alert')).toHaveCount(0);
+		await screenshot('watchlist-add');
+		await add.click();
+		await expect(main.getByText('Vstupní cena · ORB')).toBeVisible();
+		await main.getByRole('button', { name: 'Upravit ORB' }).click();
+		await expect(dialog.getByLabel('Cílová nákupní cena')).toHaveValue('12.25');
+		await dialog.getByLabel('Cílová nákupní cena').fill('');
+		await dialog.getByRole('button', { name: 'Uložit změny' }).click();
+		await expect(main.getByText('ORB · Bez cílové ceny')).toBeVisible();
+		await main.getByRole('button', { name: 'Odebrat ORB' }).click();
+		await dialog.getByRole('button', { name: 'Zrušit' }).click();
+		await main.getByRole('button', { name: 'Odebrat ORB' }).click();
+		await dialog.getByRole('button', { name: 'Odebrat titul' }).click();
+		await expect(main.getByText('Orbit', { exact: true })).toHaveCount(0);
 		await main.getByRole('button', { name: /Sdílený seznam/ }).click();
+		await main
+			.getByRole('button', { name: 'Přidat SOL do mého seznamu' })
+			.click();
+		await expect(dialog.getByLabel('Název společnosti')).toHaveValue(
+			'Solaris Group',
+		);
+		await expect(dialog.getByLabel('Měna')).toHaveValue('EUR');
+		await page.keyboard.press('Escape');
 		await main.getByRole('searchbox').fill('ceska');
 		await main.getByRole('button', { name: /Česká energie/ }).click();
 		await expect(dialog.getByRole('alert')).toContainText('Server nemohl');
