@@ -2,6 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { defaultConnection } from '../../src/main/auth/config';
 import { ReportsClient } from '../../src/main/reports/client';
 import {
+	expenseFixture,
+	incomeFixture,
+	workFixture,
+	workPageFixture,
+	taxFixture,
+} from '../fixtures/finance';
+import {
 	parsePeriodReport,
 	parsePeriodReports,
 	parseStatistics,
@@ -81,6 +88,90 @@ function setup() {
 		reports: new ReportsClient(defaultConnection, request).connect(auth),
 	};
 }
+
+describe('personal finance reports', () => {
+	it('checks periods, pages and identifiers before making any request', async () => {
+		const { request, reports } = setup();
+		expect(defaultConnection.scopes).toContain('finance:read');
+		expect(() => reports.expenses(2026, 13)).toThrow();
+		expect(() => reports.expenses(2026, 1.5)).toThrow();
+		expect(() => reports.workIncome(2019)).toThrow();
+		expect(() => reports.workReports(0)).toThrow();
+		expect(() => reports.workReport('../taxes')).toThrow();
+		expect(() => reports.taxes(2101)).toThrow();
+		expect(request).not.toHaveBeenCalled();
+		const expenses = expenseFixture();
+		const month = { ...expenses, month: 6, dividendIncome: null };
+		const work = workFixture();
+		request
+			.mockResolvedValueOnce(
+				Response.json({ ...expenses, rawBankDetails: 'excluded' }),
+			)
+			.mockResolvedValueOnce(Response.json(month))
+			.mockResolvedValueOnce(Response.json(incomeFixture()))
+			.mockResolvedValueOnce(Response.json(workPageFixture()))
+			.mockResolvedValueOnce(
+				Response.json({ ...work, gitlabItems: ['excluded'] }),
+			)
+			.mockResolvedValueOnce(Response.json(taxFixture()));
+		const annual = reports.expenses(2026, null);
+		expect(reports.expenses(2026, null)).toBe(annual);
+		expect((await annual).data).toEqual(expenses);
+		expect((await reports.expenses(2026, 6)).data).toEqual(month);
+		expect((await reports.workIncome(2026)).data).toEqual(incomeFixture());
+		expect((await reports.workReports(1)).data).toEqual(workPageFixture());
+		expect((await reports.workReport(work.report.id)).data).toEqual(work);
+		expect((await reports.taxes(2026)).data).toEqual(taxFixture());
+		expect(
+			request.mock.calls.map(([url, options]) => {
+				const target = new URL(String(url));
+				return options?.method + ' ' + target.pathname + target.search;
+			}),
+		).toEqual([
+			'GET /api/v1/finance/expenses?year=2026',
+			'GET /api/v1/finance/expenses?year=2026&month=6',
+			'GET /api/v1/finance/work-income?year=2026',
+			'GET /api/v1/finance/work-reports?page=1',
+			'GET /api/v1/finance/work-reports/' + work.report.id,
+			'GET /api/v1/finance/taxes?year=2026',
+		]);
+	});
+
+	it('rejects mismatched periods, records and malformed financial data', async () => {
+		const { request, reports } = setup();
+		const tax = taxFixture();
+		const empty = {
+			...tax,
+			latestStatus: null,
+			processedAt: null,
+			snapshot: null,
+		};
+		request
+			.mockResolvedValueOnce(Response.json(expenseFixture()))
+			.mockResolvedValueOnce(
+				Response.json({ ...incomeFixture(), currency: 'USD' }),
+			)
+			.mockResolvedValueOnce(Response.json(workPageFixture()))
+			.mockResolvedValueOnce(Response.json(workFixture()))
+			.mockResolvedValueOnce(
+				Response.json({
+					...tax,
+					snapshot: { ...tax.snapshot, liability: '0' },
+				}),
+			)
+			.mockResolvedValueOnce(Response.json(tax))
+			.mockResolvedValueOnce(Response.json(empty));
+		expect((await reports.expenses(2026, 4)).issue).toBe('invalid-response');
+		expect((await reports.workIncome(2026)).issue).toBe('invalid-response');
+		expect((await reports.workReports(2)).issue).toBe('invalid-response');
+		expect(
+			(await reports.workReport('00000000-0000-4000-8000-000000000124')).issue,
+		).toBe('invalid-response');
+		expect((await reports.taxes(2026)).issue).toBe('invalid-response');
+		expect((await reports.taxes(2025)).issue).toBe('invalid-response');
+		expect((await reports.taxes(2026)).data).toEqual(empty);
+	});
+});
 
 describe('personal portfolio reports', () => {
 	it('requests only validated AI history pages, scopes and run IDs', async () => {

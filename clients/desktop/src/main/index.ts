@@ -149,6 +149,41 @@ if (hasInstanceLock)
 		const stocks = new StocksService(auth, new StocksClient(defaultConnection));
 		const reports = new ReportsClient(defaultConnection).connect(auth);
 		ipcMain.handle(
+			REPORT_CHANNELS.expenses,
+			(event, ...args: Parameters<ReportsBridge['expenses']>) => {
+				assertTrustedSender(event, args, 2);
+				return reports.expenses(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.workIncome,
+			(event, ...args: Parameters<ReportsBridge['workIncome']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.workIncome(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.workReports,
+			(event, ...args: Parameters<ReportsBridge['workReports']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.workReports(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.workReport,
+			(event, ...args: Parameters<ReportsBridge['workReport']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.workReport(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.taxes,
+			(event, ...args: Parameters<ReportsBridge['taxes']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.taxes(...args);
+			},
+		);
+		ipcMain.handle(
 			REPORT_CHANNELS.closed,
 			(event, ...args: Parameters<ReportsBridge['closed']>) => {
 				assertTrustedSender(event, args, 2);

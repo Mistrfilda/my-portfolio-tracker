@@ -1,4 +1,20 @@
 import type {
+	ExpenseOverview,
+	WorkIncomeOverview,
+	WorkReportPage,
+	WorkReportDetail,
+	TaxOverview,
+} from '../../shared/finance';
+import {
+	financeYear,
+	financeMonth,
+	parseExpenseOverview,
+	parseWorkIncomeOverview,
+	parseWorkReports,
+	parseWorkReportDetail,
+	parseTaxOverview,
+} from './finance';
+import type {
 	ClosedCryptoPortfolio,
 	CryptoPortfolio,
 	PortuPortfolio,
@@ -63,6 +79,11 @@ export class ReportsClient extends ApiClient {
 		auth: Pick<SessionService, 'readAuthenticated' | 'getState'>,
 	): ReportsBridge {
 		const closed: Reads<ClosedPortfolio> = new Map();
+		const expenses: Reads<ExpenseOverview> = new Map();
+		const workIncome: Reads<WorkIncomeOverview> = new Map();
+		const workReports: Reads<WorkReportPage> = new Map();
+		const workReport: Reads<WorkReportDetail> = new Map();
+		const taxes: Reads<TaxOverview> = new Map();
 		const dividends: Reads<DividendCalendar> = new Map();
 		const watchlist: Reads<StockWatchlist> = new Map();
 		const valuations: Reads<StockValuations> = new Map();
@@ -99,6 +120,57 @@ export class ReportsClient extends ApiClient {
 		}
 
 		return {
+			expenses: (year, input) => {
+				const month = nullable(input, financeMonth);
+				const path =
+					'finance/expenses?year=' +
+					financeYear(year) +
+					(month === null ? '' : '&month=' + month);
+				return read(expenses, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parseExpenseOverview(value, year, month),
+						4 * 1024 * 1024,
+					),
+				);
+			},
+			workIncome: (year) => {
+				const path = 'finance/work-income?year=' + financeYear(year);
+				return read(workIncome, path, (token) =>
+					this.get(path, token, (value) =>
+						parseWorkIncomeOverview(value, year),
+					),
+				);
+			},
+			workReports: (page) => {
+				const path = 'finance/work-reports?page=' + reportPage(page);
+				return read(workReports, path, (token) =>
+					this.get(path, token, (value) => parseWorkReports(value, page)),
+				);
+			},
+			workReport: (id) => {
+				const path = 'finance/work-reports/' + uuid(id);
+				return read(workReport, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parseWorkReportDetail(value, id),
+						4 * 1024 * 1024,
+					),
+				);
+			},
+			taxes: (year) => {
+				const path = 'finance/taxes?year=' + financeYear(year);
+				return read(taxes, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parseTaxOverview(value, year),
+						4 * 1024 * 1024,
+					),
+				);
+			},
 			statistics: () => {
 				const path = 'portfolio/statistics';
 				return read(statistics, path, (token) =>

@@ -18,6 +18,22 @@ export function App() {
 							<Route path="settings" element={<SettingsPage />} />
 							<Route path="stocks" element={<StocksPage />} />
 							<Route
+								path="finance/expenses"
+								element={<ReportPage kind="expenses" />}
+							/>
+							<Route
+								path="finance/work-income"
+								element={<ReportPage kind="workIncome" />}
+							/>
+							<Route
+								path="finance/work-reports"
+								element={<ReportPage kind="workReports" />}
+							/>
+							<Route
+								path="finance/taxes"
+								element={<ReportPage kind="taxes" />}
+							/>
+							<Route
 								path="statistics"
 								element={<ReportPage kind="statistics" />}
 							/>

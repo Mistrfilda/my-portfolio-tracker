@@ -15,6 +15,17 @@ use Ramsey\Uuid\UuidInterface;
 class WorkReportRepository extends BaseRepository
 {
 
+	/** @return list<WorkReport> */
+	public function findRecentForCurrentAppAdmin(int $offset, int $limit): array
+	{
+		return $this->createQueryBuilder()
+			->orderBy('workReport.reportDate', 'DESC')
+			->setFirstResult($offset)
+			->setMaxResults($limit)
+			->getQuery()
+			->getResult();
+	}
+
 	public function findForCurrentAppAdmin(UuidInterface $id): WorkReport|null
 	{
 		$result = $this->createQueryBuilder()

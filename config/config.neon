@@ -233,6 +233,11 @@ services:
 	- App\Api\ApiAuthenticationMiddlewareFactory(apiKeys: @apiKeyMiddleware)
 	- App\Api\Controller\PingController
 	- App\Api\Controller\MeController
+	- App\Api\Controller\FinanceController
+	- App\Cash\Expense\Api\ExpenseOverviewProvider
+	- App\Cash\Income\WorkMonthlyIncome\Api\WorkIncomeProvider
+	- App\Work\Report\Api\WorkReportSerializer
+	- App\Tax\Api\TaxOverviewProvider
 	- App\Asset\Api\AssetPortfolioController
 	- App\Asset\Api\PortfolioAmountsSerializer
 	- App\Crypto\Position\Api\CryptoPortfolioProvider

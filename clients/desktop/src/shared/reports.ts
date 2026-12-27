@@ -1,4 +1,11 @@
 import type {
+	ExpenseOverview,
+	WorkIncomeOverview,
+	WorkReportPage,
+	WorkReportDetail,
+	TaxOverview,
+} from './finance';
+import type {
 	PortfolioStatistics,
 	PeriodReportPage,
 	PeriodReport,
@@ -24,6 +31,11 @@ import type {
 } from './research';
 
 export const REPORT_CHANNELS = {
+	expenses: 'reports:expenses',
+	workIncome: 'reports:work-income',
+	workReports: 'reports:work-reports',
+	workReport: 'reports:work-report',
+	taxes: 'reports:taxes',
 	statistics: 'reports:statistics',
 	periodReports: 'reports:period-reports',
 	periodReport: 'reports:period-report',
@@ -121,6 +133,14 @@ export interface DividendCalendar {
 }
 
 export interface ReportsBridge {
+	expenses: (
+		year: number,
+		month: number | null,
+	) => Promise<DashboardResult<ExpenseOverview>>;
+	workIncome: (year: number) => Promise<DashboardResult<WorkIncomeOverview>>;
+	workReports: (page: number) => Promise<DashboardResult<WorkReportPage>>;
+	workReport: (id: string) => Promise<DashboardResult<WorkReportDetail>>;
+	taxes: (year: number) => Promise<DashboardResult<TaxOverview>>;
 	statistics: () => Promise<DashboardResult<PortfolioStatistics>>;
 	periodReports: (page: number) => Promise<DashboardResult<PeriodReportPage>>;
 	periodReport: (id: string) => Promise<DashboardResult<PeriodReport>>;

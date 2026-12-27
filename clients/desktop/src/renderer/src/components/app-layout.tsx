@@ -1,13 +1,17 @@
 import {
 	Bitcoin,
 	BrainCircuit,
+	BriefcaseBusiness,
 	CalendarDays,
 	ChartColumn,
 	ChartNoAxesColumnIncreasing,
+	ClipboardList,
 	History,
+	Landmark,
 	LayoutDashboard,
 	PanelLeftClose,
 	PanelLeftOpen,
+	ReceiptText,
 	Scale,
 	Settings2,
 	Sparkles,
@@ -49,6 +53,23 @@ const navigation = [
 			{ to: '/valuations', label: 'Valuace', icon: Scale },
 			{ to: '/ai-analyses', label: 'AI analýzy', icon: BrainCircuit },
 			{ to: '/investment-plans', label: 'AI investiční plány', icon: Sparkles },
+		],
+	},
+	{
+		group: 'Finance',
+		items: [
+			{ to: '/finance/expenses', label: 'Přehled výdajů', icon: ReceiptText },
+			{
+				to: '/finance/work-income',
+				label: 'Příjmy z práce',
+				icon: BriefcaseBusiness,
+			},
+			{
+				to: '/finance/work-reports',
+				label: 'Pracovní přehledy',
+				icon: ClipboardList,
+			},
+			{ to: '/finance/taxes', label: 'Daně a odvody', icon: Landmark },
 		],
 	},
 ];
@@ -115,17 +136,17 @@ function Sidebar() {
 				aria-label="Hlavní navigace"
 				className="flex min-h-0 flex-1 flex-col"
 			>
-				<div className="min-h-0 space-y-2 overflow-y-auto py-1 [@media(min-height:740px)]:space-y-5">
+				<div className="min-h-0 space-y-1 overflow-y-auto [@media(min-height:760px)]:space-y-2 [@media(min-height:900px)]:space-y-4">
 					{navigation.map(({ group, items }) => (
 						<div key={group} role="group" aria-label={group}>
 							{collapsed ? (
 								<div className="mx-3 mb-3 border-t" />
 							) : (
-								<p className="mb-1 px-3 text-[11px] font-semibold tracking-[0.09em] text-muted-foreground uppercase">
+								<p className="px-3 text-[11px] leading-4 font-semibold tracking-[0.09em] text-muted-foreground uppercase [@media(min-height:760px)]:mb-1">
 									{group}
 								</p>
 							)}
-							<div className="space-y-0.5">
+							<div>
 								{items.map(({ to, label, icon: Icon }) => (
 									<NavLink
 										key={to}
@@ -135,7 +156,7 @@ function Sidebar() {
 										title={collapsed ? label : undefined}
 										className={({ isActive }) =>
 											cn(
-												'flex h-[30px] items-center gap-3 rounded-lg text-sm font-medium transition-colors focus-visible:-outline-offset-2 [@media(min-height:680px)]:h-8 [@media(min-height:710px)]:h-9 [@media(min-height:790px)]:h-10',
+												'flex h-[clamp(25px,calc(5vh-8px),40px)] items-center gap-3 rounded-lg text-sm font-medium transition-colors focus-visible:-outline-offset-2',
 												collapsed ? 'mx-auto w-10 justify-center' : 'px-3',
 												isActive
 													? 'bg-accent font-semibold text-accent-foreground'

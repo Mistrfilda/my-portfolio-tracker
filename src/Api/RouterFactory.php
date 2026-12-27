@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Api;
 
+use App\Api\Controller\FinanceController;
 use App\Api\Controller\MeController;
 use App\Api\Controller\PingController;
 use App\Asset\Api\AssetPortfolioController;
@@ -97,6 +98,16 @@ class RouterFactory
 		});
 		$portfolioGroup->add($this->requestValidationMiddleware);
 		$portfolioGroup->add($this->authentication->create(OAuthScope::PORTFOLIO_READ, requireUser: true));
+
+		$financeGroup = $slimApp->group('/api/v1/finance', function (RouteCollectorProxy $finance): void {
+			$finance->get('/expenses', FinanceController::class . ':expenses');
+			$finance->get('/work-income', FinanceController::class . ':income');
+			$finance->get('/work-reports', FinanceController::class . ':reports');
+			$finance->get('/work-reports/{id}', FinanceController::class . ':detail');
+			$finance->get('/taxes', FinanceController::class . ':taxes');
+		});
+		$financeGroup->add($this->requestValidationMiddleware);
+		$financeGroup->add($this->authentication->create(OAuthScope::FINANCE_READ, requireUser: true));
 
 		$marketGroup = $slimApp->group('/api/v1', function (RouteCollectorProxy $v1): void {
 			$v1->get('/exchange-rates', ExchangeRateController::class . ':list');

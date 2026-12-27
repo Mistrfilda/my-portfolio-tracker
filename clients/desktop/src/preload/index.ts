@@ -21,6 +21,26 @@ const desktop: DesktopBridge = {
 			ipcRenderer.invoke(STOCKS_CHANNEL) as Promise<StockPortfolioResult>,
 	},
 	reports: {
+		expenses: (year, month) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.expenses, year, month) as ReturnType<
+				ReportsBridge['expenses']
+			>,
+		workIncome: (year) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.workIncome, year) as ReturnType<
+				ReportsBridge['workIncome']
+			>,
+		workReports: (page) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.workReports, page) as ReturnType<
+				ReportsBridge['workReports']
+			>,
+		workReport: (id) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.workReport, id) as ReturnType<
+				ReportsBridge['workReport']
+			>,
+		taxes: (year) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.taxes, year) as ReturnType<
+				ReportsBridge['taxes']
+			>,
 		statistics: () =>
 			ipcRenderer.invoke(REPORT_CHANNELS.statistics) as ReturnType<
 				ReportsBridge['statistics']

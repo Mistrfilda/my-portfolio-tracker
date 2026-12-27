@@ -17,6 +17,8 @@ tags:
       description: Shared exchange rates and company dividend events.
     - name: Portfolio
       description: The authenticated user's portfolio data.
+    - name: Finance
+      description: Personal expenses, income, work reports and taxes. Requires user authorization.
 
 security:
     - OAuth2: [api:read]
@@ -105,6 +107,127 @@ paths:
                     $ref: '#/components/responses/Forbidden'
                 '503':
                     $ref: '#/components/responses/DataUnavailable'
+    /finance/expenses:
+        get:
+            summary: Expenses by settlement period, with signed CZK amounts and ex-date dividend income
+            tags: [Finance]
+            security:
+                - OAuth2: [finance:read]
+            parameters:
+                - $ref: '#/components/parameters/FinanceYear'
+                - name: month
+                  in: query
+                  schema: {type: integer, minimum: 1, maximum: 12}
+            responses:
+                '200':
+                    description: Expenses by settlement period, with signed CZK amounts and ex-date dividend income
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ExpenseOverview'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
+    /finance/work-income:
+        get:
+            summary: Recorded monthly earnings and current month planning data for the selected year
+            tags: [Finance]
+            security:
+                - OAuth2: [finance:read]
+            parameters:
+                - $ref: '#/components/parameters/FinanceYear'
+            responses:
+                '200':
+                    description: Recorded monthly earnings and current month planning data for the selected year
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WorkIncomeOverview'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+    /finance/work-reports:
+        get:
+            summary: Saved work reports for the signed-in user, newest standup date first
+            tags: [Finance]
+            security:
+                - OAuth2: [finance:read]
+            parameters:
+                - name: page
+                  in: query
+                  schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}
+            responses:
+                '200':
+                    description: Saved work reports for the signed-in user, newest standup date first
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WorkReportPage'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+    /finance/work-reports/{id}:
+        get:
+            summary: Sanitized work report and standup notes from the stored report
+            tags: [Finance]
+            security:
+                - OAuth2: [finance:read]
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema: {type: string, format: uuid}
+            responses:
+                '200':
+                    description: Sanitized work report and standup notes from the stored report
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WorkReportDetail'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    description: Work report not found for this user
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OAuthErrorResponse'
+    /finance/taxes:
+        get:
+            summary: Latest calculation status and last completed tax snapshot in CZK, without creating a profile or job
+            tags: [Finance]
+            security:
+                - OAuth2: [finance:read]
+            parameters:
+                - $ref: '#/components/parameters/FinanceYear'
+            responses:
+                '200':
+                    description: Latest calculation status and last completed tax snapshot in CZK, without creating a profile or job
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TaxOverview'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
     /portfolio/statistics:
         get:
             summary: Monthly and yearly portfolio performance
@@ -1093,6 +1216,11 @@ paths:
 
 components:
     parameters:
+        FinanceYear:
+            name: year
+            in: query
+            required: true
+            schema: {type: integer, minimum: 2020, maximum: 2100}
         DividendLimit:
             name: limit
             in: query
@@ -1142,6 +1270,7 @@ components:
                     scopes:
                         api:read: Read own portfolio and shared stock data
                         portfolio:read: Read own dashboard, holdings, goals, dividends, watchlists, stock research, saved analyses and identity
+                        finance:read: Read own expenses, income, work reports and taxes
                         market:read: Read shared exchange rates and company dividend events
                         home:read: Read own home devices and records
                         home:write: Create records for own home devices
@@ -1150,6 +1279,222 @@ components:
             in: header
             name: X-Api-Key
     schemas:
+        ExpenseOverview:
+            type: object
+            additionalProperties: false
+            required: [
+                generatedAt, year, currency, month, total, investments,
+                excludingInvestments, personalIncome, workIncome, dividendIncome, accounts, tags,
+                categories
+            ]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                year: {type: integer, minimum: 2020, maximum: 2100}
+                currency: {type: string, enum: [CZK]}
+                month: {type: integer, minimum: 1, maximum: 12, nullable: true}
+                total: {type: number}
+                investments: {type: number}
+                excludingInvestments: {type: number}
+                personalIncome: {type: number}
+                workIncome: {type: number}
+                dividendIncome: {type: number, nullable: true}
+                accounts: {type: array, maxItems: 1000, items: {$ref: '#/components/schemas/ExpenseAccount'}}
+                tags: {type: array, maxItems: 10000, items: {$ref: '#/components/schemas/ExpenseTag'}}
+                categories: {type: array, maxItems: 1000, items: {$ref: '#/components/schemas/ExpenseCategory'}}
+        ExpenseAccount:
+            type: object
+            additionalProperties: false
+            required: [name, amount]
+            properties:
+                name: {type: string}
+                amount: {type: number}
+        ExpenseTag:
+            type: object
+            additionalProperties: false
+            required: [id, name, amount, count]
+            properties:
+                id: {type: integer, minimum: 1}
+                name: {type: string}
+                amount: {type: number}
+                count: {type: integer, minimum: 0}
+        ExpenseCategory:
+            type: object
+            additionalProperties: false
+            required: [name, amount, items]
+            properties:
+                name: {type: string}
+                amount: {type: number}
+                items: {type: array, maxItems: 20000, items: {$ref: '#/components/schemas/ExpenseItem'}}
+        ExpenseItem:
+            type: object
+            additionalProperties: false
+            required: [settled, transaction, account, type, mainTag, tagIds, amount]
+            properties:
+                settled: {type: string, format: date}
+                transaction: {type: string, format: date, nullable: true}
+                account: {type: string}
+                type: {type: string}
+                mainTag: {type: string, nullable: true}
+                tagIds: {type: array, maxItems: 1000, items: {type: integer, minimum: 1}}
+                amount: {type: number}
+        WorkIncomeOverview:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, year, currency, total, hours, currentMonth, workingDaysLeft, goal, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                year: {type: integer, minimum: 2020, maximum: 2100}
+                currency: {type: string, enum: [CZK]}
+                total: {type: number}
+                hours: {type: number}
+                currentMonth: {type: integer, minimum: 1, maximum: 12, nullable: true}
+                workingDaysLeft: {type: integer, minimum: 0, maximum: 31, nullable: true}
+                goal: {type: number, nullable: true}
+                items: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/IncomeMonth'}}
+        IncomeMonth:
+            type: object
+            additionalProperties: false
+            required: [month, hours, hourlyRate, amount, updatedAt]
+            properties:
+                month: {type: integer, minimum: 1, maximum: 12}
+                hours: {type: number}
+                hourlyRate: {type: number}
+                amount: {type: number}
+                updatedAt: {type: string, format: date-time}
+        WorkReportPage:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, page, hasMore, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                page: {type: integer, minimum: 1, maximum: 1000000}
+                hasMore: {type: boolean}
+                items: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/WorkReportHeader'}}
+        WorkReportHeader:
+            type: object
+            additionalProperties: false
+            required: [id, date, updatedAt, partial, hours, entryCount, projectCount]
+            properties:
+                id: {type: string, format: uuid}
+                date: {type: string, format: date}
+                updatedAt: {type: string, format: date-time}
+                partial: {type: boolean}
+                hours: {type: number}
+                entryCount: {type: integer, minimum: 0}
+                projectCount: {type: integer, minimum: 0}
+        WorkReportDetail:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, report, from, to, standup, warnings, projects]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                report: {$ref: '#/components/schemas/WorkReportHeader'}
+                from: {type: string, format: date}
+                to: {type: string, format: date}
+                standup: {type: string, nullable: true}
+                warnings: {type: array, maxItems: 1000, items: {type: string}}
+                projects: {type: array, maxItems: 1000, items: {$ref: '#/components/schemas/WorkProject'}}
+        WorkProject:
+            type: object
+            additionalProperties: false
+            required: [name, client, hours, entries]
+            properties:
+                name: {type: string}
+                client: {type: string}
+                hours: {type: number}
+                entries: {type: array, maxItems: 10000, items: {$ref: '#/components/schemas/WorkEntry'}}
+        WorkEntry:
+            type: object
+            additionalProperties: false
+            required: [date, task, notes, hours, running, references]
+            properties:
+                date: {type: string, format: date}
+                task: {type: string}
+                notes: {type: string}
+                hours: {type: number}
+                running: {type: boolean}
+                references: {type: array, maxItems: 500, items: {type: string}}
+        TaxOverview:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, year, currency, latestStatus, processedAt, snapshot]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                year: {type: integer, minimum: 2020, maximum: 2100}
+                currency: {type: string, enum: [CZK]}
+                latestStatus: {type: string, enum: [queued, processing, completed, failed, null], nullable: true}
+                processedAt: {type: string, format: date-time, nullable: true}
+                snapshot: {$ref: '#/components/schemas/TaxSnapshot'}
+        TaxSnapshot:
+            type: object
+            nullable: true
+            additionalProperties: false
+            required: [
+                asOfDate, openYear, estimatedRules, reserveTargetDate, reserve, liability,
+                paid, remaining, overpayments, institutions, receivedIncome, annualIncome,
+                customForecast, expenses, businessBase, stockProceeds, stockBase, domesticDividends,
+                foreignDividends, foreignWithheld, deductions, deductibleDonations, taxBase, healthBase,
+                socialBase, payments, donations, warnings
+            ]
+            properties:
+                asOfDate: {type: string, format: date}
+                openYear: {type: boolean}
+                estimatedRules: {type: boolean}
+                reserveTargetDate: {type: string, format: date, nullable: true}
+                reserve: {type: number}
+                liability: {type: number}
+                paid: {type: number}
+                remaining: {type: number}
+                overpayments: {type: number}
+                institutions: {type: array, minItems: 3, maxItems: 3, items: {$ref: '#/components/schemas/TaxInstitution'}}
+                receivedIncome: {type: number}
+                annualIncome: {type: number}
+                customForecast: {type: boolean}
+                expenses: {type: number}
+                businessBase: {type: number}
+                stockProceeds: {type: number}
+                stockBase: {type: number}
+                domesticDividends: {type: number}
+                foreignDividends: {type: number}
+                foreignWithheld: {type: number}
+                deductions: {type: number}
+                deductibleDonations: {type: number}
+                taxBase: {type: number}
+                healthBase: {type: number}
+                socialBase: {type: number}
+                payments: {type: array, maxItems: 10000, items: {$ref: '#/components/schemas/TaxPayment'}}
+                donations: {type: array, maxItems: 10000, items: {$ref: '#/components/schemas/TaxDonation'}}
+                warnings: {type: array, maxItems: 1000, items: {type: string}}
+        TaxInstitution:
+            type: object
+            additionalProperties: false
+            required: [name, liability, paid, remaining, settlement, nextAdvance, periodicity, effectiveFrom]
+            properties:
+                name: {type: string}
+                liability: {type: number}
+                paid: {type: number}
+                remaining: {type: number}
+                settlement: {type: number}
+                nextAdvance: {type: number}
+                periodicity: {type: string}
+                effectiveFrom: {type: string}
+        TaxPayment:
+            type: object
+            additionalProperties: false
+            required: [date, role, amount, advance]
+            properties:
+                date: {type: string, format: date}
+                role: {type: string}
+                amount: {type: number}
+                advance: {type: boolean}
+        TaxDonation:
+            type: object
+            additionalProperties: false
+            required: [date, recipient, amount]
+            properties:
+                date: {type: string, format: date, nullable: true}
+                recipient: {type: string}
+                amount: {type: number}
         DashboardSummary:
             type: object
             additionalProperties: false

@@ -12,7 +12,7 @@ The PHP application stays in place. There is no root npm workspace: installing o
 
 ## Current scope
 
-The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, performance comparisons, saved reports, stock and cryptocurrency positions, a dividend calendar, watchlists, stock research, saved AI investment plans, Portu portfolios and investment goals. It opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. Portfolio access is read-only. Use the web application to manage positions and create reports and investment plans.
+The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, performance comparisons, saved reports, stock and cryptocurrency positions, a dividend calendar, watchlists, stock research, saved AI investment plans, Portu portfolios and investment goals. [Finance](#finance) covers expenses, work income, standup reports and taxes. The app opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. Portfolio and finance access is read-only. Use the web application to manage positions and create reports and investment plans.
 
 The initial target is Apple Silicon (arm64), matching the development machine. Intel macOS, Windows, and Linux packages are not configured. The application identifier is `com.mistrfilda.portfolio.desktop`.
 
@@ -130,7 +130,7 @@ clients/desktop/
 │   │   ├── api/              Shared authenticated HTTP and runtime value validation
 │   │   ├── auth/             Connection, PKCE callback, HTTP client, session and storage
 │   │   ├── dashboard/        Dashboard reads and response contracts
-│   │   ├── reports/          Personal portfolio report reads and response contracts
+│   │   ├── reports/          Portfolio and finance reads and response contracts
 │   │   └── stocks/           Stock holdings reads and response contracts
 │   ├── preload/               Small, typed bridge exposed to the renderer
 │   ├── shared/                Serializable bridge contracts and channel names
@@ -144,6 +144,7 @@ clients/desktop/
 │           ├── features/
 │           │   ├── assets/    Cryptocurrency, Portu and goal reports
 │           │   ├── dashboard/ Portfolio panels, loading and formatting
+│           │   ├── finance/   Expenses, work income, standup reports and taxes
 │           │   ├── plans/     Saved AI investment plans and allocation details
 │           │   ├── reports/   Sales, calendar, forecast and dividend history
 │           │   ├── research/  Watchlists, prices, valuations and saved AI analyses
@@ -167,6 +168,7 @@ Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `sess
 - Statistics use `reports.statistics()`, `reports.periodReports(page)` and `reports.periodReport(id)`.
 - Saved AI analyses use `reports.aiAnalyses(page, type)` and `reports.aiAnalysis(id)`.
 - Saved investment plans use `reports.investmentPlans(page)` and `reports.investmentPlan(id)`.
+- Finance uses `reports.expenses(year, month)`, `reports.workIncome(year)`, `reports.workReports(page)`, `reports.workReport(id)` and `reports.taxes(year)`.
 
 The renderer is ordinary React with no Node access. It cannot choose IPC channels, authentication URLs, API paths, HTTP headers or token values. Main validates every IPC sender and rejects unexpected arguments.
 
@@ -187,7 +189,7 @@ After login, the overview loads six GET endpoints.
 
 The goals panel groups full calendar-year goals under **Roční cíle**, monthly recurring goals and full calendar-month goals under **Měsíční cíle**, and weekly or custom periods under **Další cíle portfolia**. It uses the server's completion percentage relative to the starting amount; only the visual progress bar is limited to 0–100%, so exceeded or negative progress stays visible in the text. Empty and unavailable goals have distinct states. The light and dark themes share the web application's blue accent; gains and losses retain their semantic colors.
 
-The existing `portfolio:read market:read` authorization is sufficient; no new client or scope change is needed. `src/main/dashboard/` validates numeric responses against the selected shapes in [OpenAPI](openapi.yaml) and returns only explicitly selected fields. HTTP stays in main with bounded response size, timeouts, no redirects/cookies/cache and token-free errors. `SessionService.readAuthenticated` serializes reads with rotating refresh and logout, permits at most one 401 retry and discards responses when logout starts. Overlapping dashboard loads share one in-flight request.
+The dashboard uses `portfolio:read market:read`. The desktop also requests [the Finance permission](#upgrading-an-existing-desktop-registration) at login. `src/main/dashboard/` validates numeric responses against the selected shapes in [OpenAPI](openapi.yaml) and returns only explicitly selected fields. HTTP stays in main with bounded response size, timeouts, no redirects/cookies/cache and token-free errors. `SessionService.readAuthenticated` serializes reads with rotating refresh and logout, permits at most one 401 retry and discards responses when logout starts. Overlapping dashboard loads share one in-flight request.
 
 The React feature lives in `src/renderer/src/features/dashboard/`. Data loads on entry and through **Obnovit**. Sections fail independently. A failed manual refresh preserves that section's last successful data in memory with an explicit stale-data warning; initial failure shows an error without fabricated totals. Leaving the screen or losing the signed-in state discards the view, including after account changes. There is no disk cache of portfolio data.
 
@@ -257,6 +259,25 @@ The page opens the first completed run on the selected page through `/api/v1/por
 
 Only completed plans open through `/api/v1/portfolio/investment-plans/{id}`. The view shows the saved decision, cash reserve, suggested purchases, portfolio impact, risks and alternatives. Prices, currency conversions and portfolio weights reflect the original analysis. An existing stock can open its current research separately. The desktop cannot generate or import plans. Prompts, input snapshots and raw model responses stay on the server.
 
+## Finance
+
+The four Finance screens read the signed-in user's data through five GET endpoints under `/api/v1/finance`. They require a separate `finance:read` grant. The application loads each report on demand and keeps it in memory for the current account.
+
+- **Přehled výdajů** uses `/expenses?year=2026` with an optional `month`. The settlement date selects the period. Investments, accounts and category totals retain the signed amounts. A supplementary tag filters the category breakdown only. Dividend income uses the ex-date and is unavailable if an exchange rate is missing.
+- **Příjmy z práce** uses `/work-income?year=2026`. The current month's goal and working days support a local estimate of the hours needed. Entering a target leaves saved goals unchanged.
+- **Pracovní přehledy** uses `/work-reports?page=1` and `/work-reports/{id}`. The detail includes sanitized project entries and the saved standup outline. Opening it does not contact Harvest, GitLab or an AI service.
+- **Daně a odvody** uses `/taxes?year=2026`. The last completed snapshot has its own dates and remains visible if a newer job is pending or failed. Use the web application to edit tax inputs or request a new calculation.
+
+### Upgrading an existing desktop registration
+
+Deploy the backend and [OpenAPI contract](openapi.yaml) first. Before using the new desktop build, update the public desktop client's scope allowlist on that server. For the bundled internal client, the command is
+
+```bash
+bin/console oauth:client:scopes 16ed2d5cc4b880ca0d45a3262e02c61d71a194b9 --scope=portfolio:read --scope=market:read --scope=finance:read
+```
+
+This command replaces the entire allowlist. A change revokes the client's existing tokens. Sign in again to approve the additional access. Until the registration permits all three scopes, authorization of the new build will fail.
+
 ## React and shadcn conventions
 
 The UI uses React, Tailwind 4, shadcn/ui's Radix-based `new-york` components, and Lucide icons. The generated Button, Card, and Badge live in this repository: they are editable source, not a remote theme service. Radix supplies interaction/accessibility primitives, Tailwind supplies styling utilities, and the local components combine them into the visual controls.
@@ -285,7 +306,7 @@ Review generated source, dependency changes, imports, and accessibility before u
 
 ## OAuth2 connection and login
 
-Public connection settings live in [connection.json](../clients/desktop/src/main/auth/connection.json) and are validated and bundled into main. The configured server is `http://my-new-portfolio-tracker.internal`, with public client ID `16ed2d5cc4b880ca0d45a3262e02c61d71a194b9` and scopes `portfolio:read market:read`. That client is already registered as “My Portfolio Desktop (internal)”.
+Public connection settings live in [connection.json](../clients/desktop/src/main/auth/connection.json) and are validated and bundled into main. The configured server is `http://my-new-portfolio-tracker.internal`, with public client ID `16ed2d5cc4b880ca0d45a3262e02c61d71a194b9` and scopes `portfolio:read market:read finance:read`. That client is registered as “My Portfolio Desktop (internal)”. See [upgrading an existing desktop registration](#upgrading-an-existing-desktop-registration) for the finance permission.
 
 `allowInsecureHttp: true` explicitly enables the requested LAN deployment. HTTPS remains the normal configuration requirement when that option is false. HTTP does not encrypt traffic, even within a LAN; it is an explicit choice for this installation. No global certificate validation or Electron security settings are disabled.
 

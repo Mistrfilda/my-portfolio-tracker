@@ -8,6 +8,22 @@ import { Valuations } from '@/features/research/valuations';
 import { useSession } from '@/lib/session';
 
 const pages = {
+	expenses: {
+		title: 'Přehled výdajů',
+		Report: lazy(() => import('@/features/finance/expenses')),
+	},
+	workIncome: {
+		title: 'Příjmy z práce',
+		Report: lazy(() => import('@/features/finance/work-income')),
+	},
+	workReports: {
+		title: 'Pracovní přehledy',
+		Report: lazy(() => import('@/features/finance/work-reports')),
+	},
+	taxes: {
+		title: 'Daně a odvody',
+		Report: lazy(() => import('@/features/finance/taxes')),
+	},
 	statistics: {
 		title: 'Statistiky portfolia',
 		Report: lazy(() => import('@/features/statistics/statistics')),
