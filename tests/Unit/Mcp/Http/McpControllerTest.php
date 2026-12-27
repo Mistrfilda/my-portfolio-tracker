@@ -18,6 +18,7 @@ use App\Mcp\Tool\SimulateStockPurchaseTool;
 use App\Mcp\Tool\StockDividendsTool;
 use App\Mcp\Tool\StockPriceHistoryTool;
 use App\Mcp\Tool\StockValuationDetailTool;
+use App\Mcp\Tool\TaxOverviewTool;
 use App\Mcp\Tool\WatchlistTool;
 use App\OAuth2\Authorization\OAuthUserAuthenticator;
 use App\OAuth2\Client\OAuthClient;
@@ -318,7 +319,7 @@ class McpControllerTest extends TestCase
 		);
 	}
 
-	public function testDefaultServerExposesAllNineToolsAndThreePrompts(): void
+	public function testDefaultServerExposesReadOnlyToolsAndInvestmentPrompts(): void
 	{
 		$controller = new McpController($this->createDefaultServerFactory(), new NullLogger());
 
@@ -336,7 +337,20 @@ class McpControllerTest extends TestCase
 		self::assertIsArray($toolsBody);
 		self::assertIsArray($toolsBody['result']);
 		self::assertIsArray($toolsBody['result']['tools']);
-		self::assertCount(9, $toolsBody['result']['tools']);
+		self::assertCount(10, $toolsBody['result']['tools']);
+		$tools = array_column($toolsBody['result']['tools'], null, 'name');
+		self::assertArrayHasKey('get_tax_overview', $tools);
+		$taxTool = $tools['get_tax_overview'];
+		self::assertIsArray($taxTool);
+		self::assertIsArray($taxTool['annotations']);
+		self::assertTrue($taxTool['annotations']['readOnlyHint']);
+		self::assertFalse($taxTool['annotations']['destructiveHint']);
+		self::assertIsArray($taxTool['inputSchema']);
+		self::assertIsArray($taxTool['inputSchema']['properties']);
+		self::assertEqualsCanonicalizing(
+			['year', 'scenarioIncomeCzk', 'section', 'offset'],
+			array_keys($taxTool['inputSchema']['properties']),
+		);
 
 		$promptsResponse = $controller->handle(
 			$this->createJsonRpcRequest([
@@ -387,6 +401,7 @@ class McpControllerTest extends TestCase
 			self::createStub(AiAnalysesTool::class),
 			self::createStub(InvestmentPlansTool::class),
 			self::createStub(SimulateStockPurchaseTool::class),
+			self::createStub(TaxOverviewTool::class),
 			new InvestmentPrompts(),
 		);
 	}
@@ -406,6 +421,7 @@ class McpControllerTest extends TestCase
 			self::createStub(AiAnalysesTool::class),
 			self::createStub(InvestmentPlansTool::class),
 			self::createStub(SimulateStockPurchaseTool::class),
+			self::createStub(TaxOverviewTool::class),
 			new InvestmentPrompts(),
 		) extends McpServerFactory {
 

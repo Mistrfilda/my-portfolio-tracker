@@ -311,6 +311,7 @@ services:
 	- App\Mcp\Tool\AiAnalysesTool
 	- App\Mcp\Tool\InvestmentPlansTool
 	- App\Mcp\Tool\SimulateStockPurchaseTool
+	- App\Mcp\Tool\TaxOverviewTool
 	- App\Mcp\Prompt\InvestmentPrompts
 	- App\Mcp\McpServerFactory
 	- App\Mcp\Http\McpController(corsAllowedOrigins: %api.corsAllowedOrigins%)

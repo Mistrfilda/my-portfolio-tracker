@@ -1,8 +1,8 @@
-# Stock MCP Server (LAN Read-Only)
+# MCP server pro portfolio a daně (LAN, pouze čtení)
 
 Aplikace poskytuje bezstavový read-only **Model Context Protocol (MCP)** server na endpointu `/api/mcp` postavený nad oficiálním `mcp/sdk` a stávajícím OAuth 2.1 serverem (`src/OAuth2/`).
 
-Umožňuje lokálním AI agentům v místní síti (Claude Code, Codex CLI, Gemini CLI, Cursor) interaktivně analyzovat tvoje portfolio, watchlisty, valuace, dividendy, cenovou historii, historické AI analýzy, investiční plány a spouštět in-memory what-if simulace nákupu bez jakéhokoli zápisu do databáze.
+Lokální AI agenti v místní síti (Claude Code, Codex CLI, Gemini CLI, Cursor) mohou analyzovat tvoje portfolio, watchlisty, valuace, dividendy, cenovou historii, historické AI analýzy, investiční plány a daňové přehledy. Mohou také simulovat nákup akcií nebo změnu ročního příjmu bez zápisu do databáze.
 
 ---
 
@@ -11,6 +11,7 @@ Umožňuje lokálním AI agentům v místní síti (Claude Code, Codex CLI, Gemi
 - **Pouze lokální síť (LAN)**: Server je určen pro provoz na lokální produkční instanci bez zveřejnění do internetu. Cloudové konektory volající MCP z externích serverů (např. webový ChatGPT Connector) se do izolované LAN záměrně nedostanou.
 - **Autentizace OAuth 2.1 + PKCE**: Každý požadavek na `/api/mcp` vyžaduje platný uživatelský Bearer access token se scopem `mcp:read` (`requireUser: true`). Client-credentials tokeny bez uživatele jsou odmítnuty (`403`).
 - **Izolace per `AppAdmin`**: Veškeré pozice, jednoduchý watchlist, `investorInstructions`, AI analýzy, dividendové záznamy a investiční plány jsou striktně filtrovány podle přihlášeného uživatele z tokenu.
+- **Daňové údaje** jsou dostupné i dříve autorizovaným klientům s uživatelským oprávněním `mcp:read`. Zahrnují pracovní příjmy, popisy daňových plateb, příjemce darů a poznámky z přehledu daného uživatele.
 - **Striktní read-only režim**: Žádný MCP nástroj nemění databázi, nespouští RabbitMQ joby ani nevolá placená AI API. Surové prompty (`generatedPrompt`) ani `rawResponse` se přes MCP nevrací.
 - **OAuth 2.1 Discovery & LAN-safe DCR**:
   - `GET /.well-known/oauth-protected-resource` a `GET /.well-known/oauth-protected-resource/api/mcp` (RFC 9728)
@@ -37,7 +38,7 @@ php bin/console oauth:client:create "Claude Code" --public --scope=mcp:read --re
 
 ---
 
-## Dostupné MCP nástroje (9 read-only tools)
+## Dostupné MCP nástroje (10)
 
 | Nástroj | Popis |
 | --- | --- |
@@ -50,8 +51,24 @@ php bin/console oauth:client:create "Claude Code" --public --scope=mcp:read --re
 | `get_ai_analyses` | Poslední AI analýzy (`portfolio`, `watchlist`, `market`, `daily_brief`, `single_stock`), akční checklisty a historie per-stock hodnocení bez surových promptů. |
 | `get_investment_plans` | Uložené investiční plány s alokacemi, dopadem na portfolio, alternativami, riziky a odkazem na referenční analýzu. |
 | `simulate_stock_purchase` | Simulace nákupu celých kusů podle rozpočtu (`amount` a `amountCurrency`) nebo kladného celého počtu kusů (`shares`), volitelně s `priceOverride`. Vrací počet kusů, investovanou částku, průměrnou nákupní cenu, změnu vah pozice i sektoru a odhad roční dividendy. |
+| `get_tax_overview` | Daně a odvody OSVČ podle roku. Vrací podklady pro přiznání, výpočty a zálohy pro FÚ, zdravotní pojišťovnu a ČSSZ, doplatky, přeplatky, rezervu, upozornění a volitelný scénář. |
 
 Při zadání rozpočtu simulace zaokrouhlí počet kusů dolů a vrátí nevyužitou částku v měně rozpočtu v poli `simulation.remainingAmount`. Pokud rozpočet nestačí ani na jeden kus, nástroj vrátí chybu. Při přímém zadání počtu kusů je `remainingAmount` rovno `null`.
+
+### Daňový přehled
+
+`get_tax_overview` bez parametrů vrátí souhrn aktuálního roku. Parametr `year` přijímá roky 2020–2100 stejně jako webová stránka `/tax-overview/`.
+
+| Příklad volání | Co agent získá |
+| --- | --- |
+| `get_tax_overview(year: 2026)` | Výchozí `section: "summary"` obsahuje i měsíční příjmy, odpočty, slevy, souhrny dividend podle států, porovnání režimů zdanění, nastavení roku, aktuální ruční dary a počty řádků v `itemCounts`. |
+| `get_tax_overview(year: 2026, section: "all")` | Celý přehled včetně všech jednotlivých prodejů akcií, dividend, plateb a darů. U dlouhých přehledů může klient odpověď zkrátit. |
+| `get_tax_overview(year: 2026, section: "payments", offset: 20)` | Další stránka plateb. Sekce `stockSales`, `dividends`, `payments` a `donations` vracejí až 20 řádků. Začni od nuly a předávej `nextOffset` jako další `offset`, dokud není `null`. |
+| `get_tax_overview(year: 2026, scenarioIncomeCzk: 1500000)` | U otevřeného roku s hotovým přehledem porovná `scenarioComparison` výsledek pro celoroční příjem ze samostatné činnosti před výdaji včetně už přijatých plateb. V režimu `summary` i `all` zůstává původní odhad uložený beze změny. |
+
+`generatedAt` označuje čas odpovědi MCP. Výpočet ve `snapshot` odpovídá poslednímu dokončenému přehledu k datu `completedReport.asOfDate`. Čas dokončení je v `completedReport.processedAt`. Stav nejnovějšího požadavku najdeš v `latestReport`. Pokud přepočet běží nebo selhal, mohou být aktuální `profile` a `manualDonations` novější než výpočet. Ruční dary jsou ve výpočtu už zahrnuté spolu s bankovními dary podle stavu v době výpočtu.
+
+Při `hasSnapshot: false` ještě chybí dokončený výpočet. Přehled vygeneruj ve webové aplikaci. Nástroj nevytváří profil, nespouští přepočet ani neukládá scénář.
 
 ## Dostupné MCP prompty (3)
 
