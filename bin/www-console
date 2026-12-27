@@ -1,0 +1,16 @@
+#!/bin/sh
+
+CDPATH= cd "$(dirname "$0")/.." || exit 1
+
+case "$(id -un)" in
+	root)
+		exec runuser -u www-data -- bin/console "$@"
+		;;
+	www-data)
+		exec bin/console "$@"
+		;;
+	*)
+		echo "Run bin/www-console as root or www-data." >&2
+		exit 1
+		;;
+esac
