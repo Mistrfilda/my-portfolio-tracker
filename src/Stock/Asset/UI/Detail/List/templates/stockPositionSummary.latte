@@ -7,10 +7,11 @@
 {var $currentOffset = $summary->getPriceOffset($summary->currentPrice)}
 {var $averageOffset = $summary->getPriceOffset($summary->averagePrice)}
 {var $count = count($holding->getPositions())}
+{var $tooltipPrefix = 'purchase-' . $holding->getHtmlTarget() . '-'}
 
-<div class="grid gap-2.5 border-t border-gray-200 bg-slate-50 p-2.5 text-xs tabular-nums @min-[570px]:grid-cols-2 @min-[860px]:grid-cols-[1.07fr_1fr_1fr] @5xl:gap-3 @5xl:p-3 @5xl:text-[13px]">
-	<section class="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3.5 @5xl:px-4
-		@min-[570px]:col-span-2 @min-[570px]:grid @min-[570px]:grid-cols-2 @min-[570px]:gap-x-5 @min-[860px]:col-span-1 @min-[860px]:flex">
+<div class="grid border-t border-gray-200 bg-white text-xs tabular-nums @min-[570px]:grid-cols-2 @min-[860px]:grid-cols-3 @5xl:text-[13px]">
+	<section class="flex flex-col gap-2 p-3 @lg:px-4
+		@min-[570px]:@max-[860px]:col-span-2 @min-[570px]:@max-[860px]:grid @min-[570px]:@max-[860px]:grid-cols-2 @min-[570px]:@max-[860px]:gap-x-8">
 		<div class="flex flex-wrap items-center justify-between gap-1">
 			<h3 class="flex items-center gap-2 font-semibold">
 				{renderSvg App\UI\Icon\SvgIcon::BRIEFCASE->value, ['class' => 'size-[18px] text-blue-700']}
@@ -18,11 +19,12 @@
 			</h3>
 			<span class="text-slate-600" title="Podíl na hodnotě otevřených akciových pozic">Váha {$weight|percentage}</span>
 		</div>
-		<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+		<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 @min-[860px]:mt-3">
 			<strong class="text-xl font-bold tracking-tight @5xl:text-2xl">{$holding->getCurrentAmount()|summaryPriceFormat}</strong>
 			<span n:if="$currency !== App\Currency\CurrencyEnum::CZK" class="text-slate-600">{$holding->getCurrentPriceInCzk()|summaryPriceFormat}</span>
 		</div>
-		<dl class="col-start-2 row-span-2 row-start-1 space-y-1.5 border-t border-slate-200 pt-2.5 text-slate-600
+		<dl class="col-start-2 row-span-2 row-start-1 mt-auto space-y-1.5 border-t border-slate-200 pt-2.5 text-slate-600
+			@min-[570px]:@max-[860px]:mt-0 @min-[570px]:@max-[860px]:-ml-4
 			@min-[570px]:@max-[860px]:self-center @min-[570px]:@max-[860px]:border-t-0 @min-[570px]:@max-[860px]:border-l
 			@min-[570px]:@max-[860px]:pt-0 @min-[570px]:@max-[860px]:pl-4">
 			{include result, 'Zisk / ztráta', $gain, $holding->getTotalInvestedAmount()->getPrice()}
@@ -32,16 +34,20 @@
 		</dl>
 	</section>
 
-	<section class="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3.5 @5xl:px-4">
-		<div class="flex flex-wrap items-center justify-between gap-1">
+	<section class="flex flex-col gap-2 border-t border-gray-200 p-3 @lg:px-4 @min-[860px]:border-t-0 @min-[860px]:border-l">
+		<div class="@container flex flex-wrap items-center justify-between gap-1">
 			<h3 class="flex items-center gap-2 font-semibold">
 				{renderSvg App\UI\Icon\SvgIcon::TAG->value, ['class' => 'size-[18px] text-blue-700']}
 				Cena za akcii
 			</h3>
-			<strong title="Rozdíl mezi aktuální a průměrnou nákupní cenou"
-				n:class="$summary->differencePerShare > 0 ? 'text-emerald-700', $summary->differencePerShare < 0 ? 'text-rose-700'">
-				{if $summary->differencePerShare > 0}+{/if}{$summary->differencePerShare|currency:$currency}
-			</strong>
+			<span class="inline-flex items-center gap-1.5 text-xs text-slate-600" title="Aktuální cena za akcii oproti průměrné nákupní ceně">
+				<span class="h-1.5 w-4 rounded-full bg-blue-300"></span>
+				<span class="@min-[310px]:hidden">Rozdíl</span>
+				<span class="hidden @min-[310px]:inline">Oproti průměru</span>
+				<strong n:class="$summary->differencePerShare > 0 ? 'text-emerald-700', $summary->differencePerShare < 0 ? 'text-rose-700'">
+					{if $summary->differencePerShare > 0}+{/if}{$summary->differencePerShare|currency:$currency}
+				</strong>
+			</span>
 		</div>
 		<dl class="flex flex-wrap justify-between gap-2 text-xs text-slate-600">
 			<div n:class="$currentOffset > $averageOffset ? 'order-last text-right'">
@@ -54,34 +60,60 @@
 			</div>
 		</dl>
 		<figure class="text-xs text-slate-600">
-			<div class="relative mx-2 mt-1 mb-2 h-1.5 rounded-full bg-slate-200" aria-hidden="true">
-				<span class="absolute h-full rounded-full bg-blue-300"
-					n:attr="style: 'left: ' . min($currentOffset, $averageOffset) . '%; width: ' . abs($currentOffset - $averageOffset) . '%'"></span>
-				<span n:foreach="$summary->purchasePrices as $purchase" class="absolute -top-0.5 h-2.5 w-0.5 -translate-x-1/2 rounded bg-slate-400"
-					n:attr="style: 'left: ' . $summary->getPriceOffset($purchase) . '%'" title="Nákup za {$purchase|currency:$currency}"></span>
-				<span class="absolute top-1/2 size-2.5 -translate-1/2 rotate-45 bg-slate-500 ring-2 ring-white" n:attr="style: 'left: ' . $averageOffset . '%'"></span>
-				<span class="absolute top-1/2 size-3 -translate-1/2 rounded-full bg-blue-600 ring-2 ring-white" n:attr="style: 'left: ' . $currentOffset . '%'"></span>
+			<div class="relative mx-2 h-6" x-on:mouseleave="activePurchases.length = 0" x-on:mouseover.self="activePurchases.length = 0"
+				x-on:click.outside="activePurchases.length = 0" x-on:keydown.escape.window="activePurchases.length = 0">
+				<div class="pointer-events-none absolute inset-x-0 top-1 h-1.5 rounded-full bg-slate-200" aria-hidden="true">
+					<span class="pointer-events-auto absolute h-full rounded-full bg-blue-300" x-on:mouseenter="activePurchases.length = 0"
+						title="Rozdíl mezi průměrnou nákupní a aktuální cenou za akcii"
+						n:attr="style: 'left: ' . min($currentOffset, $averageOffset) . '%; width: ' . abs($currentOffset - $averageOffset) . '%'"></span>
+					<span class="absolute top-1/2 size-2.5 -translate-1/2 rotate-45 bg-slate-500 ring-2 ring-white" n:attr="style: 'left: ' . $averageOffset . '%'"></span>
+					<span class="absolute top-1/2 size-3 -translate-1/2 rounded-full bg-blue-600 ring-2 ring-white" n:attr="style: 'left: ' . $currentOffset . '%'"></span>
+				</div>
+				{foreach $summary->purchasePrices as $index => $purchase}
+					<button type="button" class="absolute flex size-6 -translate-x-1/2 cursor-pointer items-end justify-center rounded pb-1 focus-visible:outline-2 focus-visible:outline-blue-600"
+						n:attr="style: 'left: ' . $summary->getPriceOffset($purchase) . '%'"
+						aria-label="Nákup za {$purchase|currency:$currency}" aria-describedby="{$tooltipPrefix}{$index}"
+						x-on:mouseenter="inspectPurchase($el)" x-on:focus="inspectPurchase($el)" x-on:click="inspectPurchase($el)" x-on:blur="activePurchases.length = 0">
+						<span class="rounded-full" x-bind:class="activePurchases.includes({$index}) ? 'h-3 w-1 bg-blue-700 ring-1 ring-white' : 'h-2 w-0.5 bg-slate-500'"></span>
+					</button>
+				{/foreach}
+				<div x-cloak x-show="activePurchases.length" class="absolute z-10 w-64 max-w-full"
+					x-bind:class="activePurchases.length > 1 ? 'bottom-full pb-1.5' : 'top-full'"
+					x-bind:style="{ left: markerPosition, translate: '-' + markerPosition }">
+					<div class="max-h-28 divide-y divide-slate-700 overflow-y-auto rounded-lg bg-slate-900 px-3 py-1 text-white shadow-lg">
+						{foreach $holding->getPositions() as $row}
+							{var $index = $iterator->counter0}
+							{var $order = $row->getStockPosition()}
+							<div id="{$tooltipPrefix}{$index}" role="tooltip" x-show="activePurchases.includes({$index})"
+								class="flex flex-wrap items-center justify-between gap-x-2 py-1">
+								<span>{$order->getOrderDate()|datetimeFormat:App\Utils\Datetime\DatetimeConst::SYSTEM_DATE_FORMAT}</span>
+								<strong class="font-semibold">{$order->getOrderPiecesCount()} ks × {$order->getPricePerPiece()|assetPriceFormat}</strong>
+							</div>
+						{/foreach}
+					</div>
+				</div>
 			</div>
-			<figcaption class="flex flex-wrap justify-between gap-x-2">
+			<figcaption class="flex flex-wrap items-center justify-between gap-x-2" x-bind:class="{ invisible: activePurchases.length === 1 }">
 				<span>{$summary->minimumPrice|number:2, '.', ' '}</span>
-				<span title="Svislé značky ukazují jednotlivé nákupy">Rozpětí cen</span>
+				<span class="inline-flex items-center gap-1.5"><span class="h-2 w-0.5 rounded-full bg-slate-500"></span>Nákupy</span>
+				<span class="sr-only">Modrá úsečka ukazuje rozdíl mezi průměrnou nákupní a aktuální cenou za akcii.</span>
 				<span>{$summary->maximumPrice|number:2, '.', ' '}</span>
 			</figcaption>
 		</figure>
-		<div class="flex flex-wrap justify-between gap-x-2 border-t border-slate-200 pt-2 text-xs text-slate-600">
+		<div class="mt-auto flex flex-wrap justify-between gap-x-2 border-t border-slate-200 pt-2 text-xs text-slate-600">
 			<span>{$count} {if $count === 1}nákup{elseif $count <= 4}nákupy{else}nákupů{/if} · {$holding->getPiecesCount()} ks</span>
 			<span>Investováno <strong class="font-semibold whitespace-nowrap text-gray-900">{$holding->getTotalInvestedAmount()|summaryPriceFormat}</strong></span>
 		</div>
 	</section>
 
-	<section class="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3.5 @5xl:px-4">
+	<section class="flex flex-col gap-2 border-t border-gray-200 p-3 @lg:px-4 @min-[570px]:border-l @min-[860px]:border-t-0">
 		<h3 class="flex items-center gap-2 font-semibold">
 			{renderSvg App\UI\Icon\SvgIcon::BANKNOTES->value, ['class' => 'size-[18px] text-blue-700']}
 			Dividendy za 365 dní
 		</h3>
 		{if $summary->grossDividendPerShare->getPrice() > 0}
-			<div class="flex flex-wrap items-baseline gap-x-2">
-				<strong class="text-lg tracking-tight @5xl:text-xl">{$summary->grossDividendPerShare|summaryPriceFormat}</strong>
+			<div class="mb-auto flex flex-wrap items-baseline gap-x-2 @min-[570px]:mt-3">
+				<strong class="text-xl tracking-tight @5xl:text-2xl">{$summary->grossDividendPerShare|summaryPriceFormat}</strong>
 				<span class="text-slate-600">hrubého na akcii</span>
 			</div>
 			{foreach ['Výnos z aktuální ceny' => $summary->currentYield, 'Výnos z nákupní ceny' => $summary->yieldOnCost] as $label => $yield}
