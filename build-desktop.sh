@@ -28,4 +28,11 @@ npm run check
 npm run build
 npm run package:mac
 
-printf '%s\n' "Desktop build ready: $DESKTOP_REPO_DIR/clients/desktop/artifacts/"
+ARTIFACTS_DIR="$PWD/artifacts/"
+if [[ -t 1 && "${TERM:-}" != dumb ]]; then
+	ARTIFACTS_URL="$(node -p 'require("node:url").pathToFileURL(process.argv[1]).href' "$ARTIFACTS_DIR")"
+	# Keep the URL visible for terminals that detect links but ignore OSC 8.
+	printf 'Desktop build ready: \033]8;;%s\033\\%s\033]8;;\033\\\n' "$ARTIFACTS_URL" "$ARTIFACTS_URL"
+else
+	printf 'Desktop build ready: %s\n' "$ARTIFACTS_DIR"
+fi
