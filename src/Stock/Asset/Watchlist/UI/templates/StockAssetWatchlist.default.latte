@@ -11,11 +11,12 @@
 		<section x-data="{ selected: 0 }" class="mb-5 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-900/5 sm:p-5">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<h2 class="text-lg font-semibold tracking-tight text-gray-900">Porovnat vstupní cenu</h2>
-				<select aria-label="Titul s cílovou cenou" @change="selected = Number($el.value)" class="w-full max-w-sm rounded-lg border-gray-200 text-sm">
-					{foreach $targets as $index => $target}
-						<option value="{$index}">{$target->getTicker()} · {$target->getName()}</option>
-					{/foreach}
-				</select>
+				{embed '../../../../../UI/Control/Form/templates/searchableSelect.latte', id: 'watchlist-target', ariaLabel: 'Titul s cílovou cenou',
+					wrapperClass: 'max-w-sm', attributes: ['x-model.number' => 'selected']}
+					{block options}
+						<option n:foreach="$targets as $index => $target" value="{$index}">{$target->getTicker()} · {$target->getName()}</option>
+					{/block}
+				{/embed}
 			</div>
 			{foreach $targets as $index => $target}
 				<div x-cloak x-show="selected === {$index}" data-target="{$target->getRecommendedEntryPrice()}"

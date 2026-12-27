@@ -109,17 +109,11 @@
             </div>
         {elseif $component instanceof Nette\Forms\Controls\SelectBox}
             <div class="sm:grid sm:grid-cols-3 sm:gap-4 sm:items-start border-none sm:border-solid sm:border-t sm:border-gray-200 sm:pt-5">
-                <label for="{$component->getHtmlId()}{if $component->getOption('tomSelect') !== true}-search{/if}" class="block text-base font-medium text-gray-700 sm:mt-px sm:pt-2">
-                    {$component->getLabel()}
+                <label for="{$component->getHtmlId()}-search" class="block text-base font-medium text-gray-700 sm:mt-px sm:pt-2">
+                    {$component->getCaption()}
                 </label>
                 <div class="mt-1 sm:mt-0 sm:col-span-2">
-                    {if $component->getOption('tomSelect') === true}
-                        {$component->getControl()->addAttributes([
-                        'class' => 'tom-select-selector w-full shadow-xs focus:ring-blue-500 focus:border-blue-500 sm:max-w-xl sm:text-sm border-gray-300 rounded-md form-control mt-2' . $errorClass
-                        ])}
-                    {else}
-                        {include './selectBox.latte', $component, $errorClass}
-                    {/if}
+                    {include './selectBox.latte', $component, wrapperClass: 'mt-2 sm:max-w-xl'}
 
                     {if $componentError !== null}
                         {$componentError}
@@ -216,48 +210,10 @@
                 </div>
             </div>
         {elseif $component instanceof Nette\Forms\Container && $component->getName() === 'birthday'}
-            <div class="sm:grid sm:grid-cols-3 sm:gap-4 sm:items-start border-none sm:border-solid sm:border-t sm:border-gray-200 sm:pt-5">
-                <label for="year" class="block text-base font-medium text-gray-700 sm:mt-px sm:pt-2">
-                    Datum narození
-                </label>
-                <div class="mt-1 sm:mt-0 sm:col-span-2">
-                    {$component->getComponent('day')->getControl()->addAttributes([
-                    'class' => 'mt-1 w-1/4 sm:w-1/6 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-hidden focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md'
-                    ])}
-                    {$component->getComponent('month')->getControl()->addAttributes([
-                    'class' => 'mt-1 w-1/4 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-hidden focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md'
-                    ])}
-                    {$component->getComponent('year')->getControl()->addAttributes([
-                    'class' => 'mt-1 w-1/4 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-hidden focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md'
-                    ])}
-                </div>
-            </div>
+            {include #selectGroup $component, 'Datum narození', ['day', 'month', 'year']}
         {elseif $component instanceof App\UI\Control\Form\Container\AdminFormContainer && $component->isTimeContainer()}
-            <div class="sm:grid sm:grid-cols-3 sm:gap-4 sm:items-start border-none sm:border-solid sm:border-t sm:border-gray-200 sm:pt-5">
-                <label for="{$component->getName()}" class="block text-base font-medium text-gray-700 sm:mt-px sm:pt-2">
-                    {$component->getLabel()}
-                </label>
-                <div class="mt-1 sm:mt-0 sm:col-span-2">
-                    {$component->getComponent('day')->getControl()->addAttributes([
-                    'class' => 'mt-1 w-1/4 sm:w-1/6 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-hidden focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md'
-                    ])}
-                    {$component->getComponent('month')->getControl()->addAttributes([
-                    'class' => 'mt-1 w-1/4 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-hidden focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md'
-                    ])}
-                    {$component->getComponent('year')->getControl()->addAttributes([
-                    'class' => 'mt-1 w-1/4 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-hidden focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md'
-                    ])}
-                </div>
-                <div>Čas</div>
-                <div class="mt-1 sm:mt-0 sm:col-span-2">
-                    {$component->getComponent('hour')->getControl()->addAttributes([
-                    'class' => 'mt-1 w-1/8 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-hidden focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md'
-                    ])}
-                    {$component->getComponent('minute')->getControl()->addAttributes([
-                    'class' => 'mt-1 w-1/8 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-hidden focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md'
-                    ])}
-                </div>
-            </div>
+            {include #selectGroup $component, $component->getLabel(), ['day', 'month', 'year']}
+            {include #selectGroup $component, 'Čas', ['hour', 'minute']}
         {elseif $component instanceof App\UI\Control\Form\Input\Multiplier}
             <div class="sm:grid sm:grid-cols-3 sm:gap-4 sm:items-start border-none sm:border-solid sm:border-t sm:border-gray-200
              sm:pt-5"
@@ -284,6 +240,21 @@
     {/foreach}
 {/define}
 
+
+{define #selectGroup $container, $label, $fields}
+    <div class="sm:grid sm:grid-cols-3 sm:gap-4 sm:items-start sm:border-t sm:border-gray-200 sm:pt-5">
+        <div class="text-base font-medium text-gray-700 sm:mt-px sm:pt-2">{$label}</div>
+        <div role="group" aria-label="{$label}" class="mt-1 grid max-w-xl grid-cols-2 gap-2 sm:mt-0 sm:col-span-2 sm:grid-cols-3">
+            {foreach $fields as $field}
+                {var $select = $container->getComponent($field)}
+                <div>
+                    <label class="sr-only" for="{$select->getHtmlId()}-search">{$select->getCaption()}</label>
+                    {include './selectBox.latte', $select}
+                </div>
+            {/foreach}
+        </div>
+    </div>
+{/define}
 
 {define #multiplier $component}
     {var $components = $component->getComponents()}

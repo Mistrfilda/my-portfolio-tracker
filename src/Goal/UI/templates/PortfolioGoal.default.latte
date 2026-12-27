@@ -125,13 +125,15 @@
 			<section id="vyvoj" class="scroll-mt-20 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-200 sm:p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<h2 class="font-semibold text-gray-900">Vývoj plnění cíle</h2>
-					<select aria-label="Cíl v grafu" x-data="{}" x-on:change="window.location.assign($el.value)"
-						class="w-full max-w-full rounded-lg border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500 sm:w-auto">
-						<option n:if="$chartGoal === null" selected disabled>Vyberte cíl</option>
-						<option n:foreach="$overview->goals as $id => $goal" value="{link default#vyvoj, year: $overview->year, goalId: $id}" n:attr="selected: $goal === $chartGoal">
-							{$goal->getType()->format()} · {if $goal->getRepeatable() === App\Goal\PortfolioGoalRepeatableEnum::MONTHLY}{$goal->getEndDate()|datetimeFormat:'n/Y'}{else}{$goal->getStartDate()|datetimeFormat:'j.n.Y'} – {$goal->getEndDate()|datetimeFormat:'j.n.Y'}{/if}
-						</option>
-					</select>
+					{embed '../../../UI/Control/Form/templates/searchableSelect.latte', id: 'chart-goal', ariaLabel: 'Cíl v grafu',
+						wrapperClass: 'sm:max-w-md', attributes: ['x-on:change' => 'window.location.assign($el.value)']}
+						{block options}
+							<option n:if="$chartGoal === null" selected disabled>Vyberte cíl</option>
+							<option n:foreach="$overview->goals as $id => $goal" value="{link default#vyvoj, year: $overview->year, goalId: $id}" n:attr="selected: $goal === $chartGoal">
+								{$goal->getType()->format()} · {if $goal->getRepeatable() === App\Goal\PortfolioGoalRepeatableEnum::MONTHLY}{$goal->getEndDate()|datetimeFormat:'n/Y'}{else}{$goal->getStartDate()|datetimeFormat:'j.n.Y'} – {$goal->getEndDate()|datetimeFormat:'j.n.Y'}{/if}
+							</option>
+						{/block}
+					{/embed}
 				</div>
 				{if $chartGoal !== null && $chartGoal->getStatistics()}
 					<div class="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-gray-600">

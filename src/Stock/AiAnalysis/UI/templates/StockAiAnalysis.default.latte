@@ -32,8 +32,9 @@
 				<form n:name="portfolioAnalysisForm" class="flex flex-1 flex-col">
 					<div class="flex-1 space-y-5 p-5 sm:p-6">
 						<div>
-							<label n:name="portfolioPromptType" class="mb-1 block text-sm font-medium text-gray-700">Typ promptu</label>
-							<select n:name="portfolioPromptType" aria-describedby="portfolio-prompt-help" class="block w-full rounded-md border-gray-300 text-sm shadow-xs focus:border-blue-500 focus:ring-blue-500"></select>
+							<label for="{$form['portfolioPromptType']->getHtmlId()}-search" class="mb-1 block text-sm font-medium text-gray-700">Typ promptu</label>
+							{include '../../../../UI/Control/Form/templates/selectBox.latte', $form['portfolioPromptType'],
+								searchable: false, attributes: ['aria-describedby' => 'portfolio-prompt-help']}
 							<p id="portfolio-prompt-help" class="mt-2 text-xs leading-5 text-gray-500">Denní briefing pro přehled za posledních 24 hodin, klasické zhodnocení pro strategičtější pohled.</p>
 						</div>
 
@@ -90,8 +91,9 @@
 				<form n:name="singleStockAnalysisForm" class="flex flex-1 flex-col">
 					<div class="flex-1 space-y-5 p-5 sm:p-6">
 						<div>
-							<label n:name="existingAsset" class="mb-1 block text-sm font-medium text-gray-700">Předvyplnit z existující akcie</label>
-							<select n:name="existingAsset" x-model="selectedAsset" @change="updateFields()" class="block w-full rounded-md border-gray-300 text-sm shadow-xs focus:border-blue-500 focus:ring-blue-500"></select>
+							<label for="{$form['existingAsset']->getHtmlId()}-search" class="mb-1 block text-sm font-medium text-gray-700">Předvyplnit z existující akcie</label>
+							{include '../../../../UI/Control/Form/templates/selectBox.latte', $form['existingAsset'],
+								attributes: ['x-model' => 'selectedAsset', 'x-on:change' => 'updateFields()']}
 						</div>
 
 						<div>

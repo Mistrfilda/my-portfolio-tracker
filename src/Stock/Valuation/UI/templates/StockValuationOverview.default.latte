@@ -27,19 +27,16 @@
 					>
 				</label>
 
-				<label>
-					<span class="sr-only">Filtrovat podle ocenění</span>
-					<select
-						x-model="statusFilter"
-						class="block w-full rounded-md border-0 py-2 pl-3 pr-8 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600"
-					>
+				{embed '../../../../UI/Control/Form/templates/searchableSelect.latte', id: 'valuation-status', ariaLabel: 'Filtrovat podle ocenění',
+					searchable: false, wrapperClass: 'sm:max-w-48', attributes: ['x-model' => 'statusFilter']}
+					{block options}
 						<option value="all">Všechna ocenění</option>
 						<option value="undervalued">Podhodnocené</option>
 						<option value="fair">Férově oceněné</option>
 						<option value="overvalued">Nadhodnocené</option>
 						<option value="unknown">Bez hodnocení</option>
-					</select>
-				</label>
+					{/block}
+				{/embed}
 			</div>
 		</div>
 

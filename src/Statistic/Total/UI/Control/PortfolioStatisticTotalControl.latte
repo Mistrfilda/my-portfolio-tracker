@@ -52,12 +52,14 @@
 							:class="view === '{$key}' ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-900'">{$label}</button>
 					{/foreach}
 				</div>
-				<select x-show="view !== 'years'" :value="year" @change="changeYear(Number($el.value))" aria-label="Vybraný rok"
-					class="rounded-lg border-gray-200 py-1.5 text-sm font-medium text-gray-800">
-					{foreach $groups as $group}
-						<option value="{$group->getYear()}">{$group->getYear()}</option>
-					{/foreach}
-				</select>
+				<div x-show="view !== 'years'" class="w-28">
+					{embed '../../../../UI/Control/Form/templates/searchableSelect.latte', id: 'performance-year', ariaLabel: 'Vybraný rok',
+						searchable: false, attributes: ['x-on:change' => 'changeYear(Number($el.value))']}
+						{block options}
+							<option n:foreach="$groups as $group" value="{$group->getYear()}" :selected="year === Number($el.value)">{$group->getYear()}</option>
+						{/block}
+					{/embed}
+				</div>
 			</div>
 			<div x-cloak x-show="view === 'map'" class="mt-5 space-y-1.5 text-center text-xs tabular-nums">
 				<div class="hidden gap-1 pb-1 font-medium text-gray-500 xl:grid xl:grid-cols-[3rem_repeat(12,minmax(0,1fr))_1.25fr]">

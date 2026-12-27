@@ -22,7 +22,8 @@ test('stock asset filters restore matching rows after removing just one filter',
 		const tickerInput = page.getByRole('textbox', { name: 'Ticker' });
 		const exchangeSelect = page.getByRole('combobox', { name: 'Burza' });
 		await tickerInput.fill('No matching ticker in this grid');
-		await exchangeSelect.selectOption({ label: exchange });
+		await exchangeSelect.fill(exchange);
+		await page.getByRole('option', { name: exchange, exact: true }).click();
 		await page.getByRole('button', { name: 'Použít filtry' }).click();
 
 		const removeExchange = page.getByRole('link', { name: 'Odebrat filtr Burza' });
@@ -38,7 +39,7 @@ test('stock asset filters restore matching rows after removing just one filter',
 
 		await page.getByRole('link', { name: 'Resetovat', exact: true }).click();
 		await expect(removeExchange).toBeHidden();
-		await expect(exchangeSelect).toHaveValue('');
+		await expect(exchangeSelect).toHaveValue('Vše');
 		await expect(exchanges).toHaveText(initialExchanges);
 		expect(await originalDocument!.evaluate((element) => element.isConnected)).toBe(true);
 		frontendErrors.assertNoErrors();
@@ -116,7 +117,8 @@ test('stock position supports status filter and compact mobile cards', async ({ 
 		await page.goto('stock-position/');
 
 		await page.getByRole('button', { name: 'Filtry' }).click();
-		await page.locator('select[name$="dg_fi_status"]').selectOption('null');
+		await page.getByRole('combobox', { name: 'Stav pozice' }).click();
+		await page.getByRole('option', { name: 'Otevřené', exact: true }).click();
 		await page.getByRole('button', { name: 'Použít filtry' }).click();
 
 		await expect(page.getByText('Stav pozice: Otevřené', { exact: true })).toBeVisible();

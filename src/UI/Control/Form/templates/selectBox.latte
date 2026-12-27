@@ -1,12 +1,13 @@
-{parameters Nette\Forms\Controls\SelectBox $component, string $errorClass = ''}
+{parameters Nette\Forms\Controls\SelectBox $component, string $wrapperClass = '', string $inputClass = '', array $attributes = [], bool $searchable = true}
 
-{embed './searchableSelect.latte', id: (string) $component->getHtmlId(), searchable: $component->getOption('searchable') !== false}
+{embed './searchableSelect.latte', id: (string) $component->getHtmlId(), searchable: $searchable && $component->getOption('searchable') !== false,
+	wrapperClass: $wrapperClass, inputClass: $inputClass, attributes: $attributes}
 	{block control}
 		{$component->getControl()->addAttributes([
-			'class' => 'sr-only form-control show-hidden-error' . $errorClass,
+			'class' => 'sr-only form-control show-hidden-error' . ($component->getErrors() ? ' form-input-error' : ''),
 			'x-ref' => 'control',
 			'tabindex' => -1,
 			'aria-hidden' => 'true',
-		])}
+		] + $attributes)}
 	{/block}
 {/embed}

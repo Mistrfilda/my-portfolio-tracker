@@ -11,8 +11,8 @@
 			<form n:name="portfolioPeriodStatisticForm" class="px-6 py-6">
 				<div class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4 xl:items-end">
 					<div>
-						<label n:name="preset" class="block text-sm font-medium text-gray-700">Období</label>
-						<select n:name="preset" class="mt-2 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"></select>
+						<label for="{$form['preset']->getHtmlId()}-search" class="block text-sm font-medium text-gray-700">Období</label>
+						{include '../../../../UI/Control/Form/templates/selectBox.latte', $form['preset'], wrapperClass: 'mt-2', inputClass: 'h-10'}
 					</div>
 					<div>
 						<label n:name="startDate" class="block text-sm font-medium text-gray-700">Vlastní začátek</label>

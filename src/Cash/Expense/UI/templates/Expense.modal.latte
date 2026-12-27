@@ -52,15 +52,11 @@
                 <dt class="text-sm font-medium text-gray-900"><label for="expense-main-tag-search">Změnit hlavní tag</label></dt>
                 <dd class="mt-1 text-sm text-gray-700 sm:col-span-2 sm:mt-0">
                     <div class="flex items-start gap-3">
-                        {embed '../../../../UI/Control/Form/templates/searchableSelect.latte', id: 'expense-main-tag', wrapperClass: ''}
-                            {block control}
-                                <select x-model="mainTagId" x-ref="control" :disabled="saving" id="expense-main-tag" name="mainTag"
-                                        class="sr-only" tabindex="-1" aria-hidden="true">
-                                    <option disabled value="" selected>Vyberte tag</option>
-                                    {foreach $mainTags as $tag}
-                                        <option value="{$tag->getId()}">{$tag->getName()}</option>
-                                    {/foreach}
-                                </select>
+                        {embed '../../../../UI/Control/Form/templates/searchableSelect.latte', id: 'expense-main-tag',
+                            attributes: ['name' => 'mainTag', 'x-model' => 'mainTagId', 'x-bind:disabled' => 'saving']}
+                            {block options}
+                                <option disabled value="" selected>Vyberte tag</option>
+                                <option n:foreach="$mainTags as $tag" value="{$tag->getId()}">{$tag->getName()}</option>
                             {/block}
                         {/embed}
                         <button type="button" x-on:click="click()" :disabled="mainTagId === '' || saving"
@@ -103,15 +99,11 @@
                 <dt class="text-sm font-medium text-gray-900"><label for="expense-other-tag-search">Přidat ostatní tag</label></dt>
                 <dd class="mt-1 text-sm text-gray-700 sm:col-span-2 sm:mt-0">
                     <div class="flex items-start gap-3">
-                        {embed '../../../../UI/Control/Form/templates/searchableSelect.latte', id: 'expense-other-tag', wrapperClass: ''}
-                            {block control}
-                                <select x-model="mainTagId" x-ref="control" :disabled="saving" id="expense-other-tag" name="otherTag"
-                                        class="sr-only" tabindex="-1" aria-hidden="true">
-                                    <option disabled value="" selected>Vyberte tag</option>
-                                    {foreach $otherTags as $tag}
-                                        <option value="{$tag->getId()}">{$tag->getName()}</option>
-                                    {/foreach}
-                                </select>
+                        {embed '../../../../UI/Control/Form/templates/searchableSelect.latte', id: 'expense-other-tag',
+                            attributes: ['name' => 'otherTag', 'x-model' => 'mainTagId', 'x-bind:disabled' => 'saving']}
+                            {block options}
+                                <option disabled value="" selected>Vyberte tag</option>
+                                <option n:foreach="$otherTags as $tag" value="{$tag->getId()}">{$tag->getName()}</option>
                             {/block}
                         {/embed}
                         <button type="button" x-on:click="click()" :disabled="mainTagId === '' || saving"

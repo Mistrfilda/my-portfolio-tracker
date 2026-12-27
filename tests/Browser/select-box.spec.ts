@@ -11,6 +11,41 @@ async function openStockAssetEditor(page: Page): Promise<void> {
 	await expect(page.getByRole('heading', { name: /^Úprava akcie/ })).toBeVisible();
 }
 
+test('AI analysis selects submit the prompt type and prefill the chosen stock', async ({ page }) => {
+	await login(page);
+	const frontendErrors = watchFrontendErrors(page);
+	try {
+		await page.goto('stock-ai-analysis/');
+		const prompt = page.getByRole('combobox', { name: 'Typ promptu' });
+		await expect(prompt).toHaveValue('Komplexní zhodnocení portfolia');
+		await expect(prompt).toHaveAttribute('aria-describedby', 'portfolio-prompt-help');
+		await prompt.click();
+		await page.getByRole('option', { name: 'Denní briefing (1 den)' }).click();
+		await expect(prompt).toHaveValue('Denní briefing (1 den)');
+		expect(await prompt.evaluate((input: HTMLInputElement) =>
+			new FormData(input.form!).getAll('portfolioPromptType'),
+		)).toEqual(['daily_brief']);
+
+		const stock = page.getByRole('region', { name: 'Analýza jedné akcie' });
+		const input = stock.getByRole('combobox', { name: 'Předvyplnit z existující akcie' });
+		const control = stock.locator('select[name="existingAsset"]');
+		const asset = await control.evaluate((select: HTMLSelectElement) => {
+			const option = select.options[1];
+			return { value: option.value, label: option.label };
+		});
+		await input.fill(asset.label);
+		await input.press('ArrowDown');
+		await input.press('Enter');
+		await expect(control).toHaveValue(asset.value);
+		const name = await stock.getByLabel('Název společnosti').inputValue();
+		const ticker = await stock.getByLabel('Ticker').inputValue();
+		expect(`${name} (${ticker})`).toBe(asset.label);
+		frontendErrors.assertNoErrors();
+	} finally {
+		frontendErrors.dispose();
+	}
+});
+
 test('searchable select filters labels, submits IDs, clears optional values and resets', async ({ page }) => {
 	const frontendErrors = watchFrontendErrors(page);
 	try {

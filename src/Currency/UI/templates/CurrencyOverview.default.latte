@@ -38,17 +38,13 @@
 							<p x-show="!isValidAmount()" x-cloak class="mt-2 text-sm text-red-600">Zadejte nezáporné číslo.</p>
 						</div>
 						<div>
-							<label for="currency-source" class="block text-sm font-medium text-gray-900">Zdrojová měna</label>
-							<select
-								id="currency-source"
-								name="currency"
-								x-model="fromCurrency"
-								class="mt-2 block w-full rounded-lg border-0 py-2.5 pl-3 pr-10 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm"
-							>
-								{foreach $currencies as $currencyValue => $currencyLabel}
-									<option value="{$currencyValue}">{$currencyLabel}</option>
-								{/foreach}
-							</select>
+							<label for="currency-source-search" class="block text-sm font-medium text-gray-900">Zdrojová měna</label>
+							{embed '../../../UI/Control/Form/templates/searchableSelect.latte', id: 'currency-source', wrapperClass: 'mt-2',
+								inputClass: 'h-10', attributes: ['name' => 'currency', 'x-model' => 'fromCurrency']}
+								{block options}
+									<option n:foreach="$currencies as $currencyValue => $currencyLabel" value="{$currencyValue}">{$currencyLabel}</option>
+								{/block}
+							{/embed}
 						</div>
 						<button
 							type="submit"

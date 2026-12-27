@@ -1,4 +1,4 @@
-{parameters string $id, bool $searchable = true, string $wrapperClass = 'mt-2 sm:max-w-xl'}
+{parameters string $id, bool $searchable = true, string $wrapperClass = '', string $inputClass = '', ?string $ariaLabel = null, array $attributes = []}
 
 <div x-data="searchableSelect" class="w-full min-w-0 {$wrapperClass}"
 	@change="if ($event.target === $refs.control) syncValue()"
@@ -9,6 +9,7 @@
 			id="{$id}-search"
 			x-ref="input"
 			type="text"
+			aria-label="{$ariaLabel}"
 			:disabled="disabled"
 			:aria-required="required.toString()"
 			:aria-invalid="invalid.toString()"
@@ -21,7 +22,7 @@
 			@blur="restore()"
 			@change.stop
 			readonly="{$searchable === false}"
-			class="block w-full rounded-md border-0 bg-white py-1.5 pl-3 pr-10 text-base text-gray-900 outline-solid outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-900 focus:outline-solid focus:outline-2 focus:-outline-offset-2 focus:outline-blue-600 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 aria-invalid:text-red-900 aria-invalid:outline-red-300 aria-invalid:focus:outline-red-500 sm:text-sm/6"
+			class="block w-full rounded-md border-0 bg-white py-1.5 pl-3 pr-10 text-base text-ellipsis text-gray-900 outline-solid outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-900 focus:outline-solid focus:outline-2 focus:-outline-offset-2 focus:outline-blue-600 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 aria-invalid:text-red-900 aria-invalid:outline-red-300 aria-invalid:focus:outline-red-500 sm:text-sm/6 {$inputClass}"
 		>
 		<button type="button" :disabled="disabled" aria-label="Zobrazit možnosti" @pointerdown.capture="startSearch()"
 			class="absolute inset-y-0 right-0 flex items-center rounded-r-md px-2 disabled:cursor-not-allowed">
@@ -35,7 +36,7 @@
 				<el-option x-effect="$el.setAttribute('value', option.label)" :data-value="option.value"
 					@mousedown.capture="if ($event.button === 0) choose(option.value)"
 					class="group/option relative cursor-default select-none py-2 pl-3 pr-9 text-gray-900 aria-selected:bg-blue-600 aria-selected:text-white [&:not([hidden])]:block">
-					<span x-text="option.label" :class="{ 'font-semibold': option.value === value }" class="block truncate"></span>
+					<span x-text="option.label" :class="{ 'font-semibold': option.value === value }" class="block wrap-anywhere"></span>
 					<span x-show="option.value === value" class="absolute inset-y-0 right-0 flex items-center pr-3 text-blue-600 group-aria-selected/option:text-white">
 						{renderSvg App\UI\Icon\SvgIcon::CHECK_CIRCLE->value, ['class' => 'size-4', 'aria-hidden' => 'true']}
 					</span>
@@ -44,5 +45,9 @@
 			<div x-show="empty" role="status" class="px-3 py-2 text-gray-500">Nebyl nalezen žádný výsledek</div>
 		</el-options>
 	</el-autocomplete>
-	{block control}{/block}
+	{block control}
+		<select id="{$id}" x-ref="control" class="sr-only" tabindex="-1" aria-hidden="true" n:attr="$attributes">
+			{block options}{/block}
+		</select>
+	{/block}
 </div>

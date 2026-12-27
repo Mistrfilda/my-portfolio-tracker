@@ -38,13 +38,13 @@
 							<input n:name="requestedAmount" class="block h-11 w-full rounded-lg border-gray-300 px-3 tabular-nums shadow-xs placeholder:text-gray-400 focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
 						</div>
 						<div>
-							{label requestedCurrency class => 'mb-1.5 block text-sm font-medium text-gray-800' /}
-							<select n:name="requestedCurrency" class="block h-11 w-full rounded-lg border-gray-300 text-sm font-medium shadow-xs focus:border-blue-500 focus:ring-blue-500"></select>
+							<label for="{$form['requestedCurrency']->getHtmlId()}-search" class="mb-1.5 block text-sm font-medium text-gray-800">{$form['requestedCurrency']->getCaption()}</label>
+							{include '../../../../../UI/Control/Form/templates/selectBox.latte', $form['requestedCurrency'], inputClass: 'h-11 font-medium'}
 						</div>
 					</div>
 					<div class="min-w-0">
-						{label referenceAnalysisRun class => 'mb-1.5 block text-sm font-medium text-gray-800' /}
-						<select n:name="referenceAnalysisRun" class="block h-11 w-full truncate rounded-lg border-gray-300 pr-9 text-sm shadow-xs focus:border-blue-500 focus:ring-blue-500"></select>
+						<label for="{$form['referenceAnalysisRun']->getHtmlId()}-search" class="mb-1.5 block text-sm font-medium text-gray-800">{$form['referenceAnalysisRun']->getCaption()}</label>
+						{include '../../../../../UI/Control/Form/templates/selectBox.latte', $form['referenceAnalysisRun'], inputClass: 'h-11'}
 					</div>
 					<details n:attr="open: $form['additionalInstructions']->getValue() !== '' || $form['consideredCompanies']->getValue() !== ''" class="group md:col-span-2 xl:col-span-3 xl:row-start-2">
 						<summary class="flex w-fit cursor-pointer list-none items-center gap-2 py-1 text-sm font-medium text-gray-600 hover:text-blue-700 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">

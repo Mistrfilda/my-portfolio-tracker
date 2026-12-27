@@ -52,7 +52,8 @@ test('currency overview converts an amount and switches the responsive quick tab
 		await amountInput.fill('');
 		await expect(page.getByRole('button', { name: 'Převést' })).toBeDisabled();
 		await amountInput.fill('2500');
-		await sourceCurrency.selectOption('EUR');
+		await sourceCurrency.fill('EUR');
+		await page.getByRole('option', { name: 'EUR', exact: true }).click();
 		await page.getByRole('button', { name: 'Převést' }).click();
 		await expect(page.getByLabel('Částka')).toHaveValue('2500');
 		await expect(page.getByLabel('Zdrojová měna')).toHaveValue('EUR');
@@ -66,6 +67,29 @@ test('currency overview converts an amount and switches the responsive quick tab
 		await expectNoHorizontalPageOverflow(page);
 		await expect(page.getByRole('button', { name: 'Převést' })).toBeVisible();
 
+		frontendErrors.assertNoErrors();
+	} finally {
+		frontendErrors.dispose();
+	}
+});
+
+test('performance map and year selector stay in sync in both directions', async ({ page }) => {
+	await login(page);
+	const frontendErrors = watchFrontendErrors(page);
+	try {
+		await page.goto('portfolio-statistic-total/');
+		const year = page.getByRole('combobox', { name: 'Vybraný rok' });
+		await expect(year).toHaveValue(/^\d{4}$/);
+		const initialYear = await year.inputValue();
+		await year.click();
+		const other = page.getByRole('option').filter({ hasNotText: initialYear }).first();
+		const otherYear = (await other.innerText()).trim();
+		await other.click();
+		await expect(year).toHaveValue(otherYear);
+		await expect(page.getByRole('button', { name: new RegExp(`${otherYear} · `), pressed: true })).toBeVisible();
+
+		await page.getByRole('button', { name: initialYear, exact: true }).click();
+		await expect(year).toHaveValue(initialYear);
 		frontendErrors.assertNoErrors();
 	} finally {
 		frontendErrors.dispose();

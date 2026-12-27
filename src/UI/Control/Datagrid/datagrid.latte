@@ -119,7 +119,7 @@
 								{continueIf $component instanceof Nette\Forms\Controls\HiddenField}
 								<div>
 									<label
-											for="{$component->getHtmlId()}"
+											for="{$component->getHtmlId()}{if $component instanceof Nette\Forms\Controls\SelectBox}-search{/if}"
 											class="mb-1.5 block text-sm font-medium text-gray-700"
 									>
 										{$component->getCaption()}
@@ -131,10 +131,7 @@
 												class="block w-full rounded-lg border-gray-300 px-3 py-2 text-sm shadow-xs focus:border-blue-500 focus:ring-blue-500"
 										>
 									{elseif $component instanceof Nette\Forms\Controls\SelectBox}
-										<select
-												n:name="{$component->getName()}"
-												class="block w-full rounded-lg border-gray-300 py-2 pl-3 pr-9 text-sm shadow-xs focus:border-blue-500 focus:ring-blue-500"
-										></select>
+										{include '../Form/templates/selectBox.latte', $component, inputClass: 'h-9.5'}
 									{elseif $component instanceof Nette\Forms\Controls\TextInput}
 										<input
 												n:name="{$component->getName()}"
