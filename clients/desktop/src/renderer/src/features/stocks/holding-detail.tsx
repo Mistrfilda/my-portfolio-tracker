@@ -1,10 +1,22 @@
-import type { StockHolding } from '../../../../shared/stocks';
+import type {
+	StockHolding,
+	StockPurchasePosition,
+} from '../../../../shared/stocks';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { date, dateTime, money, percent, tone } from '../dashboard/format';
 import { Panel } from '../dashboard/section';
 import { ResearchButton } from '../research/research-dialog';
 
-export function HoldingDetail({ holding }: { holding: StockHolding }) {
+export function HoldingDetail({
+	holding,
+	disabled,
+	onSale,
+}: {
+	holding: StockHolding;
+	disabled: boolean;
+	onSale: (position: StockPurchasePosition) => void;
+}) {
 	const { stock, amounts, brokerAmounts, dividends } = holding;
 	const metrics = [
 		{
@@ -73,6 +85,9 @@ export function HoldingDetail({ holding }: { holding: StockHolding }) {
 								<th scope="col" className="px-4 py-3 text-right">
 									Hodnota / zisk · {stock.currency}
 								</th>
+								<th scope="col">
+									<span className="sr-only">Akce</span>
+								</th>
 							</tr>
 						</thead>
 						<tbody className="divide-y">
@@ -80,6 +95,11 @@ export function HoldingDetail({ holding }: { holding: StockHolding }) {
 								<tr key={position.id}>
 									<td className="whitespace-nowrap px-4 py-3">
 										{date(position.orderDate)}
+										{position.brokerName && (
+											<div className="text-xs text-muted-foreground">
+												{position.brokerName}
+											</div>
+										)}
 									</td>
 									<td className="px-4 py-3 text-right tabular-nums">
 										{position.pieces.toLocaleString('cs-CZ')}
@@ -106,6 +126,25 @@ export function HoldingDetail({ holding }: { holding: StockHolding }) {
 											{money(position.amounts.profit, stock.currency, 2)} ·{' '}
 											{percent(position.amounts.profitPercent)}
 										</p>
+									</td>
+									<td className="pr-3 text-right">
+										<Button
+											variant="outline"
+											size="sm"
+											disabled={disabled}
+											onClick={() => onSale(position)}
+											aria-label={
+												'Uzavřít pozici ' +
+												stock.ticker +
+												' · ' +
+												date(position.orderDate) +
+												' · ' +
+												position.pieces +
+												' ks'
+											}
+										>
+											Uzavřít
+										</Button>
 									</td>
 								</tr>
 							))}

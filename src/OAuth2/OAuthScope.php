@@ -9,6 +9,7 @@ enum OAuthScope: string
 
 	case API_READ = 'api:read';
 	case PORTFOLIO_READ = 'portfolio:read';
+	case PORTFOLIO_WRITE = 'portfolio:write';
 	case FINANCE_READ = 'finance:read';
 	case MARKET_READ = 'market:read';
 	case HOME_READ = 'home:read';
@@ -20,6 +21,7 @@ enum OAuthScope: string
 		return match ($this) {
 			self::API_READ => 'Čtení vlastního portfolia a společných akciových dat',
 			self::PORTFOLIO_READ => 'Čtení vlastního portfolia, dividend, watchlistu, valuací, AI analýz a identity uživatele',
+			self::PORTFOLIO_WRITE => 'Zápis hodnot Portu, nákupů a uzavření akciových pozic ve vlastním portfoliu',
 			self::FINANCE_READ => 'Čtení vlastních výdajů, příjmů, pracovních přehledů včetně poznámek, daní a odvodů',
 			self::MARKET_READ => 'Čtení měnových kurzů a dividend společností',
 			self::HOME_READ => 'Čtení vlastních domácích zařízení a měření',

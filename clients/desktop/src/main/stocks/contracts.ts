@@ -29,6 +29,9 @@ function position(value: unknown): StockPurchasePosition {
 		orderDate: date(item.orderDate),
 		pieces: pieces(item.pieces),
 		purchasePrice: number(item.purchasePrice),
+		...(item.brokerAccount == null
+			? {}
+			: { brokerName: string(object(item.brokerAccount).name) }),
 		amounts: amounts(item.amounts),
 		brokerCost: {
 			amount: number(brokerCost.amount),

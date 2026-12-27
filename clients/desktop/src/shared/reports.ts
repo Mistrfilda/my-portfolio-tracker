@@ -1,4 +1,12 @@
 import type {
+	AnnouncementPage,
+	AnnouncementQuery,
+	DividendScenarios,
+	ForecastDetail,
+	Fundamentals,
+} from './insights';
+import type { OrderOptions } from './portfolio';
+import type {
 	ExpenseOverview,
 	WorkIncomeOverview,
 	WorkReportPage,
@@ -31,6 +39,11 @@ import type {
 } from './research';
 
 export const REPORT_CHANNELS = {
+	announcements: 'reports:announcements',
+	forecasts: 'reports:forecasts',
+	forecast: 'reports:forecast',
+	fundamentals: 'reports:fundamentals',
+	orderOptions: 'reports:order-options',
 	expenses: 'reports:expenses',
 	workIncome: 'reports:work-income',
 	workReports: 'reports:work-reports',
@@ -133,6 +146,13 @@ export interface DividendCalendar {
 }
 
 export interface ReportsBridge {
+	announcements: (
+		query: AnnouncementQuery,
+	) => Promise<DashboardResult<AnnouncementPage>>;
+	forecasts: () => Promise<DashboardResult<DividendScenarios>>;
+	forecast: (id: string) => Promise<DashboardResult<ForecastDetail>>;
+	fundamentals: () => Promise<DashboardResult<Fundamentals>>;
+	orderOptions: () => Promise<DashboardResult<OrderOptions>>;
 	expenses: (
 		year: number,
 		month: number | null,

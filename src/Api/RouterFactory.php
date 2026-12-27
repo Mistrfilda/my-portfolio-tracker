@@ -7,6 +7,8 @@ namespace App\Api;
 use App\Api\Controller\FinanceController;
 use App\Api\Controller\MeController;
 use App\Api\Controller\PingController;
+use App\Api\Controller\PortfolioInsightsController;
+use App\Api\Controller\PortfolioWriteController;
 use App\Asset\Api\AssetPortfolioController;
 use App\Currency\Api\ExchangeRateController;
 use App\Dashboard\Api\DashboardHistoryController;
@@ -88,6 +90,11 @@ class RouterFactory
 			$v1->get('/portfolio/portu', AssetPortfolioController::class . ':portu');
 			$v1->get('/portfolio/dividends', StockDividendController::class . ':portfolio');
 			$v1->get('/portfolio/dividends/calendar', DividendCalendarController::class . ':calendar');
+			$v1->get('/portfolio/dividends/announcements', PortfolioInsightsController::class . ':announcements');
+			$v1->get('/portfolio/dividends/forecasts', PortfolioInsightsController::class . ':forecasts');
+			$v1->get('/portfolio/dividends/forecasts/{id}', PortfolioInsightsController::class . ':forecast');
+			$v1->get('/portfolio/valuations/fundamentals', PortfolioInsightsController::class . ':fundamentals');
+			$v1->get('/portfolio/stocks/order-options', PortfolioWriteController::class . ':options');
 			$v1->get('/portfolio/goals', PortfolioGoalController::class . ':list');
 			$v1->get('/portfolio/goals/overview', PortfolioGoalController::class . ':overview');
 			$v1->get('/portfolio/stocks', StockPortfolioController::class . ':list');
@@ -98,6 +105,14 @@ class RouterFactory
 		});
 		$portfolioGroup->add($this->requestValidationMiddleware);
 		$portfolioGroup->add($this->authentication->create(OAuthScope::PORTFOLIO_READ, requireUser: true));
+
+		$writes = $slimApp->group('/api/v1/portfolio', function (RouteCollectorProxy $portfolio): void {
+			$portfolio->post('/portu/values', PortfolioWriteController::class . ':portu');
+			$portfolio->post('/stocks/purchases', PortfolioWriteController::class . ':purchase');
+			$portfolio->post('/stocks/sales', PortfolioWriteController::class . ':sale');
+		});
+		$writes->add($this->requestValidationMiddleware);
+		$writes->add($this->authentication->create(OAuthScope::PORTFOLIO_WRITE, requireUser: true));
 
 		$financeGroup = $slimApp->group('/api/v1/finance', function (RouteCollectorProxy $finance): void {
 			$finance->get('/expenses', FinanceController::class . ':expenses');

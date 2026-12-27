@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { FundamentalsTable } from './fundamentals';
 import { ChevronRight, Scale, Sparkles, TrendingUp } from 'lucide-react';
 import type { Valuation } from '../../../../shared/research';
 import { cn } from '@/lib/utils';
@@ -28,6 +29,26 @@ const columns =
 	'grid w-full items-center gap-3 text-right grid-cols-[minmax(0,1.65fr)_1fr_1fr_1fr_16px] min-[1180px]:grid-cols-[minmax(0,1.75fr)_repeat(5,minmax(0,1fr))_1.15fr_16px]';
 
 export function Valuations() {
+	const [view, setView] = useState<'prices' | 'fundamentals'>('prices');
+	const tabs = (
+		<Segments
+			label="Pohled na valuace"
+			options={[
+				{ value: 'prices', label: 'Ocenění' },
+				{ value: 'fundamentals', label: 'Fundamenty' },
+			]}
+			value={view}
+			onChange={setView}
+		/>
+	);
+	return view === 'fundamentals' ? (
+		<FundamentalsTable tabs={tabs} />
+	) : (
+		<Prices tabs={tabs} />
+	);
+}
+
+function Prices({ tabs }: { tabs: ReactNode }) {
 	const report = useResource(load);
 	const data = report.view?.data;
 	const [search, setSearch] = useState('');
@@ -49,6 +70,7 @@ export function Valuations() {
 			{...report}
 			controls={
 				<>
+					{tabs}
 					<Segments
 						label="Filtr ocenění"
 						options={filters}

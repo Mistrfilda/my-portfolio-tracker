@@ -19,6 +19,8 @@ import { DASHBOARD_CHANNEL } from '../shared/dashboard';
 import { STOCKS_CHANNEL } from '../shared/stocks';
 import { REPORT_CHANNELS, type ReportsBridge } from '../shared/reports';
 import { ReportsClient } from './reports/client';
+import { WRITE_CHANNELS, type PortfolioBridge } from '../shared/portfolio';
+import { PortfolioClient } from './portfolio/client';
 import { StocksClient, StocksService } from './stocks/client';
 import { DashboardClient, DashboardService } from './dashboard/client';
 import { authorize } from './auth/authorize';
@@ -148,6 +150,42 @@ if (hasInstanceLock)
 		);
 		const stocks = new StocksService(auth, new StocksClient(defaultConnection));
 		const reports = new ReportsClient(defaultConnection).connect(auth);
+		const writes = new PortfolioClient(defaultConnection).connect(auth);
+		ipcMain.handle(
+			WRITE_CHANNELS.portu,
+			(event, ...args: Parameters<PortfolioBridge['portu']>) => {
+				assertTrustedSender(event, args, 1);
+				return writes.portu(...args);
+			},
+		);
+		ipcMain.handle(
+			WRITE_CHANNELS.purchase,
+			(event, ...args: Parameters<PortfolioBridge['purchase']>) => {
+				assertTrustedSender(event, args, 1);
+				return writes.purchase(...args);
+			},
+		);
+		ipcMain.handle(
+			WRITE_CHANNELS.sale,
+			(event, ...args: Parameters<PortfolioBridge['sale']>) => {
+				assertTrustedSender(event, args, 1);
+				return writes.sale(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.announcements,
+			(event, ...args: Parameters<ReportsBridge['announcements']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.announcements(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.forecast,
+			(event, ...args: Parameters<ReportsBridge['forecast']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.forecast(...args);
+			},
+		);
 		ipcMain.handle(
 			REPORT_CHANNELS.expenses,
 			(event, ...args: Parameters<ReportsBridge['expenses']>) => {
@@ -261,6 +299,9 @@ if (hasInstanceLock)
 			},
 		);
 		const handlers: Record<string, () => unknown> = {
+			[REPORT_CHANNELS.forecasts]: reports.forecasts,
+			[REPORT_CHANNELS.fundamentals]: reports.fundamentals,
+			[REPORT_CHANNELS.orderOptions]: reports.orderOptions,
 			[REPORT_CHANNELS.statistics]: reports.statistics,
 			[REPORT_CHANNELS.crypto]: reports.crypto,
 			[REPORT_CHANNELS.portu]: reports.portu,

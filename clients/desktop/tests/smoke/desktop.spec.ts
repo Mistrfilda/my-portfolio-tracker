@@ -47,6 +47,7 @@ test('isolates Node, saves appearance, and starts and cancels PKCE login', async
 			'dashboard',
 			'stocks',
 			'reports',
+			'portfolio',
 			'session',
 		]);
 		expect(await page.evaluate(() => window.desktop!.stocks.get())).toEqual({

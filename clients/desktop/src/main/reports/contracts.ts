@@ -27,9 +27,10 @@ export function parseReportPage<T extends { id: string }>(
 	input: unknown,
 	page: number,
 	header: (item: unknown) => T,
+	pageSize = 10,
 ) {
 	const data = object(input);
-	const items = list(data.items, header, 10);
+	const items = list(data.items, header, pageSize);
 	if (
 		reportPage(data.page) !== page ||
 		new Set(items.map((item) => item.id)).size !== items.length

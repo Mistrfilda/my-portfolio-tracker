@@ -175,23 +175,21 @@ export function parseHistory(value: unknown): DashboardHistory {
 	};
 }
 
+export function companyDividend(value: unknown): CompanyDividend {
+	const data = object(value);
+	return {
+		id: string(data.id),
+		stock: stock(data.stock),
+		exDate: date(data.exDate),
+		paymentDate: nullable(data.paymentDate, date),
+		currency: currency(data.currency),
+		grossAmountPerShare: number(data.grossAmountPerShare),
+		netAmountPerShare: number(data.netAmountPerShare),
+	};
+}
+
 export function parseCompanyDividends(value: unknown): CompanyDividend[] {
-	return list(
-		object(value).items,
-		(value) => {
-			const data = object(value);
-			return {
-				id: string(data.id),
-				stock: stock(data.stock),
-				exDate: date(data.exDate),
-				paymentDate: nullable(data.paymentDate, date),
-				currency: currency(data.currency),
-				grossAmountPerShare: number(data.grossAmountPerShare),
-				netAmountPerShare: number(data.netAmountPerShare),
-			};
-		},
-		8,
-	);
+	return list(object(value).items, companyDividend, 8);
 }
 
 export function parseDividend(value: unknown): PortfolioDividend {

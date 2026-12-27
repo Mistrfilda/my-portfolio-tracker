@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { OrderDialog, type Lot } from './order-dialog';
 import { useLocation } from 'react-router';
 import { PageHeader } from '@/components/page-header';
 import { useSession } from '@/lib/session';
@@ -12,6 +14,8 @@ import { useStocks } from './use-stocks';
 
 export default function Stocks() {
 	const { view, loading, refresh } = useStocks();
+	const [editing, setEditing] = useState<Lot | 'purchase' | null>(null);
+	const [notice, setNotice] = useState('');
 	const { state } = useSession();
 	const location = useLocation();
 	// A link from a previous session must not preselect a holding on another account.
@@ -42,7 +46,45 @@ export default function Stocks() {
 				note="Čas aktualizace ceny najdete u každé akcie."
 				loading={loading}
 				refresh={refresh}
+				actions={
+					<Button
+						size="sm"
+						onClick={() => {
+							setNotice('');
+							setEditing('purchase');
+						}}
+					>
+						<Plus aria-hidden="true" />
+						Přidat pozici
+					</Button>
+				}
 			/>
+			{editing && (
+				<OrderDialog
+					lot={editing === 'purchase' ? undefined : editing}
+					refresh={refresh}
+					onClose={() => setEditing(null)}
+					onSaved={(id) => {
+						setNotice(
+							editing === 'purchase'
+								? 'Nákup byl uložen.'
+								: 'Pozice byla uzavřena.',
+						);
+						if (editing === 'purchase') {
+							setQuery('');
+							setCurrency('');
+							setSelectedId(id);
+						}
+						setEditing(null);
+						refresh();
+					}}
+				/>
+			)}
+			{notice && (
+				<p role="status" className="text-sm font-medium text-positive">
+					{notice}
+				</p>
+			)}
 			{loading && (
 				<p
 					role="status"
@@ -100,7 +142,14 @@ export default function Stocks() {
 									ref={detailRef}
 									className="scroll-mt-6"
 								>
-									<HoldingDetail holding={selected} />
+									<HoldingDetail
+										holding={selected}
+										disabled={loading || !!view?.issue}
+										onSale={(position) => {
+											setNotice('');
+											setEditing({ position, stock: selected.stock });
+										}}
+									/>
 								</div>
 							)}
 						</>

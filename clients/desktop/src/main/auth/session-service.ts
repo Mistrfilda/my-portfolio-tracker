@@ -158,9 +158,21 @@ export class SessionService {
 		});
 	}
 
-	// Main-only operation: serialize authenticated reads with refresh and logout.
-	// The callback and token must never cross the preload boundary.
 	readAuthenticated<T>(read: (accessToken: string) => Promise<T>): Promise<T> {
+		return this.authenticated(read, true);
+	}
+
+	writeAuthenticated<T>(
+		write: (accessToken: string) => Promise<T>,
+	): Promise<T> {
+		return this.authenticated(write, false);
+	}
+
+	// Serialize operations with refresh and logout. Only reads may be replayed.
+	private authenticated<T>(
+		operation: (accessToken: string) => Promise<T>,
+		allowRetry: boolean,
+	): Promise<T> {
 		const generation = this.requestGeneration;
 		const owner = this.state.user?.id;
 		const valid = () => !this.disposed && generation === this.requestGeneration;
@@ -182,9 +194,10 @@ export class SessionService {
 				if (!valid()) throw new AuthError('cancelled');
 				let data: T;
 				try {
-					data = await read(this.tokens!.accessToken);
+					data = await operation(this.tokens!.accessToken);
 				} catch (error) {
 					if (
+						!allowRetry ||
 						!(error instanceof AuthError) ||
 						error.issue !== 'expired' ||
 						refreshed ||
@@ -193,7 +206,7 @@ export class SessionService {
 						throw error;
 					await this.refresh();
 					if (!valid()) throw new AuthError('cancelled');
-					data = await read(this.tokens!.accessToken);
+					data = await operation(this.tokens!.accessToken);
 				}
 				if (!valid()) throw new AuthError('cancelled');
 				this.scheduleRefresh();

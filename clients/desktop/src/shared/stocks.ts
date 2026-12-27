@@ -12,6 +12,7 @@ export interface StockPurchasePosition {
 	orderDate: string;
 	pieces: number;
 	purchasePrice: number;
+	brokerName?: string;
 	amounts: PortfolioAmounts;
 	brokerCost: { amount: number; currency: Currency };
 }

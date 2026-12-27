@@ -234,6 +234,38 @@ class StockAssetDividendRepository extends BaseRepository
 		return $qb->getQuery()->getResult();
 	}
 
+	/**
+	 * @param array<StockAsset>|null $held
+	 * @return array<StockAssetDividend>
+	 */
+	public function findAnnouncements(int $offset, int $limit, string $search, array|null $held, string $sort): array
+	{
+		if ($held === []) {
+			return [];
+		}
+
+		$qb = $this->createQueryBuilder()->addSelect('stockAsset');
+		if ($held !== null) {
+			$qb->andWhere('stockAsset.id IN (:held)')
+				->setParameter('held', array_map(static fn (StockAsset $asset) => $asset->getId()->toString(), $held));
+		}
+
+		if ($search !== '') {
+			$qb->andWhere('LOWER(stockAsset.name) LIKE :term OR LOWER(stockAsset.ticker) LIKE :term')
+				->setParameter('term', '%' . mb_strtolower($search) . '%');
+		}
+
+		if ($sort === 'stock') {
+			$qb->addOrderBy('stockAsset.name', 'ASC');
+		} elseif ($sort === 'paymentDate') {
+			$qb->addOrderBy('stockAssetDividend.paymentDate', 'DESC');
+		}
+
+		return $qb->addOrderBy('stockAssetDividend.exDate', 'DESC')
+			->addOrderBy('stockAssetDividend.id', 'ASC')
+			->setFirstResult($offset)->setMaxResults($limit)->getQuery()->getResult();
+	}
+
 	public function createQueryBuilder(): QueryBuilder
 	{
 		$qb = $this->doctrineRepository->createQueryBuilder('stockAssetDividend');

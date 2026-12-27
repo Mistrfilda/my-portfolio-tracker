@@ -31,6 +31,16 @@ class StockAssetSerializer
 	{
 	}
 
+	/** @return array{id: string, ticker: string, name: string} */
+	public static function reference(StockAsset $stock): array
+	{
+		return [
+			'id' => $stock->getId()->toString(),
+			'name' => $stock->getName(),
+			'ticker' => $stock->getTicker(),
+		];
+	}
+
 	/**
 	 * @param array<StockAsset> $stockAssets
 	 * @return array<mixed>

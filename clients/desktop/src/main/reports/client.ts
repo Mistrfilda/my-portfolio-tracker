@@ -1,4 +1,19 @@
 import type {
+	AnnouncementPage,
+	DividendScenarios,
+	ForecastDetail,
+	Fundamentals,
+} from '../../shared/insights';
+import type { OrderOptions } from '../../shared/portfolio';
+import {
+	announcementsPath,
+	parseAnnouncements,
+	parseScenarios,
+	parseForecast,
+	parseFundamentals,
+	parseOrderOptions,
+} from './insights';
+import type {
 	ExpenseOverview,
 	WorkIncomeOverview,
 	WorkReportPage,
@@ -79,6 +94,11 @@ export class ReportsClient extends ApiClient {
 		auth: Pick<SessionService, 'readAuthenticated' | 'getState'>,
 	): ReportsBridge {
 		const closed: Reads<ClosedPortfolio> = new Map();
+		const announcements: Reads<AnnouncementPage> = new Map();
+		const forecasts: Reads<DividendScenarios> = new Map();
+		const forecast: Reads<ForecastDetail> = new Map();
+		const fundamentals: Reads<Fundamentals> = new Map();
+		const orderOptions: Reads<OrderOptions> = new Map();
 		const expenses: Reads<ExpenseOverview> = new Map();
 		const workIncome: Reads<WorkIncomeOverview> = new Map();
 		const workReports: Reads<WorkReportPage> = new Map();
@@ -120,6 +140,43 @@ export class ReportsClient extends ApiClient {
 		}
 
 		return {
+			announcements: (query) => {
+				const path = announcementsPath(query);
+				return read(announcements, path, (token) =>
+					this.get(path, token, (value) =>
+						parseAnnouncements(value, query.page),
+					),
+				);
+			},
+			forecasts: () => {
+				const path = 'portfolio/dividends/forecasts';
+				return read(forecasts, path, (token) =>
+					this.get(path, token, parseScenarios),
+				);
+			},
+			forecast: (id) => {
+				const path = 'portfolio/dividends/forecasts/' + uuid(id);
+				return read(forecast, path, (token) =>
+					this.get(
+						path,
+						token,
+						(value) => parseForecast(value, id),
+						4 * 1024 * 1024,
+					),
+				);
+			},
+			fundamentals: () => {
+				const path = 'portfolio/valuations/fundamentals';
+				return read(fundamentals, path, (token) =>
+					this.get(path, token, parseFundamentals, 16 * 1024 * 1024),
+				);
+			},
+			orderOptions: () => {
+				const path = 'portfolio/stocks/order-options';
+				return read(orderOptions, path, (token) =>
+					this.get(path, token, parseOrderOptions, 4 * 1024 * 1024),
+				);
+			},
 			expenses: (year, input) => {
 				const month = nullable(input, financeMonth);
 				const path =

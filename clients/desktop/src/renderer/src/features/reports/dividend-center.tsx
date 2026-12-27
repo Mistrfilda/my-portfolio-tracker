@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Announcements } from './announcements';
+import { Forecasts } from './forecasts';
 import {
 	CalendarClock,
 	CalendarDays,
@@ -38,6 +40,8 @@ const views = [
 	{ value: 'calendar', label: 'Kalendář' },
 	{ value: 'outlook', label: 'Výhled' },
 	{ value: 'records', label: 'Historie' },
+	{ value: 'forecasts', label: 'Predikce' },
+	{ value: 'announcements', label: 'Oznámené' },
 ] as const;
 const names = [
 	'Leden',
@@ -58,6 +62,34 @@ export function DividendCenter() {
 	const [year, setYear] = useState<number | null>(null);
 	const [basis, setBasis] = useState<DividendBasis>('exDate');
 	const [view, setView] = useState<(typeof views)[number]['value']>('calendar');
+	const tabs = (
+		<Segments
+			label="Přehled dividend"
+			options={views}
+			value={view}
+			onChange={setView}
+		/>
+	);
+	if (view === 'announcements') return <Announcements tabs={tabs} />;
+	if (view === 'forecasts') return <Forecasts tabs={tabs} year={year} />;
+	return <CalendarReport {...{ year, setYear, basis, setBasis, view, tabs }} />;
+}
+
+function CalendarReport({
+	year,
+	setYear,
+	basis,
+	setBasis,
+	view,
+	tabs,
+}: {
+	year: number | null;
+	setYear: (value: number | null) => void;
+	basis: DividendBasis;
+	setBasis: (value: DividendBasis) => void;
+	view: 'calendar' | 'outlook' | 'records';
+	tabs: ReactNode;
+}) {
 	const report = useReport(load, year, basis);
 	const data = report.view?.data;
 	const current = data
@@ -71,55 +103,58 @@ export function DividendCenter() {
 			{...report}
 			controls={
 				<>
-					<div className="flex items-center gap-1">
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							aria-label="Předchozí rok"
-							disabled={selected <= firstYear}
-							onClick={() => setYear(selected - 1)}
-						>
-							<ChevronLeft />
-						</Button>
-						<select
-							aria-label="Rok dividend"
-							className="rounded-lg border bg-card px-3 py-2 text-sm font-semibold"
-							value={selected}
-							onChange={(event) => setYear(Number(event.target.value))}
-						>
-							{Array.from(
-								{ length: current + 1 - firstYear + 1 },
-								(_, index) => current + 1 - index,
-							).map((y) => (
-								<option key={y}>{y}</option>
-							))}
-						</select>
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							aria-label="Další rok"
-							disabled={selected >= current + 1}
-							onClick={() => setYear(selected + 1)}
-						>
-							<ChevronRight />
-						</Button>
-						{selected !== current && (
+					{tabs}
+					<div className="flex flex-wrap gap-2 items-center">
+						<div className="flex items-center gap-1">
 							<Button
 								variant="ghost"
-								size="sm"
-								className="text-primary"
-								onClick={() => setYear(null)}
+								size="icon-sm"
+								aria-label="Předchozí rok"
+								disabled={selected <= firstYear}
+								onClick={() => setYear(selected - 1)}
 							>
-								Letos
+								<ChevronLeft />
 							</Button>
-						)}
+							<select
+								aria-label="Rok dividend"
+								className="rounded-lg border bg-card px-3 py-2 text-sm font-semibold"
+								value={selected}
+								onChange={(event) => setYear(Number(event.target.value))}
+							>
+								{Array.from(
+									{ length: current + 1 - firstYear + 1 },
+									(_, index) => current + 1 - index,
+								).map((y) => (
+									<option key={y}>{y}</option>
+								))}
+							</select>
+							<Button
+								variant="ghost"
+								size="icon-sm"
+								aria-label="Další rok"
+								disabled={selected >= current + 1}
+								onClick={() => setYear(selected + 1)}
+							>
+								<ChevronRight />
+							</Button>
+							{selected !== current && (
+								<Button
+									variant="ghost"
+									size="sm"
+									className="text-primary"
+									onClick={() => setYear(null)}
+								>
+									Letos
+								</Button>
+							)}
+						</div>
+						<Segments
+							label="Datum pro výpočet"
+							options={dateOptions}
+							value={basis}
+							onChange={setBasis}
+						/>
 					</div>
-					<Segments
-						label="Datum pro výpočet"
-						options={dateOptions}
-						value={basis}
-						onChange={setBasis}
-					/>
 				</>
 			}
 		>
@@ -182,17 +217,9 @@ export function DividendCenter() {
 							}
 						/>
 					</div>
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<Segments
-							label="Přehled dividend"
-							options={views}
-							value={view}
-							onChange={setView}
-						/>
-						<p className="text-xs text-muted-foreground">
-							Přepočet do Kč kurzem k ex-date
-						</p>
-					</div>
+					<p className="text-right text-xs text-muted-foreground">
+						Přepočet do Kč kurzem k ex-date
+					</p>
 					{view === 'calendar' && (
 						<Calendar data={data} paidLabel={paidLabel} />
 					)}

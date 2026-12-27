@@ -12,7 +12,7 @@ The PHP application stays in place. There is no root npm workspace: installing o
 
 ## Current scope
 
-The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, performance comparisons, saved reports, stock and cryptocurrency positions, a dividend calendar, watchlists, stock research, saved AI investment plans, Portu portfolios and investment goals. [Finance](#finance) covers expenses, work income, standup reports and taxes. The app opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. Portfolio and finance access is read-only. Use the web application to manage positions and create reports and investment plans.
+The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, performance comparisons, saved reports, stock and cryptocurrency positions, a dividend calendar, watchlists, stock research, saved AI investment plans, Portu portfolios and investment goals. [Finance](#finance) covers expenses, work income, standup reports and taxes. The app opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. You can record Portu balances, stock purchases and sales in the desktop app. Finance stays read-only. Use the web application to create reports and investment plans.
 
 The initial target is Apple Silicon (arm64), matching the development machine. Intel macOS, Windows, and Linux packages are not configured. The application identifier is `com.mistrfilda.portfolio.desktop`.
 
@@ -161,7 +161,7 @@ clients/desktop/
 └── electron-builder.yml       macOS packaging
 ```
 
-Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `session` API (get state, sign in, cancel, retry, sign out, and subscribe to state changes), the argument-free `dashboard.get()` and `stocks.get()` operations, and read-only report queries.
+Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `session` API (get state, sign in, cancel, retry, sign out, and subscribe to state changes), the argument-free `dashboard.get()` and `stocks.get()` operations, read-only report queries and three typed portfolio operations.
 
 - Stocks and dividends use `reports.closed(year, rates)`, `reports.dividends(year, basis)`, `reports.watchlist()`, `reports.valuations()` and `reports.research(stockId)`.
 - Cryptocurrency, Portu and goals use `reports.crypto()`, `reports.cryptoClosed(rates)`, `reports.portu()` and `reports.goalOverview(year)`.
@@ -189,7 +189,7 @@ After login, the overview loads six GET endpoints.
 
 The goals panel groups full calendar-year goals under **Roční cíle**, monthly recurring goals and full calendar-month goals under **Měsíční cíle**, and weekly or custom periods under **Další cíle portfolia**. It uses the server's completion percentage relative to the starting amount; only the visual progress bar is limited to 0–100%, so exceeded or negative progress stays visible in the text. Empty and unavailable goals have distinct states. The light and dark themes share the web application's blue accent; gains and losses retain their semantic colors.
 
-The dashboard uses `portfolio:read market:read`. The desktop also requests [the Finance permission](#upgrading-an-existing-desktop-registration) at login. `src/main/dashboard/` validates numeric responses against the selected shapes in [OpenAPI](openapi.yaml) and returns only explicitly selected fields. HTTP stays in main with bounded response size, timeouts, no redirects/cookies/cache and token-free errors. `SessionService.readAuthenticated` serializes reads with rotating refresh and logout, permits at most one 401 retry and discards responses when logout starts. Overlapping dashboard loads share one in-flight request.
+The dashboard uses `portfolio:read market:read`. The desktop also requests [the Finance and portfolio write permissions](#upgrading-an-existing-desktop-registration) at login. `src/main/dashboard/` validates numeric responses against the selected shapes in [OpenAPI](openapi.yaml) and returns only explicitly selected fields. HTTP stays in main with bounded response size, timeouts, no redirects/cookies/cache and token-free errors. `SessionService.readAuthenticated` serializes reads with rotating refresh and logout, permits at most one 401 retry and discards responses when logout starts. Overlapping dashboard loads share one in-flight request.
 
 The React feature lives in `src/renderer/src/features/dashboard/`. Data loads on entry and through **Obnovit**. Sections fail independently. A failed manual refresh preserves that section's last successful data in memory with an explicit stale-data warning; initial failure shows an error without fabricated totals. Leaving the screen or losing the signed-in state discards the view, including after account changes. There is no disk cache of portfolio data.
 
@@ -221,11 +221,15 @@ Main validates and selects response fields, limits the stock response to 2 MiB, 
 
 ## Closed positions and dividend center
 
-Deploy both routes with the updated [OpenAPI contract](openapi.yaml). They are read-only and use the desktop's existing user authorization with `portfolio:read`. Each report loads only when opened, when its year or calculation mode changes, or on manual refresh. Main restricts both responses to 4 MiB each. On a failed refresh, the renderer can show the last result for the same query with a warning. Switching accounts clears the report. An older server makes the individual report unavailable without affecting the dashboard.
+Deploy the closed positions and calendar routes with the updated [OpenAPI contract](openapi.yaml). They are read-only and use the desktop's existing user authorization with `portfolio:read`. Each report loads only when opened, when its year or calculation mode changes, or on manual refresh. Main restricts both responses to 4 MiB each. On a failed refresh, the renderer can show the last result for the same query with a warning. Switching accounts clears the report. An older server makes the individual report unavailable without affecting the dashboard.
 
 **Uzavřené pozice** uses `GET /api/v1/portfolio/stocks/closed`. Default `rates=closing` converts both broker amounts at the closing rate. Select `historical` for the purchase and sale dates respectively. The all-time result includes the company's net dividends. Selecting a sale year shows dividends separately. The yearly chart always excludes dividends. Company search and broker selection narrow the list and expanded sales. Totals remain for all accounts in the selected period.
 
 **Dividendy** uses `GET /api/v1/portfolio/dividends/calendar`. The server defaults to the current year and accepts years from 1900 through next year. Choose `basis=exDate` for entitlements or `basis=paymentDate` for payments. The monthly chart splits net CZK amounts at today's date and uses the web's ex-date conversion. The outlook distinguishes announced records from undated estimates in the user's finished default forecast. History shows personal gross and net amounts in their original currency. Missing exchange rates and unknown payment dates generate warnings and exclude affected amounts from the calendar. Records with no payment date remain searchable under their ex-date year.
+
+**Predikce** loads the investor's saved scenarios from `GET /api/v1/portfolio/dividends/forecasts` and the selected scenario from `/forecasts/{id}` under the same prefix. The detail shows gross and net totals, the monthly breakdown with confirmed and estimated items, and amounts by company and currency.
+
+**Oznámené** uses `GET /api/v1/portfolio/dividends/announcements`. Search by company or ticker, restrict the results to current holdings, or change the ordering. Filters apply before pagination across all dates, with 30 rows per page.
 
 ## Cryptocurrency, Portu and goals
 
@@ -239,11 +243,13 @@ Deploy these four GET endpoints with the desktop update. They require a user tok
 
 ## Watchlists and stock research
 
-Deploy these three read-only routes together with [OpenAPI](openapi.yaml). They require a user token with the existing `portfolio:read` scope. Main validates the stock UUID and response fields, limits each response to 4 MiB and keeps no persistent research cache. A change of account closes the detail view and clears the lists.
+Deploy these read-only routes together with [OpenAPI](openapi.yaml). They require a user token with the existing `portfolio:read` scope. Main validates the stock UUID and response fields, limits the fundamentals matrix to 16 MiB and other research responses to 4 MiB, and keeps no persistent research cache. A change of account closes the detail view and clears the lists.
 
 **Watchlist** loads `GET /api/v1/portfolio/watchlist`. Personal entries and targets are separate from the shared catalog's watchlist flag. Matching follows the web's exchange aliases, ticker and target currency. An exact single match pre-fills the comparison. With several matches, choose a quote explicitly. Manual prices stay in the current view. The percentage is the change from the selected price to the target.
 
 **Valuace** loads `GET /api/v1/portfolio/valuations` for stocks enabled for valuation. The backend uses the web's model consensus, analyst estimates, dividend safety score and margin calculation. Only the authenticated user's latest AI price can contribute. Incompatible currencies are excluded from the blended price. The percentage is relative to the current quote.
+
+**Fundamenty** loads `GET /api/v1/portfolio/valuations/fundamentals` on demand. The backend supplies the same metric groups as the web comparison. Monetary columns sort by the CZK equivalent, with missing conversions last. The original amount is still visible in the original currency view.
 
 **Detail akcie** opens from holdings, expanded sales, watchlist quotes and valuations. `GET /api/v1/portfolio/stocks/{id}/research` returns the user's open share count, a year of price history, up to eight company dividend events, individual valuation models and up to five recent analyses linked to the stock and owned by the user. The desktop displays selected result fields as plain text. It cannot start a run or retrieve prompts, raw model output or other companies' results through this view.
 
@@ -268,15 +274,25 @@ The four Finance screens read the signed-in user's data through five GET endpoin
 - **Pracovní přehledy** uses `/work-reports?page=1` and `/work-reports/{id}`. The detail includes sanitized project entries and the saved standup outline. Opening it does not contact Harvest, GitLab or an AI service.
 - **Daně a odvody** uses `/taxes?year=2026`. The last completed snapshot has its own dates and remains visible if a newer job is pending or failed. Use the web application to edit tax inputs or request a new calculation.
 
+## Recording portfolio changes
+
+The three POST routes under `/api/v1/portfolio` require a user token with `portfolio:write`. They update records in the tracker only. There is no connection to a brokerage trading system.
+
+- **Portu → Aktualizovat hodnotu** posts to `/portu/values`. Choose whether to update the current balance along with the historical value. Replacing an existing entry requires confirmation and the previously displayed amounts. The server rejects stale data.
+- **Akcie a pozice → Přidat pozici** loads the stock catalogue and active personal broker accounts from `GET /stocks/order-options` with `portfolio:read`. It posts the purchase to `/stocks/purchases`. The default broker total is the number of shares times the unit price in the trading currency. Enter the actual broker amount and currency separately when they differ.
+- **Akcie a pozice → Uzavřít** posts the sale of one full purchase lot to `/stocks/sales`. The price is per share in the trading currency. Broker proceeds must use the purchase's settlement currency.
+
+Main validates each payload and serializes writes with session changes. It never automatically retries a POST. If confirmation is lost, check the refreshed portfolio before making another entry. Separate purchases with identical details are distinct records.
+
 ### Upgrading an existing desktop registration
 
 Deploy the backend and [OpenAPI contract](openapi.yaml) first. Before using the new desktop build, update the public desktop client's scope allowlist on that server. For the bundled internal client, the command is
 
 ```bash
-bin/console oauth:client:scopes 16ed2d5cc4b880ca0d45a3262e02c61d71a194b9 --scope=portfolio:read --scope=market:read --scope=finance:read
+bin/console oauth:client:scopes 16ed2d5cc4b880ca0d45a3262e02c61d71a194b9 --scope=portfolio:read --scope=market:read --scope=finance:read --scope=portfolio:write
 ```
 
-This command replaces the entire allowlist. A change revokes the client's existing tokens. Sign in again to approve the additional access. Until the registration permits all three scopes, authorization of the new build will fail.
+This command replaces the entire allowlist. A change revokes the client's existing tokens. Sign in again to approve the additional access. Until the registration permits all four scopes, authorization of the new build will fail.
 
 ## React and shadcn conventions
 
@@ -306,7 +322,7 @@ Review generated source, dependency changes, imports, and accessibility before u
 
 ## OAuth2 connection and login
 
-Public connection settings live in [connection.json](../clients/desktop/src/main/auth/connection.json) and are validated and bundled into main. The configured server is `http://my-new-portfolio-tracker.internal`, with public client ID `16ed2d5cc4b880ca0d45a3262e02c61d71a194b9` and scopes `portfolio:read market:read finance:read`. That client is registered as “My Portfolio Desktop (internal)”. See [upgrading an existing desktop registration](#upgrading-an-existing-desktop-registration) for the finance permission.
+Public connection settings live in [connection.json](../clients/desktop/src/main/auth/connection.json) and are validated and bundled into main. The configured server is `http://my-new-portfolio-tracker.internal`, with public client ID `16ed2d5cc4b880ca0d45a3262e02c61d71a194b9` and scopes `portfolio:read market:read finance:read portfolio:write`. That client is registered as “My Portfolio Desktop (internal)”. See [upgrading an existing desktop registration](#upgrading-an-existing-desktop-registration) for the full scope list.
 
 `allowInsecureHttp: true` explicitly enables the requested LAN deployment. HTTPS remains the normal configuration requirement when that option is false. HTTP does not encrypt traffic, even within a LAN; it is an explicit choice for this installation. No global certificate validation or Electron security settings are disabled.
 
@@ -320,7 +336,7 @@ After exchanging the code, main calls `GET /api/v1/me` and shares only the accou
 
 - The token pair is encrypted using Electron's asynchronous `safeStorage` API. On macOS its encryption key is protected by Keychain. Ciphertext lives under `app.getPath('userData')/sessions/<connection-hash>.bin` with mode `0600`, using atomic replacement and filesystem synchronization. There is no plaintext fallback.
 - The connection hash includes the normalized server URL, client ID and scopes, so switching environments cannot reuse another environment's tokens. A single-instance lock prevents two processes sharing the same profile from rotating its refresh token concurrently.
-- Startup restores the session and verifies the user. Main serializes session operations, refreshes shortly before expiry and revalidates after macOS resumes from sleep. A rejected access token gets at most one refresh and retry.
+- Startup restores the session and verifies the user. Main serializes session operations, refreshes shortly before expiry and revalidates after macOS resumes from sleep. Reads can refresh and retry once after a rejected access token. Writes require a new explicit submission.
 - Refresh tokens rotate. Before making the refresh request, main durably removes the previous saved token. If the process stops or the response is uncertain, the next attempt requires browser login instead of replaying an already consumed token and revoking its authorization family. A successfully returned replacement is saved atomically.
 - An offline user lookup can be retried while keeping an unexpired session. An uncertain refresh requires a new login. The server's fixed 30-day authorization-family limit still applies.
 - Logout first removes local credentials, then revokes the server authorization family. If the server is unreachable, the UI explicitly reports that local logout succeeded but remote revocation could not be confirmed. A local deletion failure is shown as an error.

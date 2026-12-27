@@ -135,6 +135,18 @@ describe('authenticated dashboard reads', () => {
 		expect(f.persisted()).toBeNull();
 		expect(f.service.getState().status).toBe('signed-out');
 	});
+	it('never replays a rejected portfolio write', async () => {
+		const f = fixture();
+		await f.service.initialize();
+		await f.service.signIn();
+		const write = vi.fn().mockRejectedValue(new AuthError('expired'));
+		await expect(f.service.writeAuthenticated(write)).rejects.toMatchObject({
+			issue: 'expired',
+		});
+		expect(write).toHaveBeenCalledTimes(1);
+		expect(f.client.refresh).not.toHaveBeenCalled();
+	});
+
 	it('recovers a single 401 and keeps resource failures separate from login', async () => {
 		const f = fixture();
 		await f.service.initialize();

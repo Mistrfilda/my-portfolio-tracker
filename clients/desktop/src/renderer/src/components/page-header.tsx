@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Clock3, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { dateTime } from '@/features/dashboard/format';
@@ -8,7 +9,9 @@ export function PageHeader({
 	note,
 	loading,
 	refresh,
+	actions,
 }: {
+	actions?: ReactNode;
 	title: string;
 	generatedAt?: string;
 	note?: string;
@@ -35,20 +38,23 @@ export function PageHeader({
 					Načítám přehled…
 				</span>
 			)}
-			{refresh && (
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={loading}
-					onClick={refresh}
-				>
-					<RefreshCw
-						className={loading ? 'animate-spin' : ''}
-						aria-hidden="true"
-					/>
-					{loading ? 'Načítání…' : 'Obnovit'}
-				</Button>
-			)}
+			<div className="flex items-center gap-2">
+				{actions}
+				{refresh && (
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={loading}
+						onClick={refresh}
+					>
+						<RefreshCw
+							className={loading ? 'animate-spin' : ''}
+							aria-hidden="true"
+						/>
+						{loading ? 'Načítání…' : 'Obnovit'}
+					</Button>
+				)}
+			</div>
 		</header>
 	);
 }

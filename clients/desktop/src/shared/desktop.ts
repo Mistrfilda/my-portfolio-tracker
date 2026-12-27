@@ -2,6 +2,7 @@ import type { SessionBridge } from './session';
 import type { DashboardBridge } from './dashboard';
 import type { StocksBridge } from './stocks';
 import type { ReportsBridge } from './reports';
+import type { PortfolioBridge } from './portfolio';
 
 export const APP_INFO_CHANNEL = 'app:get-info';
 
@@ -16,4 +17,5 @@ export interface DesktopBridge {
 	dashboard: DashboardBridge;
 	stocks: StocksBridge;
 	reports: ReportsBridge;
+	portfolio: PortfolioBridge;
 }

@@ -228,6 +228,199 @@ paths:
                     $ref: '#/components/responses/Unauthorized'
                 '403':
                     $ref: '#/components/responses/Forbidden'
+    /portfolio/dividends/announcements:
+        get:
+            summary: All announced dividends, optionally limited to current holdings, 30 per page
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - {name: page, in: query, schema: {type: integer, minimum: 1, maximum: 1000000}}
+                - {name: search, in: query, schema: {type: string, maxLength: 100}}
+                - {name: filter, in: query, schema: {type: string, enum: [all, held]}}
+                - {name: sort, in: query, schema: {type: string, enum: [exDate, paymentDate, stock]}}
+            responses:
+                '200':
+                    description: Current data
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DividendAnnouncements'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+    /portfolio/dividends/forecasts:
+        get:
+            summary: All dividend scenarios for the signed-in investor
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            responses:
+                '200':
+                    description: Current data
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DividendForecasts'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+    /portfolio/dividends/forecasts/{id}:
+        get:
+            summary: One saved scenario with monthly cash flow and gross and net totals
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+            responses:
+                '200':
+                    description: Current data
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DividendScenarioDetail'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
+    /portfolio/valuations/fundamentals:
+        get:
+            summary: Latest fundamental metrics for all companies enabled for valuation
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            responses:
+                '200':
+                    description: Current data
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Fundamentals'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+    /portfolio/stocks/order-options:
+        get:
+            summary: Stock catalogue and active broker accounts of the signed-in investor
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            responses:
+                '200':
+                    description: Current data
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StockOrderOptions'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+    /portfolio/portu/values:
+        post:
+            summary: Record a Portu value. To replace a day, provide its previous values.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/PortuValueInput'
+            responses:
+                '200':
+                    description: Position recorded
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PortfolioWriteResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
+                '409':
+                    $ref: '#/components/responses/PositionChanged'
+    /portfolio/stocks/purchases:
+        post:
+            summary: Record a stock purchase in the portfolio
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StockPurchaseInput'
+            responses:
+                '200':
+                    description: Position recorded
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PortfolioWriteResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
+                '409':
+                    $ref: '#/components/responses/PositionChanged'
+    /portfolio/stocks/sales:
+        post:
+            summary: Record the sale of one entire open purchase lot
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StockSaleInput'
+            responses:
+                '200':
+                    description: Position recorded
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PortfolioWriteResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
+                '409':
+                    $ref: '#/components/responses/PositionChanged'
     /portfolio/statistics:
         get:
             summary: Monthly and yearly portfolio performance
@@ -1227,8 +1420,20 @@ components:
             description: Maximum number of items to return.
             schema: {type: integer, minimum: 1, maximum: 50, default: 8}
     responses:
+        PortfolioNotFound:
+            description: Requested record is unavailable to the signed-in investor
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/OAuthErrorResponse'
+        PositionChanged:
+            description: The position or the value for this date has changed. Refresh before submitting again.
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/OAuthErrorResponse'
         InvalidRequest:
-            description: Invalid query parameters
+            description: Invalid request parameters or body
             content:
                 application/json:
                     schema:
@@ -1271,6 +1476,7 @@ components:
                         api:read: Read own portfolio and shared stock data
                         portfolio:read: Read own dashboard, holdings, goals, dividends, watchlists, stock research, saved analyses and identity
                         finance:read: Read own expenses, income, work reports and taxes
+                        portfolio:write: Record own Portu values, stock purchases and full lot sales
                         market:read: Read shared exchange rates and company dividend events
                         home:read: Read own home devices and records
                         home:write: Create records for own home devices
@@ -2579,6 +2785,274 @@ components:
                 forDate: {type: string, format: date}
                 updatedAt: {type: string, format: date-time}
                 source: {type: string, enum: [CNB, ECB]}
+        DividendAnnouncements:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, page, hasMore, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                page: {type: integer}
+                hasMore: {type: boolean}
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/CompanyDividend'
+        DividendForecasts:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, items]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DividendScenario'
+        DividendScenario:
+            type: object
+            additionalProperties: false
+            required: [id, year, trend, state, isDefault, calculatedAt]
+            properties:
+                id: {type: string, format: uuid}
+                year: {type: integer}
+                trend: {type: string}
+                state: {type: string, enum: [pending, recalculating, recalculating_in_progress, finished]}
+                isDefault: {type: boolean}
+                calculatedAt: {type: string, format: date-time, nullable: true}
+        DividendScenarioDetail:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, scenario, totalCzk, byCurrency, months, records]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                scenario:
+                    $ref: '#/components/schemas/DividendScenario'
+                totalCzk:
+                    $ref: '#/components/schemas/ForecastTotals'
+                byCurrency:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ForecastTotals'
+                months:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ForecastMonth'
+                records:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ForecastStock'
+        ForecastTotals:
+            type: object
+            additionalProperties: false
+            required: [currency, received, remaining, annual]
+            properties:
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+                received:
+                    $ref: '#/components/schemas/ForecastAmount'
+                remaining:
+                    $ref: '#/components/schemas/ForecastAmount'
+                annual:
+                    $ref: '#/components/schemas/ForecastAmount'
+        ForecastAmount:
+            type: object
+            additionalProperties: false
+            required: [net, gross]
+            properties:
+                net: {type: number}
+                gross: {type: number}
+        ForecastMonth:
+            type: object
+            additionalProperties: false
+            required: [month, totalCzk, items]
+            properties:
+                month: {type: integer}
+                totalCzk:
+                    type: object
+                    nullable: true
+                    description: Null when a monthly conversion rate is missing. Individual payments retain their original amounts.
+                    additionalProperties: false
+                    required: [net, gross]
+                    properties:
+                        net: {type: number}
+                        gross: {type: number}
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ForecastPayment'
+        ForecastPayment:
+            type: object
+            additionalProperties: false
+            required: [stock, currency, confirmed, amount]
+            properties:
+                stock:
+                    $ref: '#/components/schemas/StockReference'
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+                confirmed: {type: boolean}
+                amount:
+                    $ref: '#/components/schemas/ForecastAmount'
+        ForecastStock:
+            type: object
+            additionalProperties: false
+            required: [stock, pieces, usualMonths, receivedMonths, receivedPerShare, remainingPerShare, annualPerShare, customNet, customGross, special, totals]
+            properties:
+                stock:
+                    $ref: '#/components/schemas/StockReference'
+                pieces: {type: integer}
+                usualMonths: {type: array, items: {type: integer}}
+                receivedMonths: {type: array, items: {type: integer}}
+                receivedPerShare:
+                    $ref: '#/components/schemas/ForecastAmount'
+                remainingPerShare:
+                    $ref: '#/components/schemas/ForecastAmount'
+                annualPerShare:
+                    $ref: '#/components/schemas/ForecastAmount'
+                customNet: {type: number, nullable: true}
+                customGross: {type: number, nullable: true}
+                special: {type: number, nullable: true}
+                totals:
+                    $ref: '#/components/schemas/ForecastTotals'
+        Fundamentals:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, columns, companies]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                columns:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/FundamentalColumn'
+                companies:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/FundamentalCompany'
+        FundamentalColumn:
+            type: object
+            additionalProperties: false
+            required: [key, group, label, kind]
+            properties:
+                key: {type: string}
+                group: {type: string}
+                label: {type: string}
+                kind: {type: string, enum: [float, percentage, text, amount]}
+        FundamentalCompany:
+            type: object
+            additionalProperties: false
+            required: [stock, importedAt, values]
+            properties:
+                stock:
+                    $ref: '#/components/schemas/StockReference'
+                importedAt: {type: string, format: date-time, nullable: true}
+                values:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/FundamentalValue'
+        FundamentalValue:
+            type: object
+            additionalProperties: false
+            required: [key, number, text, currency, amountCzk]
+            properties:
+                key: {type: string}
+                number: {type: number, nullable: true}
+                text: {type: string, nullable: true}
+                currency: {type: string, enum: [USD, EUR, CZK, GBP, PLN, NOK, null], nullable: true}
+                amountCzk: {type: number, nullable: true}
+        StockOrderOptions:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, stocks, accounts]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                stocks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/OrderStock'
+                accounts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/OrderAccount'
+        OrderStock:
+            type: object
+            additionalProperties: false
+            required: [stock, exchange, currency]
+            properties:
+                stock:
+                    $ref: '#/components/schemas/StockReference'
+                exchange: {type: string}
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+        OrderAccount:
+            type: object
+            additionalProperties: false
+            required: [id, label, isDefault, currency]
+            properties:
+                id: {type: string, format: uuid}
+                label: {type: string}
+                isDefault: {type: boolean}
+                currency: {type: string, enum: [USD, EUR, CZK, GBP, PLN, NOK, null], nullable: true}
+        PortfolioWriteResult:
+            type: object
+            additionalProperties: false
+            required: [positionId]
+            properties:
+                positionId: {type: string, format: uuid}
+        PortuValueInput:
+            type: object
+            additionalProperties: false
+            required: [positionId, date, currency, currentValue, investedAmount, updatePosition]
+            properties:
+                positionId: {type: string, format: uuid}
+                date: {type: string, format: date}
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+                currentValue: {type: number, minimum: 0, maximum: 999999999999999}
+                investedAmount: {type: number, minimum: 0, maximum: 999999999999999}
+                updatePosition: {type: boolean}
+                previous:
+                    $ref: '#/components/schemas/PortuPreviousValue'
+        PortuPreviousValue:
+            type: object
+            additionalProperties: false
+            required: [currentValue, investedAmount]
+            properties:
+                currentValue: {type: number}
+                investedAmount: {type: number}
+        StockPurchaseInput:
+            type: object
+            additionalProperties: false
+            required: [stockId, date, currency, pieces, pricePerPiece]
+            properties:
+                stockId: {type: string, format: uuid}
+                date: {type: string, format: date}
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+                pieces: {type: integer, minimum: 1, maximum: 2147483647}
+                pricePerPiece: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 999999999999999}
+                accountId: {type: string, format: uuid}
+                brokerTotal:
+                    $ref: '#/components/schemas/OrderBrokerTotal'
+        StockSaleInput:
+            type: object
+            additionalProperties: false
+            required: [positionId, stockId, date, currency, pieces, pricePerPiece]
+            properties:
+                positionId: {type: string, format: uuid}
+                stockId: {type: string, format: uuid}
+                date: {type: string, format: date}
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
+                pieces: {type: integer, minimum: 1, maximum: 2147483647}
+                pricePerPiece: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 999999999999999}
+                brokerTotal:
+                    $ref: '#/components/schemas/OrderBrokerTotal'
+        OrderBrokerTotal:
+            type: object
+            additionalProperties: false
+            required: [amount, currency]
+            properties:
+                amount: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 999999999999999}
+                currency:
+                    $ref: '#/components/schemas/ApiCurrency'
         CompanyDividend:
             type: object
             additionalProperties: false

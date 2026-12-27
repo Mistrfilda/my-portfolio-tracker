@@ -25,6 +25,7 @@ use App\Home\Device\Record\HomeDeviceRecord;
 use App\Home\Device\Record\HomeDeviceRecordRepository;
 use App\Home\Device\Record\HomeDeviceRecordUnit;
 use App\Home\Home;
+use App\JobRequest\JobRequestFacade;
 use App\Portu\Asset\PortuAsset;
 use App\Portu\Position\PortuPosition;
 use App\Portu\Price\PortuAssetPriceRecord;
@@ -51,6 +52,9 @@ use App\Stock\Asset\StockAsset;
 use App\Stock\Asset\StockAssetExchange;
 use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Asset\Watchlist\StockAssetWatchlist;
+use App\Stock\Broker\StockBrokerAccount;
+use App\Stock\Broker\StockBrokerAccountTypeEnum;
+use App\Stock\Broker\StockBrokerProviderEnum;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecast;
 use App\Stock\Dividend\Forecast\StockAssetDividendForecastRecord;
 use App\Stock\Dividend\Forecast\StockAssetDividendTrendEnum;
@@ -99,6 +103,11 @@ class ApiDataIsolationTest extends ApiTestCase
 	protected function setUp(): void
 	{
 		parent::setUp();
+		foreach ($this->container->findByType(JobRequestFacade::class) as $serviceName) {
+			$this->container->removeService($serviceName);
+			$this->container->addService($serviceName, self::createStub(JobRequestFacade::class));
+		}
+
 		$this->em = $this->getService(EntityManagerInterface::class);
 		$now = $this->createDatetime();
 		$suffix = bin2hex(random_bytes(5));
@@ -821,6 +830,20 @@ class ApiDataIsolationTest extends ApiTestCase
 		));
 		$this->em->flush();
 		$path = '/portfolio/stocks/' . $id . '/research?userId=' . $this->owners[0]->getId();
+		$token = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:read']);
+		$matrix = $this->data($this->api('GET', '/portfolio/valuations/fundamentals', $token));
+		self::assertCount(7, array_column(self::section($matrix, 'columns'), null, 'group'));
+		$company = array_find(
+			self::section($matrix, 'companies'),
+			static fn (mixed $row): bool => self::section($row, 'stock')['id'] === $id,
+		);
+		self::assertNotNull($company);
+		$values = array_column(self::section($company, 'values'), null, 'key');
+		self::assertSame(12.5, self::section($values, StockValuationTypeEnum::RETURN_ON_EQUITY->value)['number']);
+		self::assertEquals(
+			8,
+			self::section($values, StockValuationTypeEnum::ANALYST_PRICE_TARGET_AVERAGE->value)['amountCzk'],
+		);
 		foreach ([111, 222, null] as $index => $price) {
 			$token = $this->getUserOAuthAccessToken($this->owners[$index], ['portfolio:read']);
 			$data = $this->data($this->api('GET', $path, $token));
@@ -1083,6 +1106,7 @@ class ApiDataIsolationTest extends ApiTestCase
 
 	public function testCalendarIncludesOnlyTheOwnersFinishedDefaultForecast(): void
 	{
+		$ids = [];
 		$now = $this->createDatetime();
 		$year = $now->getYear() + 1;
 		$stock = $this->getService(StockAssetRepository::class)->getById($this->stock->getId());
@@ -1090,6 +1114,7 @@ class ApiDataIsolationTest extends ApiTestCase
 			$owner = $this->em->find(AppAdmin::class, $user->getId());
 			self::assertNotNull($owner);
 			$forecast = new StockAssetDividendForecast($year, StockAssetDividendTrendEnum::NEUTRAL, $now, $owner);
+			$ids[] = $forecast->getId()->toString();
 			if ($index !== 1) {
 				$forecast->recalculated($now);
 			}
@@ -1127,6 +1152,16 @@ class ApiDataIsolationTest extends ApiTestCase
 		foreach ($this->owners as $index => $user) {
 			$token = $this->getUserOAuthAccessToken($user, ['portfolio:read']);
 			$data = $this->data($this->api('GET', '/portfolio/dividends/calendar?year=' . $year, $token));
+			$path = '/portfolio/dividends/forecasts';
+			$scenarios = $this->data($this->api('GET', $path, $token));
+			self::assertSame([$ids[$index]], array_column(self::section($scenarios, 'items'), 'id'));
+			$detail = $this->data($this->api('GET', $path . '/' . $ids[$index], $token));
+			self::assertSame($index !== 2, self::section($detail, 'scenario')['isDefault']);
+			self::assertEquals(170, self::section($detail, 'totalCzk', 'annual')['net']);
+			self::assertEquals(200, self::section($detail, 'records', 0, 'totals', 'annual')['gross']);
+			self::assertCount(12, self::section($detail, 'months'));
+			self::assertEquals(85, self::section($detail, 'months', 2, 'items', 0, 'amount')['net']);
+			$this->data($this->api('GET', $path . '/' . $ids[($index + 1) % 3], $token), 404);
 			self::assertSame($index === 0, $data['hasForecast']);
 			self::assertSame([], $data['records']);
 			self::assertSame(0.0, $data['paid']);
@@ -1243,6 +1278,126 @@ class ApiDataIsolationTest extends ApiTestCase
 		}
 	}
 
+	public function testAnnouncementsFilterAllDatesBeforePagingAndKeepHoldingsPrivate(): void
+	{
+		$stock = $this->getService(StockAssetRepository::class)->getById($this->stock->getId());
+		$now = $this->createDatetime();
+		for ($i = 3; $i <= 33; $i++) {
+			$this->em->persist(new StockAssetDividend(
+				$stock,
+				$now->deductDaysFromDatetime($i),
+				null,
+				null,
+				CurrencyEnum::CZK,
+				1.25,
+				$now,
+			));
+		}
+
+		$this->em->flush();
+		$path = '/portfolio/dividends/announcements?search=' . strtolower($stock->getTicker());
+		$token = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:read']);
+		$page = $this->data($this->api('GET', $path . '&filter=held', $token));
+		$firstItems = self::section($page, 'items');
+		self::assertCount(30, $firstItems);
+		self::assertTrue($page['hasMore']);
+		$last = $this->data($this->api('GET', $path . '&filter=held&page=2', $token));
+		$lastItems = self::section($last, 'items');
+		self::assertCount(2, $lastItems);
+		self::assertFalse($last['hasMore']);
+		self::assertCount(32, array_column([...$firstItems, ...$lastItems], null, 'id'));
+		$empty = $this->getUserOAuthAccessToken($this->owners[2], ['portfolio:read']);
+		self::assertSame([], $this->data($this->api('GET', $path . '&filter=held', $empty))['items']);
+		self::assertCount(30, self::section($this->data($this->api('GET', $path, $empty)), 'items'));
+	}
+
+	public function testPurchasesAndSalesRequireUserWriteAccessAndAnUnchangedOpenLot(): void
+	{
+		$now = $this->createDatetime();
+		$ids = [];
+		foreach ([0, 1, 0] as $i => $ownerIndex) {
+			$owner = $this->em->find(AppAdmin::class, $this->owners[$ownerIndex]->getId());
+			self::assertNotNull($owner);
+			$account = new StockBrokerAccount(
+				$owner,
+				StockBrokerProviderEnum::FIO,
+				'Account ' . $i,
+				StockBrokerAccountTypeEnum::STANDARD,
+				CurrencyEnum::EUR,
+				null,
+				true,
+				$i !== 2,
+				$now,
+			);
+			$this->em->persist($account);
+			$ids[] = $account->getId()->toString();
+		}
+
+		$this->em->flush();
+		$read = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:read']);
+		$write = $this->getUserOAuthAccessToken($this->owners[0], ['portfolio:write']);
+		$options = $this->data($this->api('GET', '/portfolio/stocks/order-options', $read));
+		self::assertSame([$ids[0]], array_column(self::section($options, 'accounts'), 'id'));
+		$path = '/portfolio/stocks/purchases';
+		$body = [
+			'stockId' => $this->stock->getId()->toString(),
+			'pieces' => 3,
+			'currency' => 'CZK',
+			'pricePerPiece' => 10.25,
+			'date' => $now->format('Y-m-d'),
+			'accountId' => $ids[0],
+			'brokerTotal' => ['currency' => 'EUR', 'amount' => 1.3],
+		];
+		$this->data($this->api('POST', $path, $read, $body), 403);
+		$this->data($this->api('POST', $path, $this->getOAuthAccessToken(['portfolio:write']), $body), 403);
+		foreach (['pieces' => 0, 'pricePerPiece' => -1, 'date' => '2025-02-29', 'userId' => $ids[1]] as $key => $value) {
+			$this->data($this->api('POST', $path, $write, [$key => $value] + $body), 400);
+		}
+
+		foreach ([$ids[1], $ids[2]] as $invalidAccount) {
+			$this->data($this->api('POST', $path, $write, ['accountId' => $invalidAccount] + $body), 404);
+		}
+
+		$this->data($this->api('POST', $path, $write, ['pieces' => 1.5] + $body), 400);
+		$this->data($this->api('POST', $path, $write, ['brokerTotal' => ['amount' => 20]] + $body), 400);
+		$this->data($this->api('POST', $path, $write, ['currency' => 'EUR'] + $body), 409);
+		$basic = $body;
+		unset($basic['accountId'], $basic['brokerTotal']);
+		$basicId = $this->data($this->api('POST', $path, $write, $basic))['positionId'];
+		$basicLot = $this->em->find(StockPosition::class, $basicId);
+		self::assertNotNull($basicLot);
+		self::assertNull($basicLot->getBrokerAccount());
+		self::assertFalse($basicLot->isDifferentBrokerAmount());
+		self::assertSame(CurrencyEnum::CZK, $basicLot->getTotalInvestedAmountInBrokerCurrency()->getCurrency());
+		self::assertSame(30.75, $basicLot->getTotalInvestedAmountInBrokerCurrency()->getPrice());
+
+		$id = $this->data($this->api('POST', $path, $write, $body))['positionId'];
+		$this->em->clear();
+		$position = $this->em->find(StockPosition::class, $id);
+		self::assertNotNull($position);
+		self::assertTrue($this->owners[0]->getId()->equals($position->getAppAdmin()->getId()));
+		self::assertSame(1.3, $position->getTotalInvestedAmountInBrokerCurrency()->getPrice());
+		self::assertSame(30.75, $position->getTotalInvestedAmount()->getPrice());
+		unset($body['accountId']);
+		$body['positionId'] = $id;
+		$body['pricePerPiece'] = 15;
+		$path = '/portfolio/stocks/sales';
+		$this->data(
+			$this->api('POST', $path, $write, ['positionId' => $this->positions[1]->getId()->toString()] + $body),
+			404,
+		);
+		$this->data($this->api('POST', $path, $write, ['pieces' => 1] + $body), 409);
+		$this->data($this->api('POST', $path, $write, ['date' => '2000-01-01'] + $body), 400);
+		$this->data(
+			$this->api('POST', $path, $write, ['brokerTotal' => ['amount' => 45, 'currency' => 'CZK']] + $body),
+			400,
+		);
+		self::assertSame($id, $this->data($this->api('POST', $path, $write, $body))['positionId']);
+		$this->em->clear();
+		$this->data($this->api('POST', $path, $write, $body), 409);
+		self::assertTrue($this->em->find(StockPosition::class, $id)?->isPositionClosed());
+	}
+
 	public function testPortuSeparatesCurrentBalancesFromPersonalHistoricalRecords(): void
 	{
 		$now = $this->createDatetime();
@@ -1293,6 +1448,33 @@ class ApiDataIsolationTest extends ApiTestCase
 				[165 + $index, 169 + $index],
 				array_column($data['items'][0]['history'], 'currentValue'),
 			);
+			if ($index === 0) {
+				$path = '/portfolio/portu/values';
+				$body = [
+					'positionId' => self::section($data, 'items', 0)['id'],
+					'currency' => 'CZK',
+					'date' => $now->format('Y-m-d'),
+					'currentValue' => 200.25,
+					'investedAmount' => 170,
+					'updatePosition' => true,
+				];
+				$other = $this->getUserOAuthAccessToken($this->owners[1], ['portfolio:write']);
+				$this->data($this->api('POST', $path, $other, $body), 404);
+				$write = $this->getUserOAuthAccessToken($user, ['portfolio:write']);
+				$this->data($this->api('POST', $path, $write, ['date' => '2000-01-01'] + $body), 400);
+				$this->data($this->api('POST', $path, $write, ['currentValue' => -2] + $body), 400);
+				$this->data($this->api('POST', $path, $write, $body));
+				$this->data($this->api('POST', $path, $write, $body), 409);
+				$body['previous'] = ['currentValue' => 200.25, 'investedAmount' => 170];
+				$body['currentValue'] = 201;
+				$body['updatePosition'] = false;
+				$this->data($this->api('POST', $path, $write, $body));
+				$this->data($this->api('POST', $path, $write, $body), 409);
+				$this->em->clear();
+				$updated = self::section($this->data($this->api('GET', '/portfolio/portu', $token)), 'items', 0);
+				self::assertSame(200.25, self::section($updated, 'amounts')['currentValue']);
+				self::assertEquals(201, self::section($updated, 'history', 2)['currentValue']);
+			}
 		}
 	}
 
@@ -1536,6 +1718,19 @@ class ApiDataIsolationTest extends ApiTestCase
 			'insufficient_scope',
 			$this->data($this->api('POST', '/home/device/record', $readToken, $body), 403)['error'],
 		);
+	}
+
+	/** @return array<mixed> */
+	private static function section(mixed $value, string|int ...$path): array
+	{
+		self::assertIsArray($value);
+		foreach ($path as $key) {
+			self::assertArrayHasKey($key, $value);
+			$value = $value[$key];
+			self::assertIsArray($value);
+		}
+
+		return $value;
 	}
 
 	/** @param array<string, mixed>|null $body */

@@ -234,6 +234,10 @@ services:
 	- App\Api\Controller\PingController
 	- App\Api\Controller\MeController
 	- App\Api\Controller\FinanceController
+	- App\Api\Controller\PortfolioInsightsController
+	- App\Api\Controller\PortfolioWriteController
+	- App\Stock\Valuation\Api\StockFundamentalsProvider
+	- App\Stock\Dividend\Api\DividendForecastSerializer
 	- App\Cash\Expense\Api\ExpenseOverviewProvider
 	- App\Cash\Income\WorkMonthlyIncome\Api\WorkIncomeProvider
 	- App\Work\Report\Api\WorkReportSerializer

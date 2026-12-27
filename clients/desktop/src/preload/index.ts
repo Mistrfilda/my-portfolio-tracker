@@ -3,6 +3,7 @@ import { SESSION_CHANNELS, type SessionState } from '../shared/session';
 import { DASHBOARD_CHANNEL, type DashboardSnapshot } from '../shared/dashboard';
 import { STOCKS_CHANNEL, type StockPortfolioResult } from '../shared/stocks';
 import { REPORT_CHANNELS, type ReportsBridge } from '../shared/reports';
+import { WRITE_CHANNELS, type WriteResult } from '../shared/portfolio';
 import {
 	APP_INFO_CHANNEL,
 	type AppInfo,
@@ -21,6 +22,26 @@ const desktop: DesktopBridge = {
 			ipcRenderer.invoke(STOCKS_CHANNEL) as Promise<StockPortfolioResult>,
 	},
 	reports: {
+		announcements: (query) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.announcements, query) as ReturnType<
+				ReportsBridge['announcements']
+			>,
+		forecasts: () =>
+			ipcRenderer.invoke(REPORT_CHANNELS.forecasts) as ReturnType<
+				ReportsBridge['forecasts']
+			>,
+		forecast: (id) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.forecast, id) as ReturnType<
+				ReportsBridge['forecast']
+			>,
+		fundamentals: () =>
+			ipcRenderer.invoke(REPORT_CHANNELS.fundamentals) as ReturnType<
+				ReportsBridge['fundamentals']
+			>,
+		orderOptions: () =>
+			ipcRenderer.invoke(REPORT_CHANNELS.orderOptions) as ReturnType<
+				ReportsBridge['orderOptions']
+			>,
 		expenses: (year, month) =>
 			ipcRenderer.invoke(REPORT_CHANNELS.expenses, year, month) as ReturnType<
 				ReportsBridge['expenses']
@@ -105,6 +126,17 @@ const desktop: DesktopBridge = {
 			ipcRenderer.invoke(REPORT_CHANNELS.dividends, year, basis) as ReturnType<
 				ReportsBridge['dividends']
 			>,
+	},
+	portfolio: {
+		portu: (input) =>
+			ipcRenderer.invoke(WRITE_CHANNELS.portu, input) as Promise<WriteResult>,
+		purchase: (input) =>
+			ipcRenderer.invoke(
+				WRITE_CHANNELS.purchase,
+				input,
+			) as Promise<WriteResult>,
+		sale: (input) =>
+			ipcRenderer.invoke(WRITE_CHANNELS.sale, input) as Promise<WriteResult>,
 	},
 	session: {
 		getState: () =>

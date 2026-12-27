@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { PencilLine } from 'lucide-react';
+import { PortuDialog } from './portu-dialog';
 import type { PortuPosition } from '../../../../shared/assets';
 import { Button } from '@/components/ui/button';
 import { date, money, percent, tone } from '../dashboard/format';
@@ -20,6 +22,8 @@ export default function Portu() {
 	const report = useResource(load);
 	const data = report.view?.data;
 	const [selected, setSelected] = useState('');
+	const [editing, setEditing] = useState<PortuPosition | null>(null);
+	const [saved, setSaved] = useState(false);
 	const current =
 		data?.items.find((position) => position.id === selected) ?? data?.items[0];
 	return (
@@ -35,7 +39,10 @@ export default function Portu() {
 							<select
 								className="min-w-0 max-w-sm truncate rounded-lg border bg-card px-3 py-2"
 								value={current.id}
-								onChange={(event) => setSelected(event.target.value)}
+								onChange={(event) => {
+									setSelected(event.target.value);
+									setSaved(false);
+								}}
 							>
 								{data.items.map((item) => (
 									<option key={item.id} value={item.id}>
@@ -44,16 +51,44 @@ export default function Portu() {
 								))}
 							</select>
 						</label>
-						<span className="text-xs text-muted-foreground">
-							Souhrn všech portfolií v CZK
-						</span>
+						<Button
+							size="sm"
+							disabled={report.loading || !!report.view?.issue}
+							onClick={() => {
+								setSaved(false);
+								setEditing(current);
+							}}
+						>
+							<PencilLine aria-hidden="true" />
+							Aktualizovat hodnotu
+						</Button>
 					</>
 				)
 			}
 		>
+			{editing && (
+				<PortuDialog
+					position={editing}
+					onClose={() => setEditing(null)}
+					refresh={report.refresh}
+					onSaved={() => {
+						setEditing(null);
+						setSaved(true);
+						report.refresh();
+					}}
+				/>
+			)}
+			{saved && (
+				<p role="status" className="text-sm font-medium text-positive">
+					Hodnota Portu byla uložena.
+				</p>
+			)}
 			{data &&
 				(current ? (
 					<>
+						<p className="text-xs text-muted-foreground">
+							Souhrn všech portfolií v CZK
+						</p>
 						<AssetTotals total={data.total} count={data.items.length} />
 						<Position key={current.id} item={current} />
 					</>
