@@ -5,7 +5,7 @@ description: Maintain application notifications and Discord delivery. Use for no
 
 ## Notification System
 
-Centralized notification dispatch with pluggable channels. Currently only Discord is implemented.
+Notifications support outbound Discord delivery and a desktop feed. Producers select one or both via `NotificationChannelEnum`.
 
 ### Components (`src/Notification/`)
 
@@ -17,9 +17,14 @@ Centralized notification dispatch with pluggable channels. Currently only Discor
 
 ### Facades
 
-- **`NotificationFacade`** — `create()` for shared market content, `createForRecipient(AppAdmin, ...)` for personal data. Persists the recipient and content before publishing the existing ID-only `NotificationMessage` through `NotificationProducer`. Goal notifications require a recipient.
+- **`NotificationFacade`** — `create()` for shared market content, `createForRecipient(AppAdmin, ...)` for personal data. Persists the recipient and content before publishing the ID-only `NotificationMessage` through `NotificationProducer` for outbound channels. Desktop-only notifications skip the queue. Goal notifications require a recipient.
 - **`NotificationSenderFacade::process($notificationId)`** — invoked by `NotificationConsumer`; sends through the notification's selected channels using services collected by `typed(NotificationChannelSenderFacade)`.
 - **`NotificationChannelSenderFacade`** (interface) — contract for a channel sender.
+
+### Desktop channel
+
+- `GET /api/v1/notifications` requires a user with `portfolio:read`. `NotificationRepository::findForDesktop()` selects `DESKTOP` messages for that user and explicitly allowed shared market types independently of Discord status. `NotificationSerializer` builds plain text and a predefined navigation target.
+- The [desktop main process](../../../doc/desktop.md#macos-notifications) tracks cursors per connection and account. A desktop read does not change `NotificationStateEnum`.
 
 ### Discord channel (`src/Notification/Discord/`)
 
@@ -60,7 +65,7 @@ Webhook URLs come from the existing secret-injection configuration. Keep public 
 4. Map it in `DiscordChannelService` / `DiscordMessageService` so the right embed + webhook is used.
 5. Trigger it via `NotificationFacade::create(...)` for shared content or `createForRecipient(...)` for personal content. Delivery runs through the RabbitMQ notification consumer; do not call the sender directly from the web request.
 
-### Adding a new channel
+### Adding a new outbound channel
 
 1. Create `src/Notification/<Channel>/` with a `Notification<Channel>SenderFacade` implementing `NotificationChannelSenderFacade`.
 2. Register it in `config.neon`; autowiring via `typed(...)` makes it picked up by `NotificationSenderFacade`.

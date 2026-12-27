@@ -48,8 +48,20 @@ test('isolates Node, saves appearance, and starts and cancels PKCE login', async
 			'stocks',
 			'reports',
 			'portfolio',
+			'notifications',
 			'session',
 		]);
+		expect(
+			await page.evaluate(() => window.desktop!.notifications.getSettings()),
+		).toMatchObject({ enabled: false, deliveryFailed: false });
+		expect(
+			await page.evaluate(() => window.desktop!.notifications.takeTarget()),
+		).toBeNull();
+		await expect(
+			page.evaluate(() =>
+				window.desktop!.notifications.setEnabled('true' as unknown as boolean),
+			),
+		).rejects.toThrow();
 		expect(await page.evaluate(() => window.desktop!.stocks.get())).toEqual({
 			data: null,
 			issue: 'session',
@@ -223,6 +235,73 @@ test('isolates Node, saves appearance, and starts and cancels PKCE login', async
 		await page.screenshot({
 			path: test.info().outputPath('desktop-account.png'),
 		});
+
+		// Keep both the macOS notification center and login items untouched.
+		await application.evaluate(({ ipcMain }) => {
+			const settings = {
+				enabled: false,
+				deliveryFailed: false,
+				supported: true,
+				openAtLogin: false,
+				loginItemAvailable: true,
+			};
+			ipcMain.removeHandler('notifications:get-settings');
+			ipcMain.handle('notifications:get-settings', () => settings);
+			ipcMain.removeHandler('notifications:set-enabled');
+			ipcMain.handle('notifications:set-enabled', (_, enabled: boolean) => {
+				settings.enabled = enabled;
+				settings.deliveryFailed = enabled;
+				return settings;
+			});
+			ipcMain.removeHandler('notifications:set-open-at-login');
+			ipcMain.handle(
+				'notifications:set-open-at-login',
+				(_, enabled: boolean) => {
+					settings.openAtLogin = enabled;
+					return settings;
+				},
+			);
+		});
+		await navigation.getByRole('link', { name: 'Nastavení' }).click();
+		const alerts = page.getByRole('switch', { name: /Zobrazovat oznámení/ });
+		const startup = page.getByRole('switch', {
+			name: /Spouštět při přihlášení/,
+		});
+		await alerts.click();
+		await expect(alerts).toBeChecked();
+		await expect(page.getByRole('alert')).toContainText('Nastavení systému');
+		await alerts.click();
+		await expect(page.getByRole('alert')).toHaveCount(0);
+		await startup.click();
+		await expect(startup).toBeChecked();
+
+		// A click can be pending before the renderer restores the session.
+		await application.evaluate(({ ipcMain, BrowserWindow }) => {
+			const targets = ['goals', 'portu'];
+			ipcMain.removeHandler('notifications:take-target');
+			ipcMain.handle(
+				'notifications:take-target',
+				() => targets.shift() ?? null,
+			);
+			BrowserWindow.getAllWindows()[0]!.webContents.send('session:changed', {
+				revision: 100,
+				status: 'signed-in',
+				user: { id: 'fixture', name: 'Test Investor', username: 'test' },
+				issue: null,
+				connection: { name: 'Test', serverUrl: 'https://example.test' },
+			});
+		});
+		await expect(
+			navigation.getByRole('link', { name: 'Cíle portfolia' }),
+		).toHaveAttribute('aria-current', 'page');
+		await application.evaluate(({ BrowserWindow }) => {
+			BrowserWindow.getAllWindows()[0]!.webContents.send(
+				'notifications:navigate',
+			);
+		});
+		await expect(
+			navigation.getByRole('link', { name: 'Portu', exact: true }),
+		).toHaveAttribute('aria-current', 'page');
 		expect(errors).toEqual([]);
 	} finally {
 		try {

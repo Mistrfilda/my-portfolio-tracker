@@ -132,7 +132,7 @@ class PortfolioGoalUpdateFacade
 			$this->notificationFacade->createForRecipient(
 				$portfolioGoal->getAppAdmin(),
 				NotificationTypeEnum::GOALS_UPDATES,
-				[NotificationChannelEnum::DISCORD],
+				[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 				sprintf(
 					"**Milník cíle portfolia dosažen!**\nCíl: **%s**\nAktuální progress: **%s %%**",
 					$portfolioGoal->getType()->format(),

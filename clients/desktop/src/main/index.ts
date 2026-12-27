@@ -15,6 +15,7 @@ import {
 } from 'electron';
 import { APP_INFO_CHANNEL, type AppInfo } from '../shared/desktop';
 import { SESSION_CHANNELS } from '../shared/session';
+import { NOTIFICATION_CHANNELS } from '../shared/notifications';
 import { DASHBOARD_CHANNEL } from '../shared/dashboard';
 import { STOCKS_CHANNEL } from '../shared/stocks';
 import { REPORT_CHANNELS, type ReportsBridge } from '../shared/reports';
@@ -28,6 +29,9 @@ import { OAuthClient } from './auth/client';
 import { defaultConnection } from './auth/config';
 import { SessionService } from './auth/session-service';
 import { EncryptedTokenStore } from './auth/token-store';
+import { NotificationsClient } from './notifications/client';
+import { NotificationService } from './notifications/service';
+import { NotificationStore } from './notifications/store';
 import {
 	APP_URL,
 	isTrustedRendererUrl,
@@ -108,7 +112,7 @@ function createWindow(): void {
 }
 
 if (hasInstanceLock)
-	void app.whenReady().then(() => {
+	void app.whenReady().then(async () => {
 		const rendererRoot = join(directory, '../renderer');
 		protocol.handle('app', (request) => {
 			const file = resolveRendererFile(request.url, rendererRoot);
@@ -128,6 +132,10 @@ if (hasInstanceLock)
 			return { name: app.getName(), version: app.getVersion() };
 		});
 
+		const notificationStore = await NotificationStore.load(
+			app.getPath('userData'),
+			defaultConnection.storageKey,
+		);
 		auth = new SessionService(
 			defaultConnection,
 			new OAuthClient(defaultConnection),
@@ -139,11 +147,40 @@ if (hasInstanceLock)
 			(signal) =>
 				authorize(defaultConnection, (url) => shell.openExternal(url), signal),
 			(state) => {
+				notifications.sessionChanged(state);
 				if (mainWindow && !mainWindow.isDestroyed()) {
 					mainWindow.webContents.send(SESSION_CHANNELS.changed, state);
 				}
 			},
 		);
+		const notifications = new NotificationService(
+			auth,
+			new NotificationsClient(defaultConnection),
+			notificationStore,
+			() => {
+				if (!mainWindow) {
+					// The new renderer consumes the pending target after restoring its account.
+					createWindow();
+					return;
+				}
+				if (mainWindow.isMinimized()) mainWindow.restore();
+				mainWindow.show();
+				mainWindow.focus();
+				mainWindow.webContents.send(NOTIFICATION_CHANNELS.navigate);
+			},
+		);
+		app.on('before-quit', () => notifications.dispose());
+		for (const action of ['setEnabled', 'setOpenAtLogin'] as const) {
+			ipcMain.handle(
+				NOTIFICATION_CHANNELS[action],
+				(event, ...args: unknown[]) => {
+					assertTrustedSender(event, args, 1);
+					if (typeof args[0] !== 'boolean')
+						throw new Error('Invalid notification setting.');
+					return notifications[action](args[0]);
+				},
+			);
+		}
 		const dashboard = new DashboardService(
 			auth,
 			new DashboardClient(defaultConnection),
@@ -299,6 +336,8 @@ if (hasInstanceLock)
 			},
 		);
 		const handlers: Record<string, () => unknown> = {
+			[NOTIFICATION_CHANNELS.getSettings]: () => notifications.getSettings(),
+			[NOTIFICATION_CHANNELS.takeTarget]: () => notifications.takeTarget(),
 			[WRITE_CHANNELS.recalculateAll]: writes.recalculateAll,
 			[REPORT_CHANNELS.forecasts]: reports.forecasts,
 			[REPORT_CHANNELS.fundamentals]: reports.fundamentals,

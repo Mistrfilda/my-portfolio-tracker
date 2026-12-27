@@ -7,6 +7,8 @@ namespace App\Notification;
 enum NotificationTypeEnum: string
 {
 
+	case DESKTOP_TEST = 'desktop_test';
+
 	case NEW_DIVIDEND = 'new_dividend';
 
 	case PRICE_ALERT_UP = 'price_alert_up';
@@ -20,6 +22,7 @@ enum NotificationTypeEnum: string
 	public function getTitle(): string
 	{
 		return match ($this) {
+			self::DESKTOP_TEST => 'Desktop notification test',
 			self::NEW_DIVIDEND => 'New dividend',
 			self::PRICE_ALERT_UP => 'Price alert up',
 			self::PRICE_ALERT_DOWN => 'Price alert down',

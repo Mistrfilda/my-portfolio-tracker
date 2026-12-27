@@ -93,6 +93,7 @@ class DiscordMessageService
 	private function getTitle(NotificationTypeEnum $type): string
 	{
 		return match ($type) {
+			NotificationTypeEnum::DESKTOP_TEST => 'Test oznámení',
 			NotificationTypeEnum::NEW_DIVIDEND => 'Nová dividenda',
 			NotificationTypeEnum::PRICE_ALERT_UP => '📈 Price alert up',
 			NotificationTypeEnum::PRICE_ALERT_DOWN => '📉 Price alert down',
@@ -108,7 +109,7 @@ class DiscordMessageService
 			NotificationTypeEnum::PRICE_ALERT_UP,
 			NotificationTypeEnum::GOALS_UPDATES => self::COLOR_GREEN,
 			NotificationTypeEnum::PRICE_ALERT_DOWN => self::COLOR_RED,
-			NotificationTypeEnum::ASSET_TRENDS => self::COLOR_BLUE,
+			NotificationTypeEnum::DESKTOP_TEST, NotificationTypeEnum::ASSET_TRENDS => self::COLOR_BLUE,
 		};
 	}
 

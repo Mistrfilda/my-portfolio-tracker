@@ -4,6 +4,11 @@ import { DASHBOARD_CHANNEL, type DashboardSnapshot } from '../shared/dashboard';
 import { STOCKS_CHANNEL, type StockPortfolioResult } from '../shared/stocks';
 import { REPORT_CHANNELS, type ReportsBridge } from '../shared/reports';
 import {
+	NOTIFICATION_CHANNELS,
+	type NotificationSettings,
+	type NotificationTarget,
+} from '../shared/notifications';
+import {
 	WRITE_CHANNELS,
 	type PlanningResult,
 	type WriteResult,
@@ -175,6 +180,33 @@ const desktop: DesktopBridge = {
 			ipcRenderer.invoke(
 				WRITE_CHANNELS.recalculateAll,
 			) as Promise<PlanningResult>,
+	},
+	notifications: {
+		getSettings: () =>
+			ipcRenderer.invoke(
+				NOTIFICATION_CHANNELS.getSettings,
+			) as Promise<NotificationSettings>,
+		setEnabled: (enabled) =>
+			ipcRenderer.invoke(
+				NOTIFICATION_CHANNELS.setEnabled,
+				enabled,
+			) as Promise<NotificationSettings>,
+		setOpenAtLogin: (enabled) =>
+			ipcRenderer.invoke(
+				NOTIFICATION_CHANNELS.setOpenAtLogin,
+				enabled,
+			) as Promise<NotificationSettings>,
+		takeTarget: () =>
+			ipcRenderer.invoke(
+				NOTIFICATION_CHANNELS.takeTarget,
+			) as Promise<NotificationTarget | null>,
+		onNavigate: (listener) => {
+			const handle = () => listener();
+			ipcRenderer.on(NOTIFICATION_CHANNELS.navigate, handle);
+			return () => {
+				ipcRenderer.removeListener(NOTIFICATION_CHANNELS.navigate, handle);
+			};
+		},
 	},
 	session: {
 		getState: () =>

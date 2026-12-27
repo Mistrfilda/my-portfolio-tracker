@@ -251,6 +251,8 @@ services:
 	- App\Dashboard\Api\DashboardSummaryController
 	- App\Dashboard\Api\DashboardSummaryProvider
 	- App\Dashboard\Api\DashboardHistoryController
+	- App\Notification\Api\NotificationController
+	- App\Notification\Api\NotificationSerializer
 	- App\Currency\Api\ExchangeRateController
 	- App\Stock\Dividend\Api\DividendCalendarController
 	- App\Stock\Dividend\Api\StockDividendController
@@ -741,6 +743,7 @@ services:
 	- App\Gotenberg\GotenbergPdfDocumentRenderer
 
 	#Notifications
+	- App\Notification\Command\TestDesktopNotificationCommand
 	- App\Notification\NotificationFacade
 	- App\Notification\NotificationSenderFacade(typed(App\Notification\NotificationChannelSenderFacade))
 	- App\Notification\NotificationRepository(App\Notification\Notification)

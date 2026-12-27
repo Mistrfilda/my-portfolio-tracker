@@ -4,11 +4,14 @@ declare(strict_types = 1);
 
 namespace App\Notification;
 
+use App\Admin\AppAdmin;
 use App\Doctrine\BaseRepository;
 use App\Doctrine\LockModeEnum;
 use App\Doctrine\NoEntityFoundException;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\QueryBuilder;
+use Mistrfilda\Datetime\Types\ImmutableDateTime;
+use Nette\Utils\Json;
 use Ramsey\Uuid\UuidInterface;
 
 /**
@@ -16,6 +19,43 @@ use Ramsey\Uuid\UuidInterface;
  */
 class NotificationRepository extends BaseRepository
 {
+
+	/** @return list<Notification> */
+	public function findForDesktop(
+		AppAdmin $recipient,
+		ImmutableDateTime $since,
+		string|null $afterId,
+		ImmutableDateTime $before,
+		int $limit,
+	): array
+	{
+		$qb = $this->createQueryBuilder();
+		$qb->andWhere(
+			'notification.recipient = :recipient OR
+				(notification.recipient IS NULL AND notification.notificationTypeEnum IN (:sharedTypes))',
+		);
+		$qb->setParameter('recipient', $recipient);
+		$qb->setParameter('sharedTypes', [NotificationTypeEnum::NEW_DIVIDEND, NotificationTypeEnum::ASSET_TRENDS]);
+		// Channels are stored as a flat JSON array. Match the entire quoted enum value.
+		$qb->andWhere('notification.notificationChannels LIKE :channel');
+		$qb->setParameter('channel', '%' . Json::encode(NotificationChannelEnum::DESKTOP->value) . '%');
+		$qb->andWhere('notification.createdAt < :before');
+		$qb->setParameter('before', $before);
+		if ($afterId === null) {
+			$qb->andWhere('notification.createdAt >= :since');
+		} else {
+			$qb->andWhere(
+				'notification.createdAt > :since OR (notification.createdAt = :since AND notification.id > :afterId)',
+			);
+			$qb->setParameter('afterId', $afterId);
+		}
+
+		$qb->setParameter('since', $since);
+		$qb->orderBy('notification.createdAt', 'ASC');
+		$qb->addOrderBy('notification.id', 'ASC');
+		$qb->setMaxResults($limit);
+		return $qb->getQuery()->getResult();
+	}
 
 	public function getById(UuidInterface $id, LockModeEnum|null $lockMode = null): Notification
 	{

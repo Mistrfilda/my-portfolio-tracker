@@ -84,6 +84,10 @@ class NotificationFacade
 
 		$this->entityManager->persist($notification);
 		$this->entityManager->flush();
+		if ($notification->getNotificationChannels() === [NotificationChannelEnum::DESKTOP]) {
+			return;
+		}
+
 		$this->entityManager->refresh($notification);
 		$rabbitMQMessage = $notification->getRabbitMqMessage();
 		assert($rabbitMQMessage instanceof NotificationMessage);

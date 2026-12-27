@@ -6,7 +6,9 @@ namespace App\Test\Unit\Stock\Dividend;
 
 use App\Asset\Price\Downloader\JsonDataFolderService;
 use App\Currency\CurrencyEnum;
+use App\Notification\NotificationChannelEnum;
 use App\Notification\NotificationFacade;
+use App\Notification\NotificationTypeEnum;
 use App\Stock\Asset\StockAsset;
 use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Dividend\Downloader\Json\StockAssetJsonDividendDownloader;
@@ -142,7 +144,11 @@ class StockAssetJsonDividendDownloaderTest extends UpdatedTestCase
 
 		$this->notificationFacade
 			->expects($this->once())
-			->method('create');
+			->method('create')
+			->with(
+				NotificationTypeEnum::NEW_DIVIDEND,
+				[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
+			);
 
 		$this->downloader->downloadDividendRecords();
 

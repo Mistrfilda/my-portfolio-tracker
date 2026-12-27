@@ -135,7 +135,7 @@ class StockAssetJsonDividendDownloader implements StockAssetDividendDownloader
 
 						$this->notificationFacade->create(
 							NotificationTypeEnum::NEW_DIVIDEND,
-							[NotificationChannelEnum::DISCORD],
+							[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 							sprintf(
 								"**Nová dividenda společnosti %s** \n\n vyplaceno na akcii **%s**",
 								$stockAsset->getName(),

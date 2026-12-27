@@ -12,6 +12,7 @@ import {
 import { useTheme, type Theme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { AccountCard } from '@/components/account-card';
+import { NotificationSettingsCard } from '@/components/notification-settings';
 
 const themes = [
 	{ value: 'light', label: 'Světlý', icon: Sun },
@@ -117,6 +118,7 @@ export function SettingsPage() {
 					</div>
 				</CardContent>
 			</Card>
+			<NotificationSettingsCard />
 			<div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
 				<p>My Portfolio pro macOS</p>
 				{version && <p>Verze {version}</p>}

@@ -70,7 +70,7 @@ class AssetTrendFacade
 		if ($trends !== []) {
 			$this->notificationFacade->create(
 				NotificationTypeEnum::ASSET_TRENDS,
-				[NotificationChannelEnum::DISCORD],
+				[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 				'Asset trends',
 				$parameters,
 				['trends' => $trends],
@@ -81,7 +81,7 @@ class AssetTrendFacade
 			$this->notificationFacade->createForRecipient(
 				$recipients[$ownerId],
 				NotificationTypeEnum::ASSET_TRENDS,
-				[NotificationChannelEnum::DISCORD],
+				[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 				'Portu trends',
 				$parameters,
 				['trends' => $ownerTrends],

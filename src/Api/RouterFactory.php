@@ -18,6 +18,7 @@ use App\Dashboard\Api\DashboardValueController;
 use App\Goal\Api\PortfolioGoalController;
 use App\Home\Device\Record\Api\HomeDeviceRecordController;
 use App\Mcp\Http\McpController;
+use App\Notification\Api\NotificationController;
 use App\OAuth2\Http\AuthorizationController;
 use App\OAuth2\Http\OAuthDiscoveryController;
 use App\OAuth2\Http\OAuthDynamicRegistrationController;
@@ -77,6 +78,7 @@ class RouterFactory
 			));
 
 		$portfolioGroup = $slimApp->group('/api/v1', function (RouteCollectorProxy $v1): void {
+			$v1->get('/notifications', NotificationController::class . ':list');
 			$v1->get('/dashboard/summary', DashboardSummaryController::class . ':summary');
 			$v1->get('/dashboard/history', DashboardHistoryController::class . ':history');
 			$v1->get('/portfolio/statistics', PortfolioStatisticsController::class . ':statistics');

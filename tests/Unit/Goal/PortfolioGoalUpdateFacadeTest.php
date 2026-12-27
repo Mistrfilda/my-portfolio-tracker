@@ -315,7 +315,7 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 		$this->notificationFacade->expects($this->once())->method('createForRecipient')->with(
 			$this->legacyOwner,
 			NotificationTypeEnum::GOALS_UPDATES,
-			[NotificationChannelEnum::DISCORD],
+			[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 			$this->stringContains('Milník cíle portfolia'),
 		);
 		$this->portfolioGoalUpdateFacade->updateGoal($portfolioGoalId);

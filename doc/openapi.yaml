@@ -24,6 +24,41 @@ security:
     - OAuth2: [api:read]
 
 paths:
+    /notifications:
+        get:
+            summary: Poll desktop notifications for the signed-in investor
+            description: >-
+                Includes personal notifications and shared market events enabled for desktop,
+                independently of Discord delivery. Omit cursor to start with an empty page at
+                the beginning of the current second, skipping earlier history. Use nextCursor
+                for subsequent requests, including after an empty page. Only completed seconds
+                are returned, ordered by creation time and then ID, oldest first.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: cursor
+                  in: query
+                  description: Opaque position from the previous page for this account.
+                  schema: {type: string, minLength: 1, maxLength: 512}
+                - name: limit
+                  in: query
+                  schema: {type: integer, minimum: 1, maximum: 50, default: 50}
+            responses:
+                '200':
+                    description: New notifications and the position for the next poll
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotificationPage'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
     /dashboard/summary:
         get:
             summary: Get the authenticated user's numeric dashboard summary
@@ -1681,7 +1716,7 @@ components:
                     refreshUrl: /api/oauth/token
                     scopes:
                         api:read: Read own portfolio and shared stock data
-                        portfolio:read: Read own dashboard, holdings, goals, dividends, watchlists, stock research, saved analyses and identity
+                        portfolio:read: Read own dashboard, notifications, holdings, goals, dividends, watchlists, stock research, saved analyses and identity
                         finance:read: Read own expenses, income, work reports and taxes
                         portfolio:write: Record own Portu values, stock purchases and full lot sales, manage personal watchlists and dividend forecasts
                         market:read: Read shared exchange rates and company dividend events
@@ -1692,6 +1727,26 @@ components:
             in: header
             name: X-Api-Key
     schemas:
+        NotificationPage:
+            type: object
+            additionalProperties: false
+            required: [items, nextCursor, hasMore]
+            properties:
+                items:
+                    type: array
+                    maxItems: 50
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [id, createdAt, title, body, target]
+                        properties:
+                            id: {type: string, format: uuid}
+                            createdAt: {type: string, format: date-time}
+                            title: {type: string, minLength: 1, maxLength: 80}
+                            body: {type: string, minLength: 1, maxLength: 240}
+                            target: {type: string, enum: [dividends, overview, portu, goals, stocks]}
+                nextCursor: {type: string, minLength: 1, maxLength: 512}
+                hasMore: {type: boolean}
         ExpenseOverview:
             type: object
             additionalProperties: false

@@ -176,6 +176,25 @@ Compiled assets load from the internal `app://portfolio/index.html` URL. File re
 
 React Router uses in-memory navigation so application routes do not change the document URL. Appearance is the only state stored in renderer local storage.
 
+## macOS notifications
+
+In **Nastavení → Oznámení a spuštění**, enable **Zobrazovat oznámení na tomto Macu**. The first banner is a local preview. Allow notifications for My Portfolio in macOS if prompted. The separate **Spouštět při přihlášení do macOS** switch uses the system login item and is only available in a packaged Mac app. Both features depend on macOS accepting the app signature. Check the [local build limitations](#one-command-build) if the preview fails or macOS refuses to register the login item.
+
+While signed in, the main process polls `GET /api/v1/notifications` with `portfolio:read` every minute, including when the window is closed. It checks again after the account is revalidated on wake and backs off on errors. Quitting with ⌘Q stops polling. Click a banner to open the corresponding section. The renderer can only consume a predefined destination and read or change the two settings.
+
+Each account starts at the current server second. The app catches up after subsequent restarts. It stores only the per-account cursors in a private file under `userData/notifications/` scoped to the connection. Turning off notifications clears those cursors. A page is saved after macOS accepts its banners. A crash before saving can repeat the last page.
+
+Deploy the PHP backend and update the notification worker before enabling producers that write the new `desktop` channel. The worker must recognize the new enum value even when dispatching Discord. The desktop feed reads eligible shared market announcements and the current user's messages directly from storage, independently of Discord delivery. No new queue, database migration or Apple push service is required.
+
+To test the full path, sign in, enable desktop notifications and let the first poll finish. On the backend serving that app, run one of these commands with the signed-in username.
+
+```bash
+bin/console notification:test filip
+bin/console notification:test filip --message="Pozdrav ze serveru"
+```
+
+The command saves one private desktop message without contacting Discord. Look for **Test oznámení** on the next poll and click it to open the overview.
+
 ## Portfolio dashboard
 
 After login, the overview loads six GET endpoints.

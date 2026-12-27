@@ -100,7 +100,7 @@ class AssetTrendFacadeTest extends TestCase
 			->method('create')
 			->with(
 				NotificationTypeEnum::ASSET_TRENDS,
-				[NotificationChannelEnum::DISCORD],
+				[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 				'Asset trends',
 				$this->callback(static function (NotificationParameters $parameters): bool {
 					self::assertSame(
@@ -191,7 +191,7 @@ class AssetTrendFacadeTest extends TestCase
 		$this->datetimeFactoryMock->method('createNow')->willReturn(new ImmutableDateTime('2026-10-18'));
 		$this->notificationFacadeMock->expects($this->once())->method('create')->with(
 			NotificationTypeEnum::ASSET_TRENDS,
-			[NotificationChannelEnum::DISCORD],
+			[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 			'Asset trends',
 			$this->isInstanceOf(NotificationParameters::class),
 			['trends' => [['name' => 'Shared stock', 'currentPrice' => 10.0, 'currency' => 'USD', 'trend' => 3.0]]],
@@ -207,7 +207,7 @@ class AssetTrendFacadeTest extends TestCase
 				array $data,
 			) use (&$personalReports): void {
 				self::assertSame(NotificationTypeEnum::ASSET_TRENDS, $type);
-				self::assertSame([NotificationChannelEnum::DISCORD], $channels);
+				self::assertSame([NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP], $channels);
 				self::assertSame('Portu trends', $message);
 				self::assertSame(['trend_days_threshold' => 7], $parameters->getParameters());
 				$personalReports[$recipient->getId()->toString()] = $data['trends'];
@@ -238,7 +238,7 @@ class AssetTrendFacadeTest extends TestCase
 		$this->notificationFacadeMock->expects($this->once())->method('createForRecipient')->with(
 			$owner,
 			NotificationTypeEnum::ASSET_TRENDS,
-			[NotificationChannelEnum::DISCORD],
+			[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 			'Portu trends',
 			$this->isInstanceOf(NotificationParameters::class),
 			['trends' => [['name' => 'Personal portfolio', 'currentPrice' => 1000.0, 'currency' => 'CZK', 'trend' => -10.0]]],

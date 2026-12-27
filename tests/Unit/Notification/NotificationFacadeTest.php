@@ -8,6 +8,7 @@ use App\Admin\AppAdmin;
 use App\Notification\Notification;
 use App\Notification\NotificationChannelEnum;
 use App\Notification\NotificationFacade;
+use App\Notification\NotificationStateEnum;
 use App\Notification\NotificationTypeEnum;
 use App\Notification\RabbitMQ\NotificationProducer;
 use Doctrine\ORM\EntityManagerInterface;
@@ -20,6 +21,27 @@ use PHPUnit\Framework\TestCase;
 
 class NotificationFacadeTest extends TestCase
 {
+
+	public function testDesktopOnlyPersistsWithoutPublishing(): void
+	{
+		$publisher = $this->createMock(RabbitMQPublisher::class);
+		$publisher->expects($this->never())->method('publish');
+		$em = $this->createMock(EntityManagerInterface::class);
+		$em->expects($this->once())->method('persist')->with(
+			self::callback(static function (Notification $notification): bool {
+				self::assertSame([NotificationChannelEnum::DESKTOP], $notification->getNotificationChannels());
+				self::assertSame(NotificationStateEnum::CREATED, $notification->getNotificationStateEnum());
+				return true;
+			}),
+		);
+		$em->expects($this->once())->method('flush');
+		$facade = new NotificationFacade(
+			new NotificationProducer($publisher, 'notificationQueue'),
+			$em,
+			new DatetimeFactory(),
+		);
+		$facade->create(NotificationTypeEnum::NEW_DIVIDEND, [NotificationChannelEnum::DESKTOP], 'Dividend');
+	}
 
 	public function testCreatePersistsStructuredData(): void
 	{
@@ -74,7 +96,7 @@ class NotificationFacadeTest extends TestCase
 		);
 		$notificationFacade->create(
 			NotificationTypeEnum::ASSET_TRENDS,
-			[NotificationChannelEnum::DISCORD],
+			[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 			'Asset trends',
 			data: $data,
 		);
