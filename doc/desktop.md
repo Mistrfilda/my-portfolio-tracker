@@ -259,6 +259,8 @@ Deploy the research queries together with [OpenAPI](openapi.yaml). They require 
 
 The page opens the first completed run on the selected page through `/api/v1/portfolio/ai-analyses/{id}`. The user can read saved summaries, filter the run's companies by ticker, name or AI suggestion, and expand each result. Market and daily summaries can have no company results. Generating and importing analyses remain web operations. Prompts, input snapshots and raw model responses stay on the server.
 
+The desktop groups purchases and additions first, followed by holds, monitoring and other suggestions, then sales. Tickers sort naturally within each group. The analysis and stock detail views use the price and forward annual dividend yield saved for that company at analysis time. Yield colors compare positive yields across the full run, even when filtered. The saved margin of safety is relative to the AI fair value. Older servers and analyses can omit these figures.
+
 ## AI investment plans
 
 **AI investiční plány** uses the existing user token with `portfolio:read`. Deploy both GET routes in [OpenAPI](openapi.yaml) with the desktop update. The list at `/api/v1/portfolio/investment-plans?page=1` shows ten plans per page, newest first. Ownership follows the reference analysis. Pending plans show their original budget and creation date. Refresh the list after processing a plan on the web.

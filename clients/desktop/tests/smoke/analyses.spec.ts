@@ -105,6 +105,26 @@ test('AI analysis history, summaries and saved company recommendations', async (
 		const second = main.getByRole('button', { name: /NTH North Bank/ });
 		const market = main.getByText('Trhy reagovaly na změnu sazeb.');
 		await expect(first).toContainText('Držet');
+		const companies = main.locator('button[aria-expanded]');
+		await expect(companies).toHaveText([
+			/^NTH/,
+			/^SRE/,
+			/^EXM/,
+			/^ULS/,
+			/^WST/,
+			/^ALT/,
+		]);
+		await expect(second.getByTitle('Podhodnocená')).toHaveClass(
+			/text-positive/,
+		);
+		await expect(companies.last().getByTitle('Nadhodnocená')).toHaveClass(
+			/text-negative/,
+		);
+		const yieldValue = second.getByText('5,2 %', { exact: true });
+		await expect(yieldValue).toHaveClass(/bg-positive/);
+		await expect(first).toContainText('Vysoká jistota');
+		await expect(first).toContainText('Rezerva');
+		await expect(first.getByText('0 %', { exact: true })).toBeVisible();
 		await expect(
 			main.getByRole('button', { name: /Čeká na zpracování/ }),
 		).toBeDisabled();
@@ -114,7 +134,21 @@ test('AI analysis history, summaries and saved company recommendations', async (
 		await main.getByText(/Další části analýzy/).click();
 		await first.click();
 		await expect(main.getByText('Zdůvodnění')).toBeVisible();
-		await expect(main.getByText(/Rozpětí odhadu/)).toContainText('110,00');
+		await expect(
+			main.locator('dl > div').filter({ hasText: 'Rozpětí odhadu' }),
+		).toContainText('110,00');
+		await expect(main.getByText('Stabilní', { exact: true })).toBeVisible();
+		await expect(main.locator('section strong')).toHaveText([
+			'42 %',
+			'125 USD',
+			'3,25 %',
+			'+12 %',
+			'5 %',
+		]);
+		await first.evaluate((element) =>
+			element.scrollIntoView({ block: 'start' }),
+		);
+		await capture('analysis-detail');
 		await main.getByLabel('Název nebo ticker').fill('udolni');
 		await expect(first).toHaveCount(0);
 		await expect(main.getByText('ULS')).toBeVisible();
@@ -123,6 +157,7 @@ test('AI analysis history, summaries and saved company recommendations', async (
 		await main.getByLabel('Doporučení AI').selectOption('add_more');
 		await expect(first).toHaveCount(0);
 		await expect(second).toBeVisible();
+		await expect(yieldValue).toHaveClass(/bg-positive/);
 		await main.getByRole('button', { name: /^Trhy 18/ }).click();
 		await expect(market).toBeVisible();
 		await expect(second).toHaveCount(0);
@@ -145,6 +180,7 @@ test('AI analysis history, summaries and saved company recommendations', async (
 		await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(920);
 		await open('AI analýzy');
 		await expect(first).toBeVisible();
+		await expect(first.getByText('3,25 %', { exact: true })).toBeVisible();
 		await capture('analyses-small');
 		await first.click();
 		await first.evaluate((element) =>

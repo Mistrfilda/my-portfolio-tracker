@@ -209,8 +209,14 @@ test('compares watchlist targets, valuations and saved analyses in an isolated p
 		);
 		await dialog.getByRole('button', { name: 'AI analýzy' }).click();
 		await expect(dialog.getByText('Pozorně sledovat')).toBeVisible();
+		await expect(dialog.getByText('Rostoucí', { exact: true })).toBeVisible();
+		await expect(dialog.getByText('3,25 %', { exact: true })).toBeVisible();
+		await expect(
+			dialog.locator('dl > div').filter({ hasText: 'Ocenění AI' }),
+		).toContainText('Podhodnocená');
 		await screenshot('analysis');
 		await dialog.getByLabel('Datum AI analýzy').selectOption('1');
+		await expect(dialog.getByText('Rostoucí', { exact: true })).toHaveCount(0);
 		await expect(dialog.getByText('Starší rozbor <b>EXM</b>')).toBeVisible();
 		await dialog.getByRole('button', { name: 'Zavřít detail akcie' }).click();
 		await expect(rows).toHaveCount(1);

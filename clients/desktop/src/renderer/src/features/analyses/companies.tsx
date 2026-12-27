@@ -1,12 +1,24 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { AnalysisCompany } from '../../../../shared/analyses';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { ReportSearch } from '../reports/report-layout';
-import { actions, confidence, matches, price } from '../research/format';
+import {
+	actions,
+	compareCompanies,
+	estimate,
+	matches,
+} from '../research/format';
 import { AnalysisSections } from '../research/research-results';
+import { yieldLevels } from '../stocks/yield-heatmap';
+import {
+	AiPrice,
+	AnalysisValues,
+	DividendYield,
+	Suggestion,
+} from './analysis-values';
 
 const sources = {
 	portfolio: 'Portfolio',
@@ -15,18 +27,39 @@ const sources = {
 	single_stock: 'Samostatná akcie',
 };
 
-const columns =
-	'grid grid-cols-[minmax(0,1fr)_8rem_6.5rem_1rem] items-center gap-2 px-4 @2xl:grid-cols-[minmax(0,1fr)_9rem_5.5rem_7.5rem_1rem] @2xl:gap-4 xl:px-5';
+function columns(showMarket: boolean) {
+	return cn(
+		'grid grid-cols-[minmax(0,1fr)_8rem_7rem_1rem] items-center gap-2 px-4 @2xl:gap-3 xl:px-5',
+		showMarket && '@2xl:grid-cols-[minmax(0,1fr)_8rem_7rem_7.5rem_5.5rem_1rem]',
+	);
+}
 
 export function Companies({ companies }: { companies: AnalysisCompany[] }) {
 	const [search, setSearch] = useState('');
 	const [action, setAction] = useState('');
-	const visible = companies.filter(
+	const sorted = useMemo(
+		() => [...companies].sort(compareCompanies),
+		[companies],
+	);
+	const level = useMemo(
+		() =>
+			yieldLevels(
+				companies.map(({ analysis }) => analysis.dividendYieldPercent),
+			),
+		[companies],
+	);
+	const visible = sorted.filter(
 		({ name, ticker, analysis }) =>
 			(!action || (analysis.action ?? 'unknown') === action) &&
 			matches({ name: name ?? '', ticker: ticker ?? '' }, search),
 	);
-	const available = new Set(companies.map((item) => item.analysis.action));
+	const available = new Set(
+		companies.map((item) => item.analysis.action ?? 'unknown'),
+	);
+	const showMarket = companies.some(
+		({ analysis }) =>
+			analysis.snapshotPrice || analysis.dividendYieldPercent !== null,
+	);
 
 	return (
 		<Card className="@container gap-0 overflow-hidden py-0">
@@ -48,14 +81,13 @@ export function Companies({ companies }: { companies: AnalysisCompany[] }) {
 					>
 						<option value="">Všechny návrhy</option>
 						{Object.entries(actions).map(
-							([key, label]) =>
+							([key, { label }]) =>
 								available.has(key as keyof typeof actions) && (
 									<option key={key} value={key}>
 										{label}
 									</option>
 								),
 						)}
-						{available.has(null) && <option value="unknown">Bez návrhu</option>}
 					</select>
 				</div>
 			</div>
@@ -64,18 +96,35 @@ export function Companies({ companies }: { companies: AnalysisCompany[] }) {
 					<div
 						aria-hidden="true"
 						className={cn(
-							columns,
+							columns(showMarket),
 							'border-y bg-muted/50 py-2 text-xs font-medium text-muted-foreground',
 						)}
 					>
 						<span>Akcie</span>
 						<span>Návrh AI</span>
-						<span className="hidden @2xl:block">Jistota AI</span>
+						{showMarket && (
+							<span className="hidden text-right @2xl:block">
+								Cena při analýze
+							</span>
+						)}
 						<span className="text-right">Odhad AI</span>
+						{showMarket && (
+							<span
+								className="hidden text-right @2xl:block"
+								title="Očekávaný roční dividendový výnos"
+							>
+								Div. výnos
+							</span>
+						)}
 					</div>
 					<ul className="divide-y">
 						{visible.map((company) => (
-							<Company key={company.id} company={company} />
+							<Company
+								key={company.id}
+								company={company}
+								showMarket={showMarket}
+								level={level(company.analysis.dividendYieldPercent)}
+							/>
 						))}
 					</ul>
 				</>
@@ -98,18 +147,25 @@ export function Companies({ companies }: { companies: AnalysisCompany[] }) {
 	);
 }
 
-function Company({ company }: { company: AnalysisCompany }) {
-	const [open, setOpen] = useState(false);
+function Company({
+	company,
+	showMarket,
+	level,
+}: {
+	company: AnalysisCompany;
+	showMarket: boolean;
+	level: number | undefined;
+}) {
+	const [open, setOpen] = useState(company.type === 'single_stock');
 	const { ticker, name, analysis } = company;
-	const { action, currency, low, high, fairPrice } = analysis;
-	const certainty = analysis.confidence && confidence[analysis.confidence];
+	const { snapshotPrice, dividendYieldPercent } = analysis;
 
 	return (
 		<li>
 			<button
 				type="button"
 				className={cn(
-					columns,
+					columns(showMarket),
 					'w-full py-3 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:-outline-offset-2 aria-expanded:bg-primary/5',
 				)}
 				aria-expanded={open}
@@ -128,32 +184,30 @@ function Company({ company }: { company: AnalysisCompany }) {
 						</span>
 					)}
 				</span>
-				<span>
+				<Suggestion analysis={analysis} />
+				{showMarket && (
 					<span
 						className={cn(
-							'inline-block rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground',
-							(action === 'consider_buying' || action === 'add_more') &&
-								'bg-positive/10 text-positive',
-							action === 'consider_selling' && 'bg-negative/10 text-negative',
-							action === 'hold' && 'bg-primary/10 text-primary',
-							action === 'watch_closely' && 'bg-warning/10 text-warning',
+							'order-last col-span-2 text-xs tabular-nums text-muted-foreground [overflow-wrap:anywhere] @2xl:order-none @2xl:col-span-1 @2xl:text-right @2xl:text-sm',
+							!snapshotPrice && 'hidden @2xl:block',
 						)}
 					>
-						{action ? actions[action] : 'Bez návrhu'}
+						<span className="@2xl:sr-only">Cena při analýze </span>
+						{estimate(snapshotPrice)}
 					</span>
-					{certainty && (
-						<span className="mt-1 block text-xs text-muted-foreground @2xl:hidden">
-							{certainty} jistota
-						</span>
-					)}
-				</span>
-				<span className="hidden text-muted-foreground @2xl:block">
-					{certainty ?? '—'}
-				</span>
-				<span className="text-right font-medium tabular-nums [overflow-wrap:anywhere]">
-					<span className="sr-only">Odhad AI </span>
-					{price(fairPrice, currency)}
-				</span>
+				)}
+				<AiPrice analysis={analysis} />
+				{showMarket && (
+					<span
+						className={cn(
+							'order-last col-span-2 text-right text-xs text-muted-foreground @2xl:order-none @2xl:col-span-1 @2xl:text-sm',
+							dividendYieldPercent === null && 'hidden @2xl:block',
+						)}
+					>
+						<span className="@2xl:sr-only">Div. výnos </span>
+						<DividendYield value={dividendYieldPercent} level={level} />
+					</span>
+				)}
 				<ChevronDown
 					aria-hidden="true"
 					className={cn(
@@ -164,17 +218,11 @@ function Company({ company }: { company: AnalysisCompany }) {
 			</button>
 			{open && (
 				<div className="space-y-4 border-t border-primary/10 p-4 xl:p-5">
-					<div className="flex flex-wrap justify-between gap-2 text-xs font-medium text-muted-foreground">
-						<span className="[overflow-wrap:anywhere]">
-							{name && name + ' · '}
-							{sources[company.type]}
-						</span>
-						{currency && low !== null && high !== null && (
-							<span>
-								Rozpětí odhadu {price(low, currency)} – {price(high, currency)}
-							</span>
-						)}
+					<div className="text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">
+						{name && name + ' · '}
+						{sources[company.type]}
 					</div>
+					<AnalysisValues analysis={analysis} compact />
 					{!!analysis.sections.length && (
 						<AnalysisSections sections={analysis.sections} />
 					)}

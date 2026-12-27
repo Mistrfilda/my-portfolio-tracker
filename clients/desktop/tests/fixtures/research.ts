@@ -212,6 +212,11 @@ export function researchFixture(): StockResearch {
 				fairPrice: 156,
 				low: 133,
 				high: 172,
+				assessment: 'undervalued',
+				marginOfSafetyPercent: 12.5,
+				snapshotPrice: { price: 136.5, currency: 'USD' },
+				dividendYieldPercent: 3.25,
+				dividendStatus: 'growing',
 				sections: [
 					{
 						label: 'Shrnutí',
@@ -233,6 +238,11 @@ export function researchFixture(): StockResearch {
 				fairPrice: null,
 				low: null,
 				high: null,
+				assessment: null,
+				marginOfSafetyPercent: null,
+				snapshotPrice: null,
+				dividendYieldPercent: null,
+				dividendStatus: null,
 				sections: [{ label: 'Zdůvodnění', text: 'Starší rozbor <b>EXM</b>' }],
 			},
 		],

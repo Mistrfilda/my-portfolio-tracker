@@ -22,17 +22,10 @@ import {
 	type StockColumn,
 	type StockSort,
 } from './filter';
-import { yieldHeatmap } from './yield-heatmap';
+import { bands, yieldHeatmap } from './yield-heatmap';
 
 const columns = Object.keys(stockColumns) as StockColumn[];
 const storageKey = 'portfolio:stock-table-appearance';
-const bands = [
-	{ label: 'Velmi nízký', color: 'bg-warning/30 text-warning' },
-	{ label: 'Nižší', color: 'bg-warning/10 text-warning' },
-	{ label: 'Střední', color: 'bg-primary/15 text-primary' },
-	{ label: 'Vyšší', color: 'bg-positive/15 text-positive' },
-	{ label: 'Velmi vysoký', color: 'bg-positive/30 text-positive font-bold' },
-];
 
 interface Appearance {
 	hidden: StockColumn[];

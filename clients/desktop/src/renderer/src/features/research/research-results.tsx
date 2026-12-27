@@ -5,9 +5,15 @@ import type {
 	StockResearch,
 	ValuationModel,
 } from '../../../../shared/research';
+import { cn } from '@/lib/utils';
+import {
+	AiPrice,
+	AnalysisValues,
+	Suggestion,
+} from '../analyses/analysis-values';
 import { dateTime } from '../dashboard/format';
 import { Empty, Panel } from '../dashboard/section';
-import { actions, confidence, estimate, price } from './format';
+import { estimate, splitAnalysisText } from './format';
 
 const groups = {
 	price: 'Modely pro konsenzus',
@@ -118,7 +124,6 @@ export function AnalysisHistory({ analyses }: { analyses: StockAnalysis[] }) {
 	const analysis = analyses[index];
 	if (!analysis)
 		return <Empty>Pro tuto akcii zatím nemáte uloženou AI analýzu.</Empty>;
-	const currency = analysis.currency;
 	return (
 		<Panel
 			title="Uložené AI analýzy"
@@ -139,42 +144,66 @@ export function AnalysisHistory({ analyses }: { analyses: StockAnalysis[] }) {
 				</select>
 			}
 		>
-			<div className="rounded-xl border border-primary/15 bg-primary/5 p-4">
+			<div className="space-y-3 rounded-xl border border-primary/15 p-4">
 				<p className="flex items-center gap-2 text-xs font-medium text-primary">
 					<Sparkles aria-hidden="true" className="size-4" />
 					Výsledek k datu analýzy
 				</p>
-				<dl className="mt-3 grid grid-cols-3 gap-3 text-xs text-muted-foreground">
-					<div>
-						<dt>Návrh AI</dt>
-						<dd className="mt-1 text-base font-semibold text-foreground">
-							{analysis.action ? actions[analysis.action] : '—'}
-						</dd>
+				<div className="flex items-start justify-between gap-4">
+					<Suggestion analysis={analysis} />
+					<div className="text-right">
+						<p className="text-xs text-muted-foreground">Odhad AI</p>
+						<AiPrice analysis={analysis} />
 					</div>
-					<div>
-						<dt>Odhad AI</dt>
-						<dd className="mt-1 text-base font-semibold tabular-nums text-foreground">
-							{price(analysis.fairPrice, currency)}
-						</dd>
-						{currency && analysis.low !== null && analysis.high !== null && (
-							<dd className="mt-1">
-								{price(analysis.low, currency)} –{' '}
-								{price(analysis.high, currency)}
-							</dd>
-						)}
-					</div>
-					<div>
-						<dt>Míra jistoty AI</dt>
-						<dd className="mt-1 text-base font-semibold text-foreground">
-							{analysis.confidence ? confidence[analysis.confidence] : '—'}
-						</dd>
-					</div>
-				</dl>
+				</div>
+				<AnalysisValues analysis={analysis} />
 			</div>
 			<div className="mt-5">
 				<AnalysisSections sections={analysis.sections} />
 			</div>
 		</Panel>
+	);
+}
+
+function sectionStyle(label: string) {
+	switch (label) {
+		case 'Ocenění':
+			return 'rounded-lg bg-primary/5 p-3 ring-1 ring-inset ring-primary/15';
+		case 'Dividendy':
+			return 'rounded-lg bg-positive/5 p-3 ring-1 ring-inset ring-positive/20';
+		case 'Růstové faktory':
+		case 'Pozitivní zprávy':
+			return 'border-l-2 border-positive/65 pl-3';
+		case 'Rizika':
+		case 'Rizika koncentrace':
+		case 'Geopolitická rizika':
+		case 'Negativní zprávy':
+			return 'border-l-2 border-negative/65 pl-3';
+		case 'Co sledovat':
+		case 'Upozornění':
+			return 'border-l-2 border-warning/65 pl-3';
+	}
+}
+
+function AnalysisText({ text }: { text: string }) {
+	return splitAnalysisText(text).map((part, index) =>
+		index % 2 === 0 ? (
+			part
+		) : (
+			<strong
+				key={index}
+				className={cn(
+					'font-semibold tabular-nums',
+					part.startsWith('+')
+						? 'text-positive'
+						: /^[-−]/.test(part)
+							? 'text-negative'
+							: 'text-primary',
+				)}
+			>
+				{part}
+			</strong>
+		),
 	);
 }
 
@@ -186,10 +215,10 @@ export function AnalysisSections({
 	return (
 		<div className="space-y-5">
 			{sections.map((section) => (
-				<section key={section.label}>
+				<section key={section.label} className={sectionStyle(section.label)}>
 					<h3 className="mb-1 text-sm font-semibold">{section.label}</h3>
 					<p className="whitespace-pre-line text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">
-						{section.text}
+						<AnalysisText text={section.text} />
 					</p>
 				</section>
 			))}

@@ -2946,7 +2946,7 @@ components:
         ResearchAnalysis:
             type: object
             additionalProperties: false
-            required: [createdAt, processedAt, source, action, confidence, currency, fairPrice, low, high, sections]
+            required: [createdAt, processedAt, source, action, confidence, currency, fairPrice, low, high, assessment, marginOfSafetyPercent, snapshotPrice, dividendYieldPercent, dividendStatus, sections]
             properties:
                 createdAt: {type: string, format: date-time}
                 processedAt: {type: string, format: date-time, nullable: true}
@@ -2957,6 +2957,18 @@ components:
                 fairPrice: {type: number, nullable: true}
                 low: {type: number, nullable: true}
                 high: {type: number, nullable: true}
+                assessment: {type: string, nullable: true, enum: [undervalued, fairly_valued, overvalued, uncertain, null]}
+                marginOfSafetyPercent:
+                    type: number
+                    nullable: true
+                    description: Difference between the AI fair value and the snapshot price as a percentage of fair value.
+                snapshotPrice:
+                    $ref: '#/components/schemas/StockAssetValuationPrice'
+                dividendYieldPercent:
+                    type: number
+                    nullable: true
+                    description: Forward annual dividend yield in percentage points when the analysis was created.
+                dividendStatus: {type: string, nullable: true, enum: [not_paid, stable, growing, at_risk, unknown, null]}
                 sections:
                     type: array
                     items:

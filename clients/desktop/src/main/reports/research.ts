@@ -178,6 +178,16 @@ function analysis(value: unknown): StockAnalysis {
 		fairPrice: nullable(data.fairPrice, number),
 		low: nullable(data.low, number),
 		high: nullable(data.high, number),
+		// Servers predating the analysis metrics only send the fair value range.
+		assessment: nullable(data.assessment ?? null, (v) =>
+			option(v, ['undervalued', 'fairly_valued', 'overvalued', 'uncertain']),
+		),
+		marginOfSafetyPercent: nullable(data.marginOfSafetyPercent ?? null, number),
+		snapshotPrice: nullable(data.snapshotPrice ?? null, estimate),
+		dividendYieldPercent: nullable(data.dividendYieldPercent ?? null, number),
+		dividendStatus: nullable(data.dividendStatus ?? null, (v) =>
+			option(v, ['not_paid', 'stable', 'growing', 'at_risk', 'unknown']),
+		),
 		sections: sections(data.sections),
 	};
 }

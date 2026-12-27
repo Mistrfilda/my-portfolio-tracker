@@ -75,6 +75,13 @@ export interface StockAnalysis {
 	fairPrice: number | null;
 	low: number | null;
 	high: number | null;
+	assessment:
+		'undervalued' | 'fairly_valued' | 'overvalued' | 'uncertain' | null;
+	marginOfSafetyPercent: number | null;
+	snapshotPrice: Estimate | null;
+	dividendYieldPercent: number | null;
+	dividendStatus:
+		'not_paid' | 'stable' | 'growing' | 'at_risk' | 'unknown' | null;
 	sections: { label: string; text: string }[];
 }
 

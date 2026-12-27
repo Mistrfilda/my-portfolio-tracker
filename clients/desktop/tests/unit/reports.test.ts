@@ -49,6 +49,8 @@ import {
 	valuationsFixture,
 } from '../fixtures/research';
 import {
+	compareCompanies,
+	splitAnalysisText,
 	targetChange,
 	compareValuations,
 } from '../../src/renderer/src/features/research/format';
@@ -174,6 +176,39 @@ describe('personal finance reports', () => {
 });
 
 describe('personal portfolio reports', () => {
+	it('puts both kinds of buys together by ticker and sells last across company scopes', () => {
+		const { companies } = analysisFixture();
+		companies[2]!.ticker = 'ABC10';
+		companies[4]!.ticker = 'abc2';
+		const other = companies[3]!;
+		companies.push(
+			{ ...other, ticker: null, analysis: { ...other.analysis, action: null } },
+			{
+				...other,
+				ticker: 'XYZ',
+				analysis: { ...other.analysis, action: 'not_interesting' },
+			},
+		);
+		expect(
+			companies.sort(compareCompanies).map(({ ticker }) => ticker),
+		).toEqual(['abc2', 'ABC10', 'EXM', 'ULS', 'WST', 'XYZ', null, 'ALT']);
+	});
+
+	it('highlights amounts and percentages without rewriting the analysis or marking dates and tickers', () => {
+		const text =
+			'K 20. 12. 2026: 1 200,50 Kč, $32.15, 98 EUR a 3,25\u00a0%.\nEXM2 +12 %, −2 % <b>text</b>';
+		const parts = splitAnalysisText(text);
+		expect(parts.join('')).toBe(text);
+		expect(parts.filter((_, index) => index % 2)).toEqual([
+			'1 200,50 Kč',
+			'$32.15',
+			'98 EUR',
+			'3,25\u00a0%',
+			'+12 %',
+			'−2 %',
+		]);
+	});
+
 	it('requests only validated AI history pages, scopes and run IDs', async () => {
 		const { request, reports } = setup();
 		const detail = analysisFixture();
@@ -254,6 +289,11 @@ describe('personal portfolio reports', () => {
 		for (const change of [
 			{ source: 'other' },
 			{ action: 'invalid' },
+			{ assessment: 'invalid' },
+			{ dividendStatus: 'invalid' },
+			{ dividendYieldPercent: '4.5%' },
+			{ marginOfSafetyPercent: Infinity },
+			{ snapshotPrice: { currency: 'invalid', price: 12 } },
 			{ createdAt: market.run.createdAt },
 		]) {
 			const row = { ...company, analysis: { ...company.analysis, ...change } };
@@ -261,6 +301,31 @@ describe('personal portfolio reports', () => {
 				parseAiAnalysis({ ...detail, companies: [row] }, id),
 			).toThrow();
 		}
+	});
+
+	it('keeps analyses from older servers readable without snapshot metrics', () => {
+		const detail = analysisFixture();
+		const company = detail.companies[0]!;
+		const analysis = {
+			...company.analysis,
+			assessment: undefined,
+			dividendStatus: undefined,
+			dividendYieldPercent: undefined,
+			marginOfSafetyPercent: undefined,
+			snapshotPrice: undefined,
+		};
+		const result = parseAiAnalysis(
+			{ ...detail, companies: [{ ...company, analysis }] },
+			detail.run.id,
+		);
+		expect(result.companies[0]!.analysis).toMatchObject({
+			action: 'consider_selling',
+			assessment: null,
+			dividendStatus: null,
+			dividendYieldPercent: null,
+			marginOfSafetyPercent: null,
+			snapshotPrice: null,
+		});
 	});
 
 	it('requests only the selected page and completed investment plan over GET', async () => {
