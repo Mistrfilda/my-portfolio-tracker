@@ -11,6 +11,10 @@ use App\UI\Base\BaseControlTemplate;
 class ExpenseOverviewCategoryControlTemplate extends BaseControlTemplate
 {
 
+	public ExpenseOverviewTrend $trend;
+
+	public string $period;
+
 	public SummaryPrice $totalSummaryPrice;
 
 	public SummaryPrice $investmentSummaryPrice;

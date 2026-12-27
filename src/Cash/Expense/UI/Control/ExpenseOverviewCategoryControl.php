@@ -17,6 +17,8 @@ use App\Currency\CurrencyConversionFacade;
 use App\Currency\CurrencyEnum;
 use App\Stock\Dividend\Record\StockAssetDividendRecordRepository;
 use App\UI\Base\BaseControl;
+use App\Utils\Datetime\DatetimeConst;
+use Mistrfilda\Datetime\DatetimeFactory;
 use Nette\Application\BadRequestException;
 
 class ExpenseOverviewCategoryControl extends BaseControl
@@ -34,6 +36,7 @@ class ExpenseOverviewCategoryControl extends BaseControl
 		private StockAssetDividendRecordRepository $stockAssetDividendRecordRepository,
 		private CurrencyConversionFacade $currencyConversionFacade,
 		private BankAccountRepository $bankAccountRepository,
+		private DatetimeFactory $datetimeFactory,
 	)
 	{
 	}
@@ -113,6 +116,15 @@ class ExpenseOverviewCategoryControl extends BaseControl
 
 		$template = $this->createTemplate(ExpenseOverviewCategoryControlTemplate::class);
 		assert($template instanceof ExpenseOverviewCategoryControlTemplate);
+		$template->trend = new ExpenseOverviewTrend(
+			$this->year,
+			$this->month,
+			$this->bankExpenseRepository->findOverviewTotals($this->year),
+			$this->expenseCategoryRepository->findAll(),
+			$this->datetimeFactory->createNow(),
+		);
+		$period = $this->month === null ? 'Celý rok' : DatetimeConst::CZECH_MONTHS[$this->month];
+		$template->period = $period . ' ' . $this->year;
 		$template->otherTagSummaries = $dataSet->otherTags;
 		$template->selectedOtherTag = $selectedOtherTag;
 		$template->selectedSummaryPrice = $dataSet->selectedSummaryPrice;
@@ -126,16 +138,6 @@ class ExpenseOverviewCategoryControl extends BaseControl
 		$template->bankAccountSummaryPrices = $bankAccountSummaryPrices;
 		$template->setFile(str_replace('.php', '.latte', __FILE__));
 		$template->render();
-	}
-
-	public function redrawDetailTables(): void
-	{
-		$this->redrawControl('expenseOverviewArea');
-		$this->redrawControl('bankExpenses-0');
-		$this->redrawControl('tagSummary');
-		foreach ($this->expenseCategoryRepository->findAll() as $expenseCategory) {
-			$this->redrawControl('bankExpenses-' . $expenseCategory->getId());
-		}
 	}
 
 }

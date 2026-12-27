@@ -4,17 +4,15 @@ declare(strict_types = 1);
 
 namespace App\Cash\Income\WorkMonthlyIncome\UI;
 
-use App\Asset\Price\SummaryPrice;
 use App\Cash\Income\WorkMonthlyIncome\WorkMonthlyIncomeFacade;
 use App\Cash\Income\WorkMonthlyIncome\WorkMonthlyIncomeRepository;
-use App\Currency\CurrencyEnum;
 use App\Goal\PortfolioGoalRepository;
 use App\Goal\PortfolioGoalTypeEnum;
 use App\UI\Base\BaseAdminPresenter;
-use App\UI\Filter\CurrencyFilter;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Holiday\CzechHolidayService;
 use Nette\Application\Attributes\Persistent;
+use Nette\Utils\Json;
 
 /**
  * @property-read WorkMonthlyIncomeTemplate $template
@@ -78,131 +76,59 @@ class WorkMonthlyIncomePresenter extends BaseAdminPresenter
 	{
 		$now = $this->datetimeFactory->createNow();
 		$this->template->heading = 'Přehled příjmů';
-		$incomeRows = $this->workMonthlyIncomeRepository->findAll($selectedYear);
-		$this->template->workMonthlyIncomes = $incomeRows;
-		$totalSummaryPrice = new SummaryPrice(CurrencyEnum::CZK);
-		foreach ($incomeRows as $incomeRow) {
-			$totalSummaryPrice->addSummaryPrice($incomeRow->getSummaryPrice());
-		}
+		$current = $this->workMonthlyIncomeRepository->getByYearAndMonth($now->getYear(), $now->getMonth())
+			?? $this->workMonthlyIncomeFacade->createBlank($now->getYear(), $now->getMonth());
 
-		$currentMonthWorkIncome = $this->workMonthlyIncomeRepository->getByYearAndMonth(
-			$now->getYear(),
-			$now->getMonth(),
-		);
-
-		if ($currentMonthWorkIncome === null) {
-			$currentMonthWorkIncome = $this->workMonthlyIncomeFacade->createBlank(
-				$now->getYear(),
-				$now->getMonth(),
-			);
-		}
-
-		$this->template->currentMonthWorkIncome = $currentMonthWorkIncome;
-
-		$this->template->totalSummaryPrice = $totalSummaryPrice;
+		$this->template->currentMonthWorkIncome = $current;
+		$this->template->selectedYear = $selectedYear;
 		$this->template->yearOptions = [2024, 2025, 2026, 2027];
-		$this->template->selectedYear = $this->selectedYear;
-
-		$lastDayOfMonth = $now->modify('last day of this month');
-		$daysTillEndOfMonth = $lastDayOfMonth->getDay() - $now->getDay() + 1;
-
-		if (in_array($now->format('D'), ['Sun', 'Sat'], true) || $this->czechHolidayService->isDateTimeHoliday($now)) {
-			$workingDaysTillEndOfMonth = 0;
-		} else {
-			$workingDaysTillEndOfMonth = 1;
-		}
-
-		$firstDayOfMonth = $now->setDate($now->getYear(), $now->getMonth(), 1);
-		for ($i = $now->getDay(); $i < $lastDayOfMonth->getDay(); $i++) {
-			$date = $firstDayOfMonth->addDaysToDatetime($i);
-			if (
-				in_array($date->format('D'), ['Sun', 'Sat'], true)
-				|| $this->czechHolidayService->isDateTimeHoliday($date)
-			) {
-				continue;
-			}
-
-			$workingDaysTillEndOfMonth++;
-		}
-
-		$this->template->daysTillEndOfMonth = $daysTillEndOfMonth;
-		$this->template->workingDaysTillEndOfMonth = $workingDaysTillEndOfMonth;
-		$goals = [];
-		$hours = [];
-		$lastReachedGoal = null;
-		$pendingGoals = [];
-
-		foreach (self::MONEY_GOALS as $moneyGoal) {
-			$remainingAmount = $moneyGoal - $currentMonthWorkIncome->getSummaryPrice()->getPrice();
-			$remainingHours = $remainingAmount < 0 ? 0 : $remainingAmount / $currentMonthWorkIncome->getHourlyRate();
-
-			$workDaysAverage = null;
-			if ($workingDaysTillEndOfMonth !== 0) {
-				$workDaysAverage = $remainingHours === 0 ? 0 : $remainingHours / $workingDaysTillEndOfMonth;
-			}
-
-			$allDaysAverage = null;
-			if ($daysTillEndOfMonth !== 0) {
-				$allDaysAverage = $remainingHours === 0 ? 0 : $remainingHours / $daysTillEndOfMonth;
-			}
-
-			$requiredHours = $moneyGoal / $currentMonthWorkIncome->getHourlyRate();
-
-			$currentGoal = [
-				'amount' => CurrencyFilter::format($moneyGoal, CurrencyEnum::CZK),
-				'requiredHours' => round($requiredHours, 1),
-				'remainingHours' => round($remainingHours, 1),
-				'workDaysAverage' => $workDaysAverage === null ? null : round($workDaysAverage, 1),
-				'allDaysAverage' => $allDaysAverage === null ? null : round($allDaysAverage, 1),
-				'reached' => $remainingAmount <= 0,
-			];
-
-			$goals[] = $currentGoal;
-			if ($currentGoal['reached']) {
-				$lastReachedGoal = $currentGoal;
-			} else {
-				$pendingGoals[] = $currentGoal;
-			}
-		}
-
-		foreach (self::HOURS as $hour) {
-			$hours[] = [
-				'hour' => $hour,
-				'amount' => CurrencyFilter::format(
-					$hour * $currentMonthWorkIncome->getHourlyRate(),
-					CurrencyEnum::CZK,
-				),
-			];
-		}
-
-		// Legacy goals still belong to the configured income owner until step 7.
-		$activeIncomeGoal = $this->portfolioGoalRepository->findFirstActiveByType(
-			PortfolioGoalTypeEnum::MONTHLY_INCOME,
+		$rows = $this->workMonthlyIncomeRepository->findAll($selectedYear);
+		$this->template->workMonthlyIncomes = $rows;
+		$this->template->history = new WorkIncomeHistory(
+			$selectedYear,
+			$rows,
+			$this->workMonthlyIncomeRepository->findAll($selectedYear - 1),
 		);
-		$this->template->activeIncomeGoal = $activeIncomeGoal;
-		$this->template->activeGoalProgressPercentage = null;
-		$this->template->activeGoalProgressBarPercentage = null;
-		$this->template->activeGoalDifference = null;
-		if ($activeIncomeGoal !== null && $activeIncomeGoal->getGoal() > 0) {
-			$currentIncome = $currentMonthWorkIncome->getSummaryPrice()->getPrice();
-			$progressPercentage = $currentIncome / $activeIncomeGoal->getGoal() * 100;
-			$this->template->activeGoalProgressPercentage = round($progressPercentage, 1);
-			$this->template->activeGoalProgressBarPercentage = max(
-				0.0,
-				min(100.0, round($progressPercentage, 1)),
-			);
-			$this->template->activeGoalDifference = $currentIncome - $activeIncomeGoal->getGoal();
+
+		$daysLeft = $now->modify('last day of this month')->getDay() - $now->getDay() + 1;
+		$weekdays = ['Mon' => 'Po', 'Tue' => 'Út', 'Wed' => 'St', 'Thu' => 'Čt', 'Fri' => 'Pá'];
+		$days = [];
+		for ($i = 0; $i < $daysLeft; $i++) {
+			$date = $now->addDaysToDatetime($i);
+			$weekday = $weekdays[$date->format('D')] ?? null;
+			if ($weekday !== null && !$this->czechHolidayService->isDateTimeHoliday($date)) {
+				$days[] = $weekday . ' ' . $date->format('j.');
+			}
 		}
 
-		$visibleGoals = array_slice($pendingGoals, 0, 3);
-		if ($lastReachedGoal !== null) {
-			array_unshift($visibleGoals, $lastReachedGoal);
+		$earned = $current->getSummaryPrice()->getPrice();
+		$goal = $this->portfolioGoalRepository->findFirstActiveByType(
+			PortfolioGoalTypeEnum::MONTHLY_INCOME,
+		)?->getGoal();
+		$goal = $goal !== null && $goal > 0 ? $goal : null;
+		$goals = array_map('floatval', self::MONEY_GOALS);
+		if ($goal !== null && !in_array($goal, $goals, true)) {
+			$goals[] = $goal;
+			sort($goals);
 		}
 
-		$this->template->nextGoal = $pendingGoals[0] ?? null;
-		$this->template->visibleGoals = $visibleGoals;
-		$this->template->hours = $hours;
+		$reached = array_filter($goals, static fn (float $value): bool => $value <= $earned);
+		$next = $goals[count($reached)] ?? null;
+		$this->template->workingDays = $days;
 		$this->template->goals = $goals;
+		$this->template->visibleGoals = array_slice($goals, max(0, min(count($goals) - 5, count($reached) - 1)), 5);
+		$this->template->hours = self::HOURS;
+		$this->template->activeGoal = $goal;
+		$this->template->activeGoalProgressPercentage = $goal === null ? null : round($earned / $goal * 100, 1);
+		$this->template->plan = Json::encode([
+			'hours' => $current->getHours(),
+			'rate' => $current->getHourlyRate(),
+			'goal' => $goal,
+			'next' => $next,
+			'maxGoal' => max($goals),
+			'days' => count($days),
+			'calendarDays' => $daysLeft,
+		]);
 	}
 
 	public function handleSetYear(int $selectedYear = self::DEFAULT_YEAR): void

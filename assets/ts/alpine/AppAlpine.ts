@@ -17,6 +17,9 @@ import searchableSelect from "./SearchableSelect";
 import expenseTagAction from "./ExpenseTagAction";
 import dashboard from "./Dashboard";
 import dashboardHistory from "./DashboardHistory";
+import financeTrend from "./FinanceTrend";
+import incomePlan from "./IncomePlan";
+import expensePayments from "./ExpensePayments";
 
 naja.initialize();
 registerExtensions(naja);
@@ -91,6 +94,9 @@ Alpine.data('performanceMap', performanceMap);
 
 Alpine.data('dashboard', dashboard);
 Alpine.data('dashboardHistory', dashboardHistory);
+Alpine.data('financeTrend', financeTrend);
+Alpine.data('incomePlan', incomePlan);
+Alpine.data('expensePayments', expensePayments);
 
 Alpine.data('stockAiAnalysisDetail', () => ({
 	init() {

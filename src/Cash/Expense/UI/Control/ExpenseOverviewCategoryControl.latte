@@ -1,258 +1,264 @@
 {templateType App\Cash\Expense\UI\Control\ExpenseOverviewCategoryControlTemplate}
+{var $total = -$totalSummaryPrice->getPrice()}
+{var $count = $totalSummaryPrice->getCounter()}
+{var $payments = $count . ($count === 1 ? ' platba' : ($count > 1 && $count < 5 ? ' platby' : ' plateb'))}
+{var $available = []}
+{foreach $data as $group}
+	{do $available[$group->getExpenseCategoryId()] = true}
+{/foreach}
 
-<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-    <div class="relative overflow-hidden bg-gradient-to-br from-sky-500 to-sky-600 rounded-2xl p-6 text-white shadow-lg shadow-sky-200">
-        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
-        <div class="relative">
-            <p class="text-sky-100 text-sm font-medium">Celkem bez investic</p>
-            <p class="mt-2 text-3xl font-bold tracking-tight">{$excludedInvestmentSummaryPrice|summaryPriceFormat}</p>
-        </div>
-    </div>
-    <div class="relative overflow-hidden bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl p-6 text-white shadow-lg shadow-emerald-200">
-        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
-        <div class="relative">
-            <p class="text-emerald-100 text-sm font-medium">Celkem investice</p>
-            <p class="mt-2 text-3xl font-bold tracking-tight">{$investmentSummaryPrice|summaryPriceFormat}</p>
-        </div>
-    </div>
-    <div class="relative overflow-hidden bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-6 text-white shadow-lg shadow-blue-200">
-        <div class="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
-        <div class="relative">
-            <p class="text-blue-100 text-sm font-medium">Celkem</p>
-            <p class="mt-2 text-3xl font-bold tracking-tight">{$totalSummaryPrice|summaryPriceFormat}</p>
-            <p class="mt-1 text-blue-200 text-xs">{$totalSummaryPrice->getCounter()} položek</p>
-        </div>
-    </div>
-</div>
-
-<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-    <div class="bg-white rounded-xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition-shadow">
-        <div class="flex items-center gap-3">
-            <div class="flex-shrink-0 w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-                {renderSvg App\UI\Icon\SvgIcon::INCOME_SIGN->value, ['class' => 'w-5 h-5 text-green-600']}
-            </div>
-            <div class="min-w-0 flex-1">
-                <p class="text-xs text-gray-500 truncate">Příjmy na osobní účet</p>
-                <p class="text-lg font-semibold text-gray-900">{$totalIncomeSummaryPrice|summaryPriceFormat}</p>
-            </div>
-        </div>
-    </div>
-    <div class="bg-white rounded-xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition-shadow">
-        <div class="flex items-center gap-3">
-            <div class="flex-shrink-0 w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                {renderSvg App\UI\Icon\SvgIcon::BRIEFCASE->value, ['class' => 'w-5 h-5 text-blue-600']}
-            </div>
-            <div class="min-w-0 flex-1">
-                <p class="text-xs text-gray-500 truncate">Příjem z práce</p>
-                <p class="text-lg font-semibold text-gray-900">{$totalWorkIncome|summaryPriceFormat}</p>
-            </div>
-        </div>
-    </div>
-    <div class="bg-white rounded-xl border border-gray-100 p-5 shadow-sm hover:shadow-md transition-shadow">
-        <div class="flex items-center gap-3">
-            <div class="flex-shrink-0 w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
-                {renderSvg App\UI\Icon\SvgIcon::INCOME_CHART->value, ['class' => 'w-5 h-5 text-amber-600']}
-            </div>
-            <div class="min-w-0 flex-1">
-                <p class="text-xs text-gray-500 truncate">Příjem z dividend</p>
-                <p class="text-lg font-semibold text-gray-900">{$totalDividendIncome|summaryPriceFormat}</p>
-            </div>
-        </div>
-    </div>
-</div>
-
-{if count($bankAccountSummaryPrices) > 0}
-    <div class="bg-white rounded-xl border border-gray-100 shadow-sm mb-6 overflow-hidden">
-        <div class="px-6 py-4 border-b border-gray-100">
-            <h3 class="text-sm font-semibold text-gray-900">Výdaje dle bankovních účtů</h3>
-        </div>
-        <div class="divide-y divide-gray-100">
-            {foreach $bankAccountSummaryPrices as $bankAccountSummaryPrice}
-                <div class="flex items-center justify-between px-6 py-4 hover:bg-gray-50 transition-colors">
-                    <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
-                            {renderSvg App\UI\Icon\SvgIcon::BANKNOTES->value, ['class' => 'w-4 h-4 text-gray-500']}
-                        </div>
-                        <span class="text-sm font-medium text-gray-700">{$bankAccountSummaryPrice->getBankAccount()->getFormattedName()}</span>
-                    </div>
-                    <span class="text-sm font-semibold text-gray-900">{$bankAccountSummaryPrice->getSummaryPrice()|summaryPriceFormat}</span>
-                </div>
-            {/foreach}
-        </div>
-    </div>
-{/if}
-
-{snippet tagSummary}
-	<section class="bg-white rounded-xl border border-gray-100 shadow-sm mb-6 overflow-hidden" aria-label="Doplňkové tagy">
-		<div class="px-6 py-4 border-b border-gray-100">
-			<h3 class="text-sm font-semibold text-gray-900">Doplňkové tagy</h3>
-			<p class="mt-1 text-xs text-gray-500">Filtr plateb napříč kategoriemi. Opakovaným kliknutím výběr zrušíte.</p>
+<div class="grid min-w-0 gap-4" x-data="expensePayments($el)" x-effect="filter(query, account)">
+	<section class="fin-card fin-totals">
+		<div>
+			<h2>Výdaje celkem</h2>
+			<strong class="fin-hero">{$total|number:0, ',', ' '} Kč</strong>
+			<small>{$payments} · {$period}</small>
 		</div>
-		<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 p-4 sm:p-6">
-			{foreach $otherTagSummaries as $tagSummary}
-				{var $isSelected = $selectedOtherTag?->getId() === $tagSummary->tag->getId()}
-				<a href="{plink setOtherTag!, selectedOtherTagId: ($isSelected ? null : $tagSummary->tag->getId())}"
-					aria-current={$isSelected ? 'true' : 'false'}
-					n:class="'ajax flex items-center gap-3 rounded-lg border px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600', $isSelected ? 'border-blue-200 bg-blue-50' : 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50'">
-					<span n:class="'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', $isSelected ? 'bg-blue-100 text-blue-600' : 'bg-gray-100 text-gray-400'" aria-hidden="true">
-						{renderSvg ($isSelected ? App\UI\Icon\SvgIcon::CHECK_CIRCLE : App\UI\Icon\SvgIcon::TAG)->value, ['class' => 'w-4 h-4']}
-					</span>
-					<span class="min-w-0 flex-1">
-						<span n:class="'block text-sm font-medium', $isSelected ? 'text-blue-700' : 'text-gray-900'">{$tagSummary->tag->getName()}</span>
-						<span class="mt-0.5 block text-xs text-gray-500">Počet plateb: {$tagSummary->summaryPrice->getCounter()}</span>
-					</span>
-					<span n:class="'shrink-0 text-sm font-semibold tabular-nums', $isSelected ? 'text-blue-700' : 'text-gray-900'">{$tagSummary->summaryPrice|summaryPriceFormat}</span>
-				</a>
-			{/foreach}
-			{if $otherTagSummaries === []}
-				<p class="text-sm text-gray-500 md:col-span-2 xl:col-span-3">V tomto období nejsou žádné doplňkové tagy.</p>
-			{/if}
-		</div>
-		{if $selectedOtherTag !== null}
-			<div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">
-				<div>
-					<p class="text-sm font-medium text-gray-900">Filtr: {$selectedOtherTag->getName()}</p>
-					<p class="mt-1 text-xs text-gray-500">Počet plateb: {$selectedSummaryPrice->getCounter()} · {$selectedSummaryPrice|summaryPriceFormat}</p>
+		{foreach ['Bez investic' => $excludedInvestmentSummaryPrice, 'Investice' => $investmentSummaryPrice] as $title => $price}
+			{var $amount = -$price->getPrice()}
+			{var $share = $total > 0 ? $amount / $total * 100 : null}
+			<div n:class="$iterator->last ? 'fin-investments'">
+				<div class="fin-between">
+					<h2><i class="fin-dot"></i>{$title}</h2>
+					{if $share !== null}<span class="fin-pill">{$share|number:1, ',', ' '} %</span>{/if}
 				</div>
-				<a href="{plink setOtherTag!, selectedOtherTagId: null}" class="ajax rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Zrušit filtr</a>
+				<strong class="fin-value">{$amount|number:0, ',', ' '} Kč</strong>
+				<div class="fin-track"><i style="width: calc({round(min(100, max(0, $share ?? 0)) * 100)}% / 100)"></i></div>
 			</div>
-		{/if}
-		<p class="border-t border-gray-100 px-6 py-3 text-xs text-gray-500">Platba může mít více tagů. Souhrny a graf zobrazují celé období.</p>
+		{/foreach}
 	</section>
-{/snippet}
 
-<div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-    <div class="px-6 py-5 border-b border-gray-100">
-        <h3 class="text-lg font-semibold text-gray-900">Výdaje dle kategorií</h3>
-        <p class="mt-1 text-sm text-gray-500">Kliknutím na kategorii zobrazíte jednotlivé transakce</p>
-    </div>
-
-    {snippetArea expenseOverviewArea}
-        <div class="divide-y divide-gray-100">
-            {foreach $data as $expanseOverviewData}
-                <div x-data="{ open: $el.dataset.filtered === 'true' }" data-filtered="{$selectedOtherTag !== null ? 'true' : 'false'}" class="group">
-                    <button
-                            @click="open = !open"
-                            class="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors"
-                    >
-                        <div class="flex items-center gap-4">
-                            <div class="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center group-hover:bg-blue-100 transition-colors">
-                                {renderSvg App\UI\Icon\SvgIcon::TAG->value, ['class' => 'w-5 h-5 text-blue-600']}
-                            </div>
-                            <div class="text-left">
-                                <p class="text-sm font-semibold text-gray-900">{$expanseOverviewData->getCategoryName()}</p>
-                                <p class="text-xs text-gray-500">{$expanseOverviewData->getSummaryPrice()->getCounter()} položek</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-4">
-                            <span class="text-sm font-bold text-gray-900">{$expanseOverviewData->getSummaryPrice()|summaryPriceFormat}</span>
-                            <svg
-                                    :class="open ? 'rotate-180' : ''"
-                                    class="w-5 h-5 text-gray-400 transition-transform duration-200"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                            >
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                            </svg>
-                        </div>
-                    </button>
-
-                    <div
-                            x-show="open"
-                            x-cloak
-                            x-transition:enter="transition-all ease-out duration-200"
-                            x-transition:enter-start="opacity-0 max-h-0"
-                            x-transition:enter-end="opacity-100 max-h-[2000px]"
-                            x-transition:leave="transition-all ease-in duration-150"
-                            x-transition:leave-start="opacity-100 max-h-[2000px]"
-                            x-transition:leave-end="opacity-0 max-h-0"
-                            class="overflow-hidden"
-                    >
-                        {snippet 'bankExpenses-' . $expanseOverviewData->getExpenseCategoryId()}
-                            <div class="bg-gray-50 border-t border-gray-100">
-                                <div class="overflow-x-auto">
-                                    <table class="min-w-full">
-                                        <thead>
-                                        <tr class="border-b border-gray-200">
-                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Hlavní tag</th>
-                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Ostatní tagy</th>
-                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Zaúčtováno</th>
-                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Transakce</th>
-                                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Typ</th>
-                                            <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Hodnota</th>
-                                            <th class="px-6 py-3"></th>
-                                        </tr>
-                                        </thead>
-                                        <tbody class="divide-y divide-gray-200 bg-white">
-                                        {foreach $expanseOverviewData->getExpenses() as $bankExpense}
-                                            <tr class="hover:bg-blue-50/50 transition-colors">
-                                                <td class="px-6 py-4 whitespace-nowrap">
-                                                    {if $bankExpense->getMainTag()}
-                                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-gray-100 text-xs font-medium text-gray-700">
-                                                                {$bankExpense->getMainTag()->getName()}
-                                                            </span>
-                                                    {else}
-                                                        <span class="text-gray-400 text-sm">—</span>
-                                                    {/if}
-                                                </td>
-                                                <td class="px-6 py-4">
-                                                    <div class="flex flex-wrap gap-1">
-                                                        {foreach $bankExpense->getOtherTags() as $otherTag}
-															{if !$otherTag->isMainTag()}
-																<a href="{plink setOtherTag!, selectedOtherTagId: ($selectedOtherTag?->getId() === $otherTag->getId() ? null : $otherTag->getId())}" class="ajax inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-xs font-medium text-blue-700 hover:bg-blue-100">{$otherTag->getName()}</a>
-															{else}
-																<span class="text-xs text-gray-500">{$otherTag->getName()}</span>
-															{/if}
-                                                        {/foreach}
-                                                    </div>
-                                                </td>
-                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{$bankExpense->getSettlementDate()|dateFormat}</td>
-                                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{$bankExpense->getTransactionDate()|dateFormat}</td>
-                                                <td class="px-6 py-4 whitespace-nowrap">
-                                                        <span class="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-xs font-medium text-gray-600">
-                                                            {$bankExpense->getExpenseType()->format()}
-                                                        </span>
-                                                </td>
-                                                <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900 text-right">
-                                                    {$bankExpense->getExpensePrice()|expensePriceFormat}
-                                                </td>
-                                                <td class="px-6 py-4 whitespace-nowrap text-right">
-                                                    <div class="flex items-center justify-end gap-2">
-                                                        <a href="{plink Expense:form, id: $bankExpense->getId()->toString()}"
-                                                           class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors">
-                                                            Editovat
-                                                        </a>
-                                                        <a href="{plink showModal!, id: $bankExpense->getId()->toString()}"
-                                                           class="ajax inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-lg text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors">
-                                                            Detail
-                                                        </a>
-                                                        <a href="{plink Expense:form, duplicateId: $bankExpense->getId()->toString()}"
-                                                           class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors">
-                                                            Duplikovat
-                                                        </a>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        {/foreach}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        {/snippet}
-                    </div>
-                </div>
-            {/foreach}
-			{if $data === []}
-				<p class="px-6 py-4 text-sm text-gray-500">Výběru neodpovídají žádné platby.</p>
+	<div class="fin-main">
+		<section class="fin-card fin-chart" x-data="financeTrend($el.dataset.trend)" data-trend="{$trend->chart}">
+			<div class="fin-heading">
+				<h2>Vývoj výdajů <small>· {$trend->year}</small></h2>
+				<button class="fin-toggle" role="switch" :aria-checked="includeInvestments" @click="includeInvestments = !includeInvestments">
+					<i></i> Investice v grafu
+				</button>
+			</div>
+			{if $trend->hasData}
+				<div class="fin-chart-body">
+					<div class="fin-between flex-wrap">
+						<div>
+							<small>Měsíční průměr {$trend->year}</small>
+							<div class="flex flex-wrap items-center gap-2">
+								<strong class="fin-value" x-text="result"></strong>
+								<span class="fin-pill" x-text="change" x-show="change"></span>
+							</div>
+						</div>
+						<div class="fin-key">
+							<i class="fin-dot"></i>Bez investic
+							<span x-show="includeInvestments" class="fin-investments"><i class="fin-dot"></i>Investice</span>
+						</div>
+					</div>
+					<div class="fin-plot">
+						<canvas x-effect="draw($el, includeInvestments)" role="img" aria-label="Výdaje po měsících, měsíc lze vybrat také nad přehledem"></canvas>
+					</div>
+				</div>
+				<div class="fin-foot" aria-live="polite">
+					{if $trend->month === null}
+						<template x-for="item in extremes" :key="item.title">
+							<button class="fin-link text-left" @click="select(item.index)">
+								<small x-text="item.title"></small><b x-text="item.value"></b>
+							</button>
+						</template>
+						<small>Vyber měsíc v grafu</small>
+					{else}
+						<template x-for="item in selection" :key="item.title">
+							<div><small x-text="item.title"></small><b x-text="item.value"></b></div>
+						</template>
+						<button class="fin-link" @click="select(-1)">Celý rok</button>
+					{/if}
+				</div>
+			{else}
+				<p class="fin-empty">Za rok {$trend->year} zatím nejsou žádné výdaje.</p>
 			{/if}
-        </div>
-    {/snippetArea}
+		</section>
 
-    <div class="px-6 py-4 bg-gray-50 border-t border-gray-100">
-        <div class="flex items-center justify-between">
-            <span class="text-sm text-gray-500">Počet zobrazených položek</span>
-            <span class="text-sm font-semibold text-gray-900">{$selectedSummaryPrice->getCounter()}</span>
-        </div>
-    </div>
+		<section class="fin-card fin-ranking">
+			<div class="fin-heading">
+				<div>
+					<h2>Kategorie</h2>
+					<small>{$period} · <span x-show="!changes">{$payments}</span><span x-show="changes" x-cloak>proti roku {$trend->year - 1}</span></small>
+				</div>
+				<div class="fin-switch">
+					<button @click="changes = false; $refs.ranking.scrollTop = 0" :aria-pressed="!changes">Podíl</button>
+					<button @click="changes = true; $refs.ranking.scrollTop = 0" :aria-pressed="changes">Změna</button>
+				</div>
+			</div>
+			<div class="fin-categories" x-ref="ranking" :class="{ 'by-change': changes }">
+				{foreach $trend->categories as $row}
+					{var $id = $row->category?->getId() ?? 0}
+					{var $name = $row->category?->getEnumName()->format() ?? 'Bez hlavního tagu'}
+					{var $size = $trend->largestAmount > 0 ? abs($row->amount) / $trend->largestAmount * 100 : 0}
+					{var $delta = $trend->largestChange > 0 ? abs($row->change) / $trend->largestChange * 100 : 0}
+					<button class="fin-category" n:attr="disabled: !isset($available[$id])"
+						data-kind="{$row->category?->getEnumName()->value}" data-present="{$row->hasPayments ? 'true' : 'false'}"
+						style="--size: calc({round($size * 100)}% / 100); --delta: calc({round($delta * 100)}% / 100); --rank: {-round($delta * 100)}"
+						data-id="{$id}" @click="showCategory(Number($el.dataset.id))">
+						<span class="fin-icon">{renderSvg $row->icon->value, ['class' => 'size-4']}</span>
+						<span class="min-w-0">
+							<b>{$name}</b>
+							<span class="fin-track"><i></i></span>
+						</span>
+						<small x-show="!changes">{if $row->share !== null}{$row->share|number:1, ',', ' '} %{else}—{/if}</small>
+						<b x-show="!changes">{$row->amount|number:0, ',', ' '} Kč</b>
+						<small x-show="changes" x-cloak>
+							{if $row->relativeChange !== null}
+								{$row->relativeChange > 0 ? '+'}{$row->relativeChange|number:1, ',', ' '} %
+							{else}
+								{$row->amount != 0 ? 'Nové' : '—'}
+							{/if}
+						</small>
+						<b x-show="changes" x-cloak>{$row->change > 0 ? '+'}{$row->change|number:0, ',', ' '} Kč</b>
+						{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-3 -rotate-90 text-slate-500']}
+					</button>
+				{/foreach}
+				{if !$trend->categoryCount}
+					<p class="fin-empty" x-show="!changes || !$refs.ranking.querySelector('button')">V tomto období nejsou žádné platby.</p>
+				{/if}
+			</div>
+			<div class="fin-foot">
+				<small x-show="!changes">Počet kategorií · {$trend->categoryCount}</small>
+				<small x-show="changes">Rozdíl · {$trend->difference > 0 ? '+'}{$trend->difference|number:0, ',', ' '} Kč</small>
+				<button class="fin-link" @click="showPayments()">{$selectedOtherTag ? 'Vybrané platby' : 'Všechny platby'} ›</button>
+			</div>
+		</section>
+	</div>
+
+	<div class="fin-extras">
+		<section class="fin-card">
+			<div class="fin-heading"><h2>Bankovní účty</h2></div>
+			<div class="fin-accounts">
+				<div class="fin-donut" x-show="donut" :style="{ background: donut }" aria-hidden="true">
+					<b>{count($bankAccountSummaryPrices)}</b>
+				</div>
+				<div class="min-w-0 flex-1">
+					{var $colors = ['#3667ee', '#8861dd', '#15a686', '#dc8c25', '#d86488', '#0284c7']}
+					{foreach $bankAccountSummaryPrices as $id => $account}
+						{var $cost = -$account->getSummaryPrice()->getPrice()}
+						<button class="fin-account" data-color="{$colors[$iterator->counter0 % count($colors)]}" :style="{ '--tone': $el.dataset.color }"
+							data-spending="{$cost}" data-id="{$id}" @click="showPayments($el.dataset.id)">
+							<span><small><i class="fin-dot"></i>{$account->getBankAccount()->getFormattedName()}</small>
+								<b>{$cost|number:0, ',', ' '} Kč</b></span>
+							{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-3 -rotate-90 text-blue-600']}
+						</button>
+					{/foreach}
+					<p class="fin-empty" n:if="!$bankAccountSummaryPrices">Žádné účty</p>
+				</div>
+			</div>
+		</section>
+		<section class="fin-card" aria-label="Doplňkové tagy" x-data="{ allTags: false }">
+			<div class="fin-heading">
+				<h2>Doplňkové tagy</h2>
+				<button n:if="count($otherTagSummaries) > 3" class="fin-link" @click="allTags = !allTags" :aria-expanded="allTags"
+					x-text="allTags ? 'Méně' : 'Všechny ({count($otherTagSummaries)})'"></button>
+			</div>
+			<div class="fin-tags">
+				{foreach $otherTagSummaries as $tagSummary}
+					{var $isSelected = $selectedOtherTag?->getId() === $tagSummary->tag->getId()}
+					<a href="{plink setOtherTag!, selectedOtherTagId: ($isSelected ? null : $tagSummary->tag->getId())}"
+						aria-current="{$isSelected ? 'true' : 'false'}" class="ajax fin-line"
+						data-index="{$iterator->counter}" x-show="allTags || Number($el.dataset.index) <= 3 || $el.getAttribute('aria-current') === 'true'">
+						<span class="fin-icon">{renderSvg ($isSelected ? App\UI\Icon\SvgIcon::CHECK_CIRCLE : App\UI\Icon\SvgIcon::TAG)->value, ['class' => 'size-4']}</span>
+						<span class="min-w-0 flex-1">
+							<b>{$tagSummary->tag->getName()}</b>
+							<small class="block">Počet plateb · {$tagSummary->summaryPrice->getCounter()}</small>
+						</span>
+						<b>{(-$tagSummary->summaryPrice->getPrice())|number:0, ',', ' '} Kč</b>
+					</a>
+				{/foreach}
+				<p class="text-sm text-slate-500" n:if="$otherTagSummaries === []">V tomto období nejsou žádné doplňkové tagy.</p>
+				<small>Tagy filtrují jen seznam plateb. Platba může mít více tagů.</small>
+				{if $selectedOtherTag !== null}
+					<div class="fin-between">
+						<small>{$selectedOtherTag->getName()} · {$selectedSummaryPrice|summaryPriceFormat}</small>
+						<a href="{plink setOtherTag!, selectedOtherTagId: null}" class="ajax fin-link">Zrušit filtr</a>
+					</div>
+				{/if}
+			</div>
+		</section>
+		<section class="fin-card">
+			<div class="fin-heading">
+				<div><h2>Příjmy za období</h2><small>{$period}</small></div>
+				<a href="{plink WorkMonthlyIncome:default, selectedYear: $trend->year}" class="fin-link">Z práce ›</a>
+			</div>
+			{foreach ['Na osobní účet' => $totalIncomeSummaryPrice, 'Z práce' => $totalWorkIncome, 'Z dividend' => $totalDividendIncome] as $label => $price}
+				<div class="fin-line"><span>{$label}</span><b>{$price->getPrice()|number:0, ',', ' '} Kč</b></div>
+			{/foreach}
+		</section>
+	</div>
+
+	<section class="fin-card fin-ledger">
+		<div class="fin-heading">
+			<div>
+				<h2>Platby</h2>
+				<small>{$period}{if $selectedOtherTag} · {$selectedOtherTag->getName()}{/if}</small>
+			</div>
+			<div class="fin-search">
+				<input type="search" aria-label="Hledat v platbách" placeholder="Tag, kategorie, částka…" x-model.debounce.120ms="query">
+				<select aria-label="Bankovní účet" x-model="account">
+					<option value="">Všechny účty</option>
+					<option n:foreach="$bankAccountSummaryPrices as $id => $bank" value="{$id}">{$bank->getBankAccount()->getFormattedName()}</option>
+				</select>
+				<button class="fin-link" x-show="query || account" @click="query = account = ''">Vymazat</button>
+			</div>
+		</div>
+		<div class="fin-line bg-slate-50" aria-live="polite">
+			<small>Počet plateb · <span x-text="count">{$selectedSummaryPrice->getCounter()}</span></small>
+			<b x-text="total">{$selectedSummaryPrice|summaryPriceFormat}</b>
+		</div>
+		{foreach $data as $group}
+			{var $id = $group->getExpenseCategoryId()}
+			<div x-data="{ open: false, category: $el.dataset.categoryId }" data-filtered="{$selectedOtherTag !== null ? 'true' : 'false'}"
+				class="fin-group" data-category-id="{$id}" data-category-name="{$group->getCategoryName()}"
+				x-show="summaries[category]?.count" x-effect="open = !!(query || account || $el.dataset.filtered === 'true')">
+				<button @click="open = !open" :aria-expanded="open" class="fin-line">
+					<b>{$group->getCategoryName()}</b>
+					<small class="flex-1 text-left" x-text="summaries[category]?.count"></small>
+					<b x-text="summaries[category]?.total">{$group->getSummaryPrice()|summaryPriceFormat}</b>
+					{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4']}
+				</button>
+				<div x-show="open" x-cloak>
+					<table class="w-full text-left text-xs">
+						<thead class="bg-slate-50 text-slate-600">
+							<tr>
+								<th>Hlavní tag</th><th>Ostatní tagy</th><th>Zaúčtováno</th><th>Transakce</th>
+								<th>Typ</th><th class="text-right">Hodnota</th><th class="sr-only">Akce</th>
+							</tr>
+						</thead>
+						<tbody>
+							{foreach $group->getExpenses() as $payment}
+								{var $uuid = $payment->getId()->toString()}
+								<tr data-account="{$payment->getBankAccount()->getId()->toString()}" data-amount="{$payment->getAmount()}">
+									<td data-label="Hlavní tag">{$payment->getMainTag()?->getName() ?? '—'}</td>
+									<td data-label="Ostatní tagy">
+										{foreach $payment->getOtherTags() as $tag}
+											{if !$tag->isMainTag()}
+												<a href="{plink setOtherTag!, selectedOtherTagId: ($selectedOtherTag?->getId() === $tag->getId() ? null : $tag->getId())}" class="ajax fin-link">{$tag->getName()}</a>
+											{else}
+												{$tag->getName()}
+											{/if}
+										{/foreach}
+									</td>
+									<td data-label="Zaúčtováno">{$payment->getSettlementDate()|dateFormat}</td>
+									<td data-label="Transakce">{$payment->getTransactionDate()|dateFormat}</td>
+									<td data-label="Typ">{$payment->getExpenseType()->format()}</td>
+									<td data-label="Hodnota" class="text-right font-semibold whitespace-nowrap">{$payment->getExpensePrice()|expensePriceFormat}</td>
+									<td>
+										<div class="flex flex-wrap justify-end gap-3">
+											<a href="{plink showModal!, id: $uuid}" class="ajax fin-link">Detail</a>
+											<a href="{plink Expense:form, id: $uuid}" class="fin-link">Editovat</a>
+											<a href="{plink Expense:form, duplicateId: $uuid}" class="fin-link">Duplikovat</a>
+										</div>
+									</td>
+								</tr>
+							{/foreach}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		{/foreach}
+		<p class="fin-empty" x-show="!count" x-cloak>Výběru neodpovídají žádné platby.</p>
+	</section>
 </div>

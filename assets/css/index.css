@@ -2,6 +2,7 @@
 @import './alpine.css' layer(base);
 
 @import 'tailwindcss' source(none);
+@import './finance.css' layer(components);
 @source "../../src";
 @source "../";
 @plugin "@tailwindcss/forms";

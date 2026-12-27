@@ -16,7 +16,9 @@ use App\UI\Control\Chart\ChartControl;
 use App\UI\Control\Chart\ChartControlFactory;
 use App\UI\Control\Chart\ChartType;
 use App\UI\Control\Modal\FrontModalControlFactory;
+use App\Utils\Datetime\DatetimeConst;
 use Nette\Application\Attributes\Persistent;
+use Nette\Application\BadRequestException;
 
 /**
  * @property-read ExpenseOverviewTemplate $template
@@ -63,33 +65,15 @@ class ExpenseOverviewPresenter extends ExpensePresenter
 		);
 	}
 
-	public function startup(): void
-	{
-		parent::startup();
-		if ($this->isAjax()) {
-			$component = $this->getComponent('expanseOverviewCategoryControl');
-			$component->redrawDetailTables();
-		}
-	}
-
 	public function renderDefault(int $selectedYear = self::DEFAULT_YEAR, int|null $selectedMonth = null): void
 	{
+		if ($this->selectedMonth !== null && !isset(DatetimeConst::CZECH_MONTHS[$this->selectedMonth])) {
+			throw new BadRequestException('Invalid expense month');
+		}
+
 		$this->template->heading = 'Přehled výdajů';
 		$this->template->yearOptions = [2024, 2025, 2026, 2027];
-		$this->template->monthOptions = [
-			1 => 'Leden',
-			2 => 'Únor',
-			3 => 'Březen',
-			4 => 'Duben',
-			5 => 'Květen',
-			6 => 'Červen',
-			7 => 'Červenec',
-			8 => 'Srpen',
-			9 => 'Září',
-			10 => 'Říjen',
-			11 => 'Listopad',
-			12 => 'Prosinec',
-		];
+		$this->template->monthOptions = DatetimeConst::CZECH_MONTHS;
 
 		$this->template->selectedYear = $this->selectedYear;
 		$this->template->selectedMonth = $this->selectedMonth;

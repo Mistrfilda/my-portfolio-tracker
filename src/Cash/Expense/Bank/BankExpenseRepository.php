@@ -8,9 +8,11 @@ use App\Admin\AppAdmin;
 use App\Cash\Bank\Account\BankAccount;
 use App\Cash\Expense\Category\ExpenseCategory;
 use App\Cash\Expense\Category\ExpenseCategoryEnum;
+use App\Currency\CurrencyEnum;
 use App\Doctrine\BaseRepository;
 use App\Doctrine\LockModeEnum;
 use App\Doctrine\NoEntityFoundException;
+use App\Utils\TypeValidator;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\QueryBuilder;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
@@ -184,6 +186,37 @@ class BankExpenseRepository extends BaseRepository
 		$qb->orderBy('bankExpense.amount', 'ASC');
 		$qb->addOrderBy('bankExpense.id', 'ASC');
 		return $qb->getQuery()->getResult();
+	}
+
+	/** @return list<array{year: int, month: int, category: int, amount: float}> */
+	public function findOverviewTotals(int $year): array
+	{
+		// Avoid hydrating two years of payments and multiplying sums by additional tags.
+		$qb = $this->createQueryBuilderForCurrentAppAdmin();
+		$qb->select(
+			'YEAR(bankExpense.settlementDate) AS expenseYear',
+			'MONTH(bankExpense.settlementDate) AS expenseMonth',
+			'IDENTITY(mainTag.expenseCategory) AS categoryId',
+			'SUM(bankExpense.amount) AS amount',
+		);
+		$qb->andWhere('YEAR(bankExpense.settlementDate) IN (:years)');
+		$qb->setParameter('years', [$year - 1, $year]);
+		$qb->andWhere('bankExpense.currency = :currency');
+		$qb->setParameter('currency', CurrencyEnum::CZK);
+		$qb->groupBy('expenseYear', 'expenseMonth', 'categoryId');
+
+		$totals = [];
+		foreach ($qb->getQuery()->getArrayResult() as $result) {
+			$row = TypeValidator::validateArray($result);
+			$totals[] = [
+				'year' => TypeValidator::validateInt($row['expenseYear']),
+				'month' => TypeValidator::validateInt($row['expenseMonth']),
+				'category' => TypeValidator::validateNullableInt($row['categoryId']) ?? 0,
+				'amount' => TypeValidator::validateFloat($row['amount']),
+			];
+		}
+
+		return $totals;
 	}
 
 	/** @return array<BankExpense> */

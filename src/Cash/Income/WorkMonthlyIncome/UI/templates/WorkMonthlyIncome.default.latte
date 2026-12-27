@@ -1,284 +1,243 @@
 {templateType App\Cash\Income\WorkMonthlyIncome\UI\WorkMonthlyIncomeTemplate}
 {block #content}
-	{snippet pageSnippet}
-		<div class="space-y-6">
-			<section class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-900/5" aria-labelledby="current-month-heading">
-				<div class="border-b border-gray-100 px-4 py-5 sm:px-6">
-					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+	{var $czk = App\Currency\CurrencyEnum::CZK}
+	<div class="finance" x-data="incomePlan($el.dataset.plan)" data-plan="{$plan}">
+		<section class="fin-card fin-current">
+			<div class="grid content-center gap-3">
+				<div class="fin-between">
+					<div>
+						<h2><span class="sr-only">Aktuální měsíc · </span>{$currentMonthWorkIncome->getFormatedName()}</h2>
+						<small>Aktualizováno {$currentMonthWorkIncome->getUpdatedAt()->format('j. n. · H:i')}</small>
+					</div>
+					<button class="fin-button" @click="estimate(target); $refs.calculator.showModal()">
+						{renderSvg App\UI\Icon\SvgIcon::ADJUSTMENTS->value, ['class' => 'size-4']}
+						Kalkulačka
+					</button>
+				</div>
+				<div>
+					<span class="sr-only">Vyděláno</span>
+					<strong class="fin-hero" x-text="amount(earned)">{$currentMonthWorkIncome->getSummaryPrice()|summaryPriceFormat}</strong>
+					<div class="mt-1 flex flex-wrap gap-x-4 text-sm text-slate-500">
+						<span><span>Odpracováno</span> <b>{$currentMonthWorkIncome->getHours()|number:2, ',', ' '} h</b></span>
+						<span><span>Hodinová sazba</span> <b x-text="amount(plan.rate)">{$currentMonthWorkIncome->getHourlyRate()|currency:$czk}</b></span>
+					</div>
+				</div>
+				{if $activeGoal !== null && $activeGoalProgressPercentage !== null}
+					<div>
+						<div class="fin-between text-sm text-slate-600">
+							<span>Měsíční cíl <b x-text="amount(plan.goal)">{$activeGoal|currency:$czk}</b></span>
+							<span n:class="fin-pill, $activeGoalProgressPercentage >= 100 ? 'positive'">{$activeGoalProgressPercentage|number:1, ',', ' '} %</span>
+						</div>
+						<div class="fin-track segmented mt-2" role="progressbar" aria-label="Plnění aktivního cíle" aria-valuenow="{min(100, max(0, $activeGoalProgressPercentage))}">
+							<i style="width: calc({round(min(100, max(0, $activeGoalProgressPercentage)) * 10)}% / 10)"></i>
+						</div>
+					</div>
+				{else}
+					<small>Aktivní měsíční cíl není nastavený.</small>
+				{/if}
+			</div>
+			<div class="fin-target">
+				<div class="fin-between text-sm font-semibold text-blue-800">
+					<span class="inline-flex items-center gap-2">
+						{renderSvg App\UI\Icon\SvgIcon::CHECK_CIRCLE->value, ['class' => 'size-4']}
+						<span x-text="!plan.goal ? 'Další milník' : earned >= plan.goal ? 'Cíl splněn' : 'Do cíle zbývá'"></span>
+					</span>
+					<span x-text="plan.goal ? amount(Math.abs(plan.goal - earned)) + (earned > plan.goal ? ' navíc' : '') : target ? amount(target) : 'Splněno'"></span>
+				</div>
+				<div aria-live="polite">
+					<template x-if="target && plan.rate > 0">
 						<div>
-							<h2 id="current-month-heading" class="text-lg font-semibold text-gray-900">Aktuální měsíc</h2>
-							<p class="mt-1 text-sm text-gray-500">
-								Aktualizováno {$currentMonthWorkIncome->getUpdatedAt()|datetimeFormat}
+							<strong class="fin-value" x-text="days ? duration(remaining(target, days)) + ' denně' : duration(remaining(target)) + ' celkem'"></strong>
+							<p class="text-sm text-slate-600">
+								<span x-show="target !== plan.goal">K milníku <b x-text="amount(target)"></b> · </span>
+								<span x-text="days ? duration(remaining(target)) + ' za ' + daysText : 'Nezbývá žádný pracovní den.'"></span>
 							</p>
 						</div>
-						<div class="inline-flex w-fit items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700">
-							{renderSvg App\UI\Icon\SvgIcon::BRIEFCASE->value, ['class' => 'h-4 w-4']}
-							{$currentMonthWorkIncome->getFormatedName()}
-						</div>
-					</div>
+					</template>
+					<strong x-show="!target">Všechny milníky splněny</strong>
+					<span x-show="target && plan.rate <= 0">Pro výpočet hodin chybí kladná sazba.</span>
 				</div>
-
-				<div class="grid grid-cols-1 divide-y divide-gray-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-					<div class="px-4 py-5 sm:px-6">
-						<div class="flex items-center gap-2 text-sm font-medium text-gray-500">
-							{renderSvg App\UI\Icon\SvgIcon::INCOME_SIGN->value, ['class' => 'h-5 w-5 text-emerald-500']}
-							Vyděláno
-						</div>
-						<p class="mt-2 whitespace-nowrap text-2xl font-semibold tracking-tight text-gray-900 tabular-nums sm:text-3xl">
-							{$currentMonthWorkIncome->getSummaryPrice()|summaryPriceFormat}
-						</p>
-					</div>
-					<div class="px-4 py-5 sm:px-6">
-						<div class="flex items-center gap-2 text-sm font-medium text-gray-500">
-							{renderSvg App\UI\Icon\SvgIcon::CHART_BAR_SQUARE->value, ['class' => 'h-5 w-5 text-blue-500']}
-							Odpracováno
-						</div>
-						<p class="mt-2 text-2xl font-semibold tracking-tight text-gray-900 tabular-nums sm:text-3xl">
-							{$currentMonthWorkIncome->getHours()|number:1, ',', ' '} h
-						</p>
-					</div>
-					<div class="px-4 py-5 sm:px-6">
-						<div class="flex items-center gap-2 text-sm font-medium text-gray-500">
-							{renderSvg App\UI\Icon\SvgIcon::BANKNOTES->value, ['class' => 'h-5 w-5 text-violet-500']}
-							Hodinová sazba
-						</div>
-						<p class="mt-2 text-2xl font-semibold tracking-tight text-gray-900 tabular-nums sm:text-3xl">
-							{$currentMonthWorkIncome->getHourlyRate()|currency:App\Currency\CurrencyEnum::CZK}
-						</p>
-					</div>
-				</div>
-
-				<div class="grid gap-6 border-t border-gray-100 px-4 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)] sm:px-6">
+				{if $workingDays !== []}
 					<div>
-						{if $activeIncomeGoal !== null && $activeGoalProgressPercentage !== null && $activeGoalProgressBarPercentage !== null && $activeGoalDifference !== null}
-							<div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-								<div>
-									<p class="text-sm font-medium text-gray-600">Aktivní cíl</p>
-									<p class="mt-1 text-lg font-semibold text-gray-900">
-										{$activeIncomeGoal->getGoal()|currency:App\Currency\CurrencyEnum::CZK}
-									</p>
+						<div class="fin-between mb-1"><small>Pracovní dny</small><small>Kliknutím vynecháš den</small></div>
+						<div class="fin-days">
+							{foreach $workingDays as $index => $day}
+								<button data-day="{$index}" x-data="{ day: Number($el.dataset.day) }" @click="toggleDay(day)"
+									:aria-pressed="!excluded.includes(day)" :disabled="days === 1 && !excluded.includes(day)">
+									{renderSvg App\UI\Icon\SvgIcon::CHECK_CIRCLE->value, ['class' => 'size-3.5']}
+									{$day}
+								</button>
+							{/foreach}
+						</div>
+					</div>
+				{/if}
+			</div>
+		</section>
+
+		<div x-data="{ hoursView: false }" class="mt-4">
+			{snippet pageSnippet}
+				{var $czk = App\Currency\CurrencyEnum::CZK}
+				<div class="fin-main">
+					<section class="fin-card fin-chart" x-data="financeTrend($el.dataset.trend)" data-trend="{$history->chart}">
+						<div class="fin-heading">
+							<h2>Vývoj příjmů</h2>
+							<div class="flex items-center gap-2">
+								<div class="fin-switch">
+									<button @click="hoursView = false" :aria-pressed="!hoursView">Příjem</button>
+									<button @click="hoursView = true" :aria-pressed="hoursView">Hodiny</button>
 								</div>
-								<div class="sm:text-right">
-									<p class="text-2xl font-semibold text-blue-600 tabular-nums">{$activeGoalProgressPercentage|number:1, ',', ' '} %</p>
-									<p n:class="'mt-1 text-sm font-medium', $activeGoalDifference >= 0 ? 'text-emerald-600' : 'text-gray-500'">
-										{if $activeGoalDifference >= 0}
-											Nad cílem o {$activeGoalDifference|currency:App\Currency\CurrencyEnum::CZK}
-										{else}
-											Zbývá {$activeGoalDifference * -1|currency:App\Currency\CurrencyEnum::CZK}
-										{/if}
-									</p>
+								<select aria-label="Rok příjmů" @change="document.getElementById('income-year-' + $el.value).click()">
+									<option n:foreach="$yearOptions as $year" value="{$year}" n:attr="selected: $year === $selectedYear">{$year}</option>
+								</select>
+								<a n:foreach="$yearOptions as $year" class="ajax hidden" id="income-year-{$year}" n:href="setYear! selectedYear: $year">{$year}</a>
+							</div>
+						</div>
+						{if $workMonthlyIncomes !== []}
+							<div class="fin-chart-body">
+								<div class="fin-between flex-wrap">
+									<div>
+										<small><span x-text="hoursView ? 'Hodiny' : 'Příjem'"></span> za rok {$selectedYear}</small>
+										<div class="flex flex-wrap items-center gap-2">
+											<strong class="fin-value" x-text="result"></strong>
+											<span class="fin-pill" :class="change.startsWith('+') && 'positive'" x-text="change" x-show="change"></span>
+										</div>
+									</div>
+									<div class="fin-key"><i class="bg-blue-600"></i>{$selectedYear} <i class="dashed"></i>{$selectedYear - 1}</div>
+								</div>
+								<div class="fin-plot">
+									<canvas x-effect="draw($el, hoursView)" tabindex="0" role="img" aria-label="Roční srovnání, měsíc vyberte šipkami"
+										@keydown.left.prevent="select(index - 1)" @keydown.right.prevent="select(index + 1)"></canvas>
 								</div>
 							</div>
-							<div class="mt-4 h-3 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-label="Plnění aktivního cíle" aria-valuenow="{$activeGoalProgressBarPercentage}" aria-valuemin="0" aria-valuemax="100">
-								<div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-500" style="width: {$activeGoalProgressBarPercentage}%"></div>
+							<div class="fin-foot" aria-live="polite">
+								<template x-for="item in selection" :key="item.title">
+									<div><small x-text="item.title"></small><b x-text="item.value"></b></div>
+								</template>
 							</div>
 						{else}
-							<div class="rounded-xl bg-gray-50 p-4">
-								<div class="flex gap-3">
-									{renderSvg App\UI\Icon\SvgIcon::INFORMATION_CIRCLE->value, ['class' => 'mt-0.5 h-5 w-5 shrink-0 text-gray-400']}
-									<div>
-										<p class="text-sm font-semibold text-gray-900">Aktivní měsíční cíl není nastavený</p>
-										<p class="mt-1 text-sm text-gray-500">Aktuální příjem a orientační cíle zůstávají dostupné níže.</p>
-									</div>
-								</div>
-							</div>
+							<p class="fin-empty">Za rok {$selectedYear} zatím nejsou žádné příjmy.</p>
 						{/if}
-					</div>
+					</section>
 
-					<div class="grid grid-cols-2 gap-3 lg:grid-cols-1">
-						<div class="rounded-xl bg-amber-50 p-4">
-							<p class="text-xs font-medium uppercase tracking-wide text-amber-700">Pracovní dny do konce</p>
-							<p class="mt-1 text-2xl font-semibold text-amber-950 tabular-nums">{$workingDaysTillEndOfMonth}</p>
-							<p class="mt-1 text-xs text-amber-700">z {$daysTillEndOfMonth} kalendářních dnů</p>
+					<section class="fin-card fin-milestones">
+						<div class="fin-heading">
+							<div><h2>Nejbližší cíle</h2><small x-text="'Plán na ' + daysText"></small></div>
+							<button class="fin-link" @click="$refs.goals.open = true; $refs.goals.scrollIntoView()">Všechny ({count($goals)})</button>
 						</div>
-						<div class="rounded-xl bg-blue-50 p-4">
-							<p class="text-xs font-medium uppercase tracking-wide text-blue-700">Další orientační cíl</p>
-							{if $nextGoal !== null}
-								<p class="mt-1 text-lg font-semibold text-blue-950">{$nextGoal['amount']}</p>
-								<p class="mt-1 text-xs text-blue-700">zbývá {$nextGoal['remainingHours']} h</p>
-							{else}
-								<p class="mt-1 text-lg font-semibold text-emerald-700">Vše splněno</p>
-								<p class="mt-1 text-xs text-blue-700">Gratulace, všechny milníky jsou dosažené.</p>
-							{/if}
-						</div>
-					</div>
-				</div>
-			</section>
-
-			<section class="rounded-2xl bg-white shadow-sm ring-1 ring-gray-900/5" aria-labelledby="goals-heading">
-				<div class="border-b border-gray-100 px-4 py-5 sm:px-6">
-					<h2 id="goals-heading" class="text-lg font-semibold text-gray-900">Nejbližší cíle</h2>
-					<p class="mt-1 text-sm text-gray-500">Poslední splněný milník a tři následující cíle.</p>
-				</div>
-				<div class="hidden overflow-x-auto sm:block">
-					<table class="min-w-full divide-y divide-gray-100">
-						<thead class="bg-gray-50">
-							<tr>
-								<th scope="col" class="py-3.5 pl-4 pr-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 sm:pl-6">Cíl</th>
-								<th scope="col" class="px-3 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">Zbývá hodin</th>
-								<th scope="col" class="px-3 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">Na pracovní den</th>
-								<th scope="col" class="py-3.5 pl-3 pr-4 text-right text-xs font-semibold uppercase tracking-wide text-gray-500 sm:pr-6">Stav</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-gray-100 bg-white">
-							{foreach $visibleGoals as $goal}
-								<tr>
-									<td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-semibold text-gray-900 sm:pl-6">{$goal['amount']}</td>
-									<td class="whitespace-nowrap px-3 py-4 text-right text-sm text-gray-600 tabular-nums">
-										{$goal['remainingHours']} h
-									</td>
-									<td class="whitespace-nowrap px-3 py-4 text-right text-sm text-gray-600 tabular-nums">
-										{$goal['workDaysAverage'] === null ? '—' : $goal['workDaysAverage'] . ' h'}
-									</td>
-									<td class="whitespace-nowrap py-4 pl-3 pr-4 text-right sm:pr-6">
-										{if $goal['reached']}
-											<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-												{renderSvg App\UI\Icon\SvgIcon::CHECK_CIRCLE->value, ['class' => 'h-4 w-4']}
-												Splněno
-											</span>
-										{else}
-											<span class="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">Před vámi</span>
-										{/if}
-									</td>
-								</tr>
-							{/foreach}
-						</tbody>
-					</table>
-				</div>
-				<ul class="divide-y divide-gray-100 sm:hidden" role="list">
-					{foreach $visibleGoals as $goal}
-						<li class="p-4">
-							<div class="flex items-center justify-between gap-3">
-								<p class="font-semibold text-gray-900">{$goal['amount']}</p>
-								{if $goal['reached']}
-									<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-										{renderSvg App\UI\Icon\SvgIcon::CHECK_CIRCLE->value, ['class' => 'h-4 w-4']}
-										Splněno
-									</span>
+						<div class="fin-milestone fin-labels"><span>Milník</span><span>Zbývá</span><span>Na den</span></div>
+						{foreach $visibleGoals as $goal}
+							{var $done = $goal <= $currentMonthWorkIncome->getSummaryPrice()->getPrice()}
+							<button class="fin-milestone" data-goal="{$goal}" x-data="{ goal: Number($el.dataset.goal) }"
+								:class="{ 'is-goal': plan.goal === goal }" n:attr="disabled: $done"
+								@click="estimate(goal); $refs.calculator.showModal()">
+								<span class="flex flex-wrap items-center gap-1">
+									{if $done}
+										{renderSvg App\UI\Icon\SvgIcon::CHECK_CIRCLE->value, ['class' => 'size-4']}
+									{else}
+										<i class="size-3 rounded-full border-2 border-slate-300"></i>
+									{/if}
+									<b x-text="amount(goal)">{$goal|currency:$czk}</b>
+									<small x-show="plan.goal === goal || plan.next === goal" x-text="plan.goal === goal ? 'Cíl' : 'Další'"></small>
+								</span>
+								{if $done}
+									<span>Splněno</span><span>—</span>
 								{else}
-									<span class="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">Před vámi</span>
+									<span x-text="duration(remaining(goal))"></span><span x-text="duration(remaining(goal, days))"></span>
+									{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-3 -rotate-90 text-slate-500']}
 								{/if}
-							</div>
-							<dl class="mt-4 grid grid-cols-2 gap-3">
-								<div class="rounded-lg bg-gray-50 p-3">
-									<dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Zbývá hodin</dt>
-									<dd class="mt-1 font-semibold text-gray-900 tabular-nums">{$goal['remainingHours']} h</dd>
-								</div>
-								<div class="rounded-lg bg-gray-50 p-3">
-									<dt class="text-xs font-medium uppercase tracking-wide text-gray-500">Na pracovní den</dt>
-									<dd class="mt-1 font-semibold text-gray-900 tabular-nums">
-										{$goal['workDaysAverage'] === null ? '—' : $goal['workDaysAverage'] . ' h'}
-									</dd>
-								</div>
-							</dl>
-						</li>
-					{/foreach}
-				</ul>
-			</section>
-
-			<div class="grid gap-4 lg:grid-cols-2">
-				<details class="group min-w-0 rounded-2xl bg-white shadow-sm ring-1 ring-gray-900/5">
-					<summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-5 sm:px-6">
-						<div>
-							<h2 class="text-base font-semibold text-gray-900">Kompletní plán cílů</h2>
-							<p class="mt-1 text-sm text-gray-500">Požadované hodiny a tempo pro všechny částky.</p>
+							</button>
+						{/foreach}
+						<div class="fin-foot">
+							<small x-text="plan.goal ? 'Aktivní cíl · ' + amount(plan.goal) : 'Orientační milníky'"></small>
+							<button class="fin-link" @click="estimate(target); $refs.calculator.showModal()">Spočítat</button>
 						</div>
-						{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'h-5 w-5 shrink-0 text-gray-400 transition-transform group-open:rotate-180']}
+					</section>
+				</div>
+
+				<details class="fin-card mt-4">
+					<summary class="fin-heading">
+						<div><h2>Přehled za rok {$selectedYear}</h2><small>{$history->amount|currency:$czk} za {$history->hours|number:2, ',', ' '} h</small></div>
+						{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4']}
 					</summary>
-					<div class="overflow-x-auto border-t border-gray-100">
-						<table class="min-w-full divide-y divide-gray-100 text-sm">
-							<thead class="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
-								<tr>
-									<th class="py-3 pl-4 pr-3 text-left sm:pl-6">Částka</th>
-									<th class="px-3 py-3 text-right">Celkem h</th>
-									<th class="px-3 py-3 text-right">Zbývá h</th>
-									<th class="px-3 py-3 text-right">Ø / kalendářní den</th>
-									<th class="py-3 pl-3 pr-4 text-right sm:pr-6">Ø / pracovní den</th>
-								</tr>
-							</thead>
-							<tbody class="divide-y divide-gray-100">
-								{foreach $goals as $goal}
-									<tr>
-										<td class="whitespace-nowrap py-3 pl-4 pr-3 font-medium text-gray-900 sm:pl-6">{$goal['amount']}</td>
-										<td class="whitespace-nowrap px-3 py-3 text-right text-gray-600">{$goal['requiredHours']}</td>
-										<td class="whitespace-nowrap px-3 py-3 text-right text-gray-600">{$goal['remainingHours']}</td>
-										<td class="whitespace-nowrap px-3 py-3 text-right text-gray-600">{$goal['allDaysAverage'] === null ? '—' : $goal['allDaysAverage']}</td>
-										<td class="whitespace-nowrap py-3 pl-3 pr-4 text-right text-gray-600 sm:pr-6">{$goal['workDaysAverage'] === null ? '—' : $goal['workDaysAverage']}</td>
-									</tr>
-								{/foreach}
-							</tbody>
-						</table>
+					<div class="grid sm:grid-cols-2 sm:gap-x-5">
+						<div n:foreach="$workMonthlyIncomes as $row" class="fin-line">
+							<b>{$row->getFormatedName()}</b><small>{$row->getHours()|number:2, ',', ' '} h</small>
+							<b>{$row->getSummaryPrice()|summaryPriceFormat}</b>
+						</div>
 					</div>
 				</details>
-
-				<details class="group rounded-2xl bg-white shadow-sm ring-1 ring-gray-900/5">
-					<summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-5 sm:px-6">
-						<div>
-							<h2 class="text-base font-semibold text-gray-900">Kalkulačka příjmu</h2>
-							<p class="mt-1 text-sm text-gray-500">Výdělek pro všechny původní hodinové scénáře.</p>
-						</div>
-						{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'h-5 w-5 shrink-0 text-gray-400 transition-transform group-open:rotate-180']}
-					</summary>
-					<div class="grid grid-cols-2 gap-3 border-t border-gray-100 p-4 sm:grid-cols-3 sm:p-6">
-						{foreach $hours as $hour}
-							<div class="rounded-xl border border-gray-200 p-3">
-								<p class="text-lg font-semibold text-gray-900 tabular-nums">{$hour['hour']} h</p>
-								<p class="mt-1 text-sm font-medium text-blue-600">{$hour['amount']}</p>
-							</div>
-						{/foreach}
-					</div>
-				</details>
-			</div>
-
-			<section class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-900/5" aria-labelledby="year-overview-heading">
-				<div class="flex flex-col gap-4 border-b border-gray-100 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-					<div>
-						<h2 id="year-overview-heading" class="text-lg font-semibold text-gray-900">Přehled za rok {$selectedYear}</h2>
-						<p class="mt-1 text-sm text-gray-500">Měsíční výkon a celkový příjem.</p>
-					</div>
-					<div class="flex gap-2 overflow-x-auto pb-1" aria-label="Výběr roku">
-						{foreach $yearOptions as $yearOption}
-							<a
-								n:href="setYear! selectedYear: $yearOption"
-								n:class="'ajax inline-flex shrink-0 items-center justify-center rounded-full px-3.5 py-2 text-sm font-medium transition-colors',
-									$selectedYear === $yearOption
-										? 'bg-blue-600 text-white'
-										: 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900'"
-								aria-current="{$selectedYear === $yearOption ? 'true' : 'false'}"
-							>
-								{$yearOption}
-							</a>
-						{/foreach}
-					</div>
-				</div>
-				<div class="overflow-x-auto">
-					<table class="min-w-full divide-y divide-gray-100">
-						<thead class="bg-gray-50">
-							<tr>
-								<th scope="col" class="py-3.5 pl-4 pr-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 sm:pl-6">Měsíc</th>
-								<th scope="col" class="px-3 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">Hodiny</th>
-								<th scope="col" class="py-3.5 pl-3 pr-4 text-right text-xs font-semibold uppercase tracking-wide text-gray-500 sm:pr-6">Příjem</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-gray-100 bg-white">
-							{foreach $workMonthlyIncomes as $workMonthlyIncome}
-								<tr>
-									<td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900 sm:pl-6">{$workMonthlyIncome->getFormatedName()}</td>
-									<td class="whitespace-nowrap px-3 py-4 text-right text-sm text-gray-500 tabular-nums">{$workMonthlyIncome->getHours()} h</td>
-									<td class="whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-semibold text-gray-900 tabular-nums sm:pr-6">{$workMonthlyIncome->getSummaryPrice()|summaryPriceFormat}</td>
-								</tr>
-							{/foreach}
-						</tbody>
-						<tfoot class="bg-gray-50">
-							<tr>
-								<th scope="row" class="py-4 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-6">Celkem</th>
-								<td class="whitespace-nowrap px-3 py-4 text-right text-sm font-semibold text-gray-900 tabular-nums">{$totalSummaryPrice->getCounter()} h</td>
-								<td class="whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-bold text-blue-600 tabular-nums sm:pr-6">{$totalSummaryPrice|summaryPriceFormat}</td>
-							</tr>
-						</tfoot>
-					</table>
-				</div>
-			</section>
+			{/snippet}
 		</div>
-	{/snippet}
+		<details class="fin-card mt-4" x-ref="goals">
+			<summary class="fin-heading">
+				<h2>Kompletní plán cílů</h2>
+				{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4']}
+			</summary>
+			<div class="overflow-x-auto">
+				<table class="w-full text-right text-sm whitespace-nowrap">
+					<thead class="bg-slate-50 text-xs text-slate-600">
+						<tr><th>Částka</th><th>Celkem</th><th>Zbývá</th><th>Ø / kalendářní den</th><th>Ø / pracovní den</th></tr>
+					</thead>
+					<tbody>
+						<tr n:foreach="$goals as $goal" data-goal="{$goal}" x-data="{ goal: Number($el.dataset.goal) }">
+							<td><button class="fin-link" @click="estimate(goal); $refs.calculator.showModal()" x-text="amount(goal)">{$goal|currency:$czk, 0}</button></td>
+							<td x-text="duration(plan.rate ? goal / plan.rate : null)"></td>
+							<td x-text="duration(remaining(goal))"></td>
+							<td x-text="duration(remaining(goal, plan.calendarDays))"></td>
+							<td x-text="duration(remaining(goal, days))"></td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</details>
+		<details class="fin-card mt-4">
+			<summary class="fin-heading">
+				<h2>Kalkulačka příjmu</h2>
+				{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4']}
+			</summary>
+			<div class="grid grid-cols-2 gap-3 p-4 pt-0 sm:grid-cols-3 lg:grid-cols-6">
+				<button n:foreach="$hours as $hour" class="fin-button flex-col" data-hours="{$hour}" x-data="{ hours: Number($el.dataset.hours) }"
+					@click="daily = false; minutes = hours * 60; $refs.calculator.showModal()">
+					{$hour} h <b x-text="amount(hours * plan.rate)"></b>
+				</button>
+			</div>
+		</details>
+
+		<dialog x-ref="calculator" class="fin-card fin-calculator" aria-labelledby="calc-heading" @click.self="$el.close()">
+			<div class="grid gap-5 p-5">
+				<div class="fin-between">
+					<h2 id="calc-heading">Kalkulačka příjmu</h2>
+					<button class="fin-button" aria-label="Zavřít" @click="$refs.calculator.close()">
+						{renderSvg App\UI\Icon\SvgIcon::X->value, ['class' => 'size-4']}
+					</button>
+				</div>
+				<div class="fin-between flex-wrap">
+					<div class="fin-switch">
+						<button @click="setDaily(true)" :aria-pressed="daily" :disabled="!days">Na den</button>
+						<button @click="setDaily(false)" :aria-pressed="!daily">Za měsíc</button>
+					</div>
+					<button class="fin-link" x-show="target" @click="estimate(target)" x-text="target === plan.goal ? 'Dorovnat cíl' : 'Další milník'"></button>
+				</div>
+				<small class="text-center" x-text="daily ? 'Denní plán na ' + daysText : 'Celkový počet hodin za měsíc'"></small>
+				<div class="fin-between">
+					<button class="fin-button" aria-label="Ubrat čas" @click="minutes = Math.max(0, minutes - (daily ? 15 : 60))">−</button>
+					<strong class="fin-value" x-text="duration(minutes / 60)"></strong>
+					<button class="fin-button" aria-label="Přidat čas" @click="minutes = Math.min(limit, minutes + (daily ? 15 : 60))">+</button>
+				</div>
+				<input type="range" min="0" :max="limit" x-model.number="minutes" :aria-valuetext="duration(minutes / 60)" aria-label="Plánovaný čas" class="w-full accent-blue-600">
+				<div class="fin-target" aria-live="polite">
+					<small>Odhad za {$currentMonthWorkIncome->getFormatedName()}</small>
+					<strong class="fin-hero" x-text="amount(projectedHours * plan.rate)"></strong>
+					<div class="fin-between text-sm">
+						<span x-text="duration(projectedHours) + ' celkem'"></span>
+						<span x-show="plan.goal" x-text="'Cíl ' + amount(plan.goal)"></span>
+					</div>
+					<div class="fin-track" x-show="plan.goal"><i :style="{ width: Math.min(100, projectedHours * plan.rate / plan.goal * 100) + '%' }"></i></div>
+					<span class="fin-pill justify-self-start" x-show="plan.goal" :class="{ positive: projectedHours * plan.rate >= plan.goal }"
+						x-text="amount(Math.abs(projectedHours * plan.rate - plan.goal)) + (projectedHours * plan.rate >= plan.goal ? ' nad cílem' : ' do cíle')"></span>
+					<small x-show="projectedHours < plan.hours">Odhad je nižší než už odpracovaný čas.</small>
+				</div>
+			</div>
+		</dialog>
+	</div>
 {/block}

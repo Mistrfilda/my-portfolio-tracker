@@ -4,9 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Cash\Income\WorkMonthlyIncome\UI;
 
-use App\Asset\Price\SummaryPrice;
 use App\Cash\Income\WorkMonthlyIncome\WorkMonthlyIncome;
-use App\Goal\PortfolioGoal;
 use App\UI\Base\BaseAdminPresenterTemplate;
 
 class WorkMonthlyIncomeTemplate extends BaseAdminPresenterTemplate
@@ -17,62 +15,29 @@ class WorkMonthlyIncomeTemplate extends BaseAdminPresenterTemplate
 	/** @var array<WorkMonthlyIncome> */
 	public array $workMonthlyIncomes;
 
-	/** @var array<int, int> */
+	/** @var list<int> */
 	public array $yearOptions;
 
 	public int $selectedYear;
 
-	public SummaryPrice $totalSummaryPrice;
+	public WorkIncomeHistory $history;
 
-	public int $daysTillEndOfMonth;
+	public string $plan;
 
-	public int $workingDaysTillEndOfMonth;
+	/** @var list<string> */
+	public array $workingDays;
 
-	/**
-	 * @var array<int, array{
-	 *     amount: string,
-	 *     requiredHours: float,
-	 *     remainingHours: float,
-	 *     workDaysAverage: float|null,
-	 *     allDaysAverage: float|null,
-	 *     reached: bool
-	 * }>
-	 */
+	/** @var list<float|int> */
 	public array $goals;
 
-	/**
-	 * @var array<int, array{
-	 *     amount: string,
-	 *     requiredHours: float,
-	 *     remainingHours: float,
-	 *     workDaysAverage: float|null,
-	 *     allDaysAverage: float|null,
-	 *     reached: bool
-	 * }>
-	 */
+	/** @var list<float|int> */
 	public array $visibleGoals;
 
-	/**
-	 * @var array{
-	 *     amount: string,
-	 *     requiredHours: float,
-	 *     remainingHours: float,
-	 *     workDaysAverage: float|null,
-	 *     allDaysAverage: float|null,
-	 *     reached: bool
-	 * }|null
-	 */
-	public array|null $nextGoal;
-
-	/** @var array<int, array{amount: string, hour: int}> $hours */
+	/** @var list<int> */
 	public array $hours;
 
-	public PortfolioGoal|null $activeIncomeGoal;
+	public float|null $activeGoal;
 
 	public float|null $activeGoalProgressPercentage;
-
-	public float|null $activeGoalProgressBarPercentage;
-
-	public float|null $activeGoalDifference;
 
 }
