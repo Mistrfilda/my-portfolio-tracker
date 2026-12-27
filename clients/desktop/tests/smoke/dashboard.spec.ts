@@ -23,6 +23,8 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 			],
 		});
 		const page = await application.firstWindow();
+		// macOS can constrain the native window to the runner's display.
+		await page.setViewportSize({ width: 1280, height: 820 });
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
 		await expect(
@@ -107,15 +109,32 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 		});
 		const stocks = page.getByRole('link', { name: /^Akcie .*82,5\s%/ });
 		await expect(stocks).toHaveAttribute('href', '/stocks');
-		const chartWidth = () => graph.evaluate((canvas) => canvas.clientWidth);
-		const splitWidth = await chartWidth();
-		await page.getByRole('button', { name: 'Skrýt Složení portfolia' }).click();
-		await expect(stocks).toBeHidden();
-		await expect.poll(chartWidth).toBeGreaterThan(splitWidth);
-		await page
-			.getByRole('button', { name: 'Zobrazit Složení portfolia' })
-			.click();
-		await expect.poll(chartWidth).toBe(splitWidth);
+		const chartWidth = async () => {
+			const available = await graph.evaluate(
+				(canvas) => canvas.parentElement!.clientWidth,
+			);
+			expect(available).toBeGreaterThan(0);
+			await expect
+				.poll(() => graph.evaluate((canvas) => canvas.clientWidth))
+				.toBe(available);
+			return available;
+		};
+		const checkAllocationToggle = async (layout: 'split' | 'stacked') => {
+			const width = await chartWidth();
+			await page
+				.getByRole('button', { name: 'Skrýt Složení portfolia' })
+				.click();
+			await expect(stocks).toBeHidden();
+			const collapsedWidth = await chartWidth();
+			if (layout === 'split') expect(collapsedWidth).toBeGreaterThan(width);
+			else expect(collapsedWidth).toBe(width);
+			await page
+				.getByRole('button', { name: 'Zobrazit Složení portfolia' })
+				.click();
+			await expect(stocks).toBeVisible();
+			expect(await chartWidth()).toBe(width);
+		};
+		await checkAllocationToggle('split');
 		const detail = page.getByRole('button', { name: 'Detail cílů' });
 		await expect(detail).toHaveAttribute('aria-expanded', 'false');
 		await detail.click();
@@ -222,9 +241,7 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 		await page.getByRole('button', { name: 'Obnovit', exact: true }).click();
 		await expect(page.getByRole('alert')).toHaveCount(0);
 
-		await application.evaluate(({ BrowserWindow }) => {
-			BrowserWindow.getAllWindows()[0]!.setSize(920, 640);
-		});
+		await page.setViewportSize({ width: 920, height: 640 });
 		// clientWidth excludes classic scrollbars, whose presence depends on macOS settings.
 		await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(920);
 		expect(
@@ -248,14 +265,7 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 			scale: 'css',
 		});
 		await graph.scrollIntoViewIfNeeded();
-		await expect
-			.poll(() =>
-				graph.evaluate((canvas) => {
-					const width = canvas.parentElement!.clientWidth;
-					return canvas.clientWidth === width && width > 0;
-				}),
-			)
-			.toBe(true);
+		await checkAllocationToggle('stacked');
 		await performance.scrollIntoViewIfNeeded();
 		await expect(page.getByRole('button', { name: /Říj 2026/ })).toBeVisible();
 		await expect(page.getByRole('button', { name: /Pro 2025/ })).toBeHidden();
