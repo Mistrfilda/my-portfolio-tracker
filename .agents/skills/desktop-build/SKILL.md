@@ -15,7 +15,7 @@ Read [desktop setup](../../../doc/desktop.md) for commands and current distribut
 - `electron.vite.config.ts` builds main, preload, and renderer into `out/`. `vite.renderer.config.ts` also supports the browser preview and injects separate development/production CSPs.
 - `npm run dev` uses `electron-vite dev --watch`: renderer HMR, preload rebuild/reload, and main rebuild/restart. Reuse the existing development process on port 5173. Stop it before `npm ci`, a production build, or packaging; they replace dependencies or share its output directory.
 - `electron-builder.yml` packages the compiled client into `artifacts/`. Keep its file selection restricted to client output and required client dependencies.
-- The root build-desktop.sh installs locked dependencies, checks, builds, and creates the local application/ZIP. Native smoke testing is separate because it requires a graphical macOS session. The build never invokes Docker, registry publishing, or Kubernetes deployment.
+- The root `./build-desktop.sh` installs locked dependencies, checks, builds, packages, installs and opens `/Applications/My Portfolio.app`. Use `--build-only` for packaging checks so the installed app stays untouched. Native smoke testing is separate because it requires a graphical macOS session. The build never invokes Docker, registry publishing, or Kubernetes deployment.
 - `.github/workflows/desktop-check.yaml` runs the client checks on macOS. Backend CI excludes client-only changes; OpenAPI changes also trigger desktop checks.
 
 ## Local native execution

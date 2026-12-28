@@ -52,7 +52,8 @@ class PortfolioGoalRepository extends BaseRepository
 	 */
 	public function findActive(ImmutableDateTime $now, AppAdmin|null $appAdmin = null): array
 	{
-		$qb = $this->createActiveQueryBuilder($now);
+		$qb = $this->createDueQueryBuilder($now);
+		$qb->andWhere('portfolioGoal.active = true');
 		$this->addAppAdminToQueryBuilder(
 			$qb,
 			'portfolioGoal',
@@ -62,10 +63,13 @@ class PortfolioGoalRepository extends BaseRepository
 	}
 
 	/** @return array<PortfolioGoal> */
-	public function findActiveForProcessing(ImmutableDateTime $now, UuidInterface|null $appAdminId = null): array
+	public function findForProcessing(ImmutableDateTime $now, UuidInterface|null $appAdminId = null): array
 	{
 		// Scheduled jobs derive the owner from each persisted goal.
-		$qb = $this->createActiveQueryBuilder($now);
+		$qb = $this->createDueQueryBuilder($now);
+		// Expired active goals still need their final update and any recurring successor.
+		$qb->andWhere('(portfolioGoal.active = true OR portfolioGoal.endDate >= :today)');
+		$qb->setParameter('today', $now->setTime(0, 0));
 		if ($appAdminId !== null) {
 			$qb->andWhere('portfolioGoal.appAdmin = :owner');
 			$qb->setParameter('owner', $appAdminId->toString());
@@ -74,16 +78,12 @@ class PortfolioGoalRepository extends BaseRepository
 		return $qb->getQuery()->getResult();
 	}
 
-	private function createActiveQueryBuilder(ImmutableDateTime $now): QueryBuilder
+	private function createDueQueryBuilder(ImmutableDateTime $now): QueryBuilder
 	{
 		$qb = $this->doctrineRepository->createQueryBuilder('portfolioGoal');
-		$qb->andWhere(
-			$qb->expr()->lt('portfolioGoal.startDate', ':now'),
-			$qb->expr()->eq('portfolioGoal.active', ':active'),
-		);
-
-		$qb->setParameter('now', $now);
-		$qb->setParameter('active', true);
+		// Dates are inclusive, including goals previously stored with a start time of 00:00:01.
+		$qb->andWhere('portfolioGoal.startDate <= :endOfToday');
+		$qb->setParameter('endOfToday', $now->setTime(23, 59, 59));
 		$qb->orderBy('portfolioGoal.startDate', 'ASC');
 		return $qb;
 	}

@@ -44,10 +44,7 @@ final readonly class PortfolioGoalResults
 
 	public static function isClosed(PortfolioGoal $goal): bool
 	{
-		// New goals are inactive too. Older completed goals may predate daily statistics.
-		return !$goal->isActive() && (
-			$goal->getStatistics() !== [] || $goal->getValueAtStart() !== 0.0 || $goal->getValueAtEnd() !== 0.0
-		);
+		return !$goal->isActive() && !$goal->isPlanned();
 	}
 
 }

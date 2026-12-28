@@ -15,10 +15,12 @@ use App\Goal\Resolver\PortfolioGoalResolver;
 use App\Notification\NotificationChannelEnum;
 use App\Notification\NotificationFacade;
 use App\Notification\NotificationTypeEnum;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
@@ -29,11 +31,11 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 
 	private PortfolioGoalUpdateFacade $portfolioGoalUpdateFacade;
 
-	private PortfolioGoalRepository $portfolioGoalRepository;
+	private PortfolioGoalRepository&MockObject $portfolioGoalRepository;
 
-	private EntityManagerInterface $entityManager;
+	private EntityManagerInterface&MockObject $entityManager;
 
-	private DatetimeFactory $datetimeFactory;
+	private DatetimeFactory&MockObject $datetimeFactory;
 
 	private PortfolioGoalFacade $portfolioGoalFacade;
 
@@ -64,10 +66,40 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 		);
 	}
 
+	public function testConcurrentStartDoesNotOverwriteTheFirstStartingValue(): void
+	{
+		$now = new ImmutableDateTime('2027-01-01');
+		$goal = new PortfolioGoal(
+			$this->legacyOwner,
+			$now,
+			new ImmutableDateTime('2027-12-31'),
+			PortfolioGoalTypeEnum::TOTAL_INVESTED_AMOUNT,
+			1000,
+			null,
+			$now,
+		);
+		$this->datetimeFactory->method('createNow')->willReturn($now);
+		$this->portfolioGoalRepository->method('findForProcessing')->willReturn([$goal]);
+		$this->entityManager->method('wrapInTransaction')->willReturnCallback(
+			static fn (callable $run): mixed => $run(),
+		);
+		$this->entityManager->expects(self::once())->method('refresh')
+			->with($goal, LockMode::PESSIMISTIC_WRITE)
+			->willReturnCallback(static function () use ($goal, $now): void {
+				$goal->start(50, 50, $now);
+			});
+
+		$this->portfolioGoalUpdateFacade->updateAllActive();
+
+		self::assertSame(50.0, $goal->getValueAtStart());
+		self::assertSame(['2027-01-01' => 50.0], $goal->getStatistics());
+	}
+
 	public function testUpdateGoalSuccessfullyUpdatesGoal(): void
 	{
 		$portfolioGoalId = Uuid::uuid4();
 		$portfolioGoal = $this->createMock(PortfolioGoal::class);
+		$portfolioGoal->method('isActive')->willReturn(true);
 		$now = new ImmutableDateTime();
 
 		$this->portfolioGoalRepository
@@ -102,6 +134,7 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 	{
 		$portfolioGoalId = Uuid::uuid4();
 		$portfolioGoal = $this->createMock(PortfolioGoal::class);
+		$portfolioGoal->method('isActive')->willReturn(true);
 		$now = new ImmutableDateTime();
 
 		$resolver = $this->createMock(PortfolioGoalResolver::class);
@@ -190,6 +223,7 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 
 		$newPortfolioGoalId = Uuid::uuid4();
 		$newPortfolioGoal = $this->createMock(PortfolioGoal::class);
+		$newPortfolioGoal->method('isActive')->willReturn(true);
 		$newPortfolioGoal->method('getId')->willReturn($newPortfolioGoalId);
 		$newPortfolioGoal->method('getEndDate')->willReturn(new ImmutableDateTime('+1 month'));
 
@@ -244,6 +278,7 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 
 		$newPortfolioGoalId = Uuid::uuid4();
 		$newPortfolioGoal = $this->createMock(PortfolioGoal::class);
+		$newPortfolioGoal->method('isActive')->willReturn(true);
 		$newPortfolioGoal->method('getId')->willReturn($newPortfolioGoalId);
 		$newPortfolioGoal->method('getEndDate')->willReturn(new ImmutableDateTime('+1 week'));
 

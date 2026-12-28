@@ -88,12 +88,16 @@ From the repository root:
 ./build-desktop.sh
 ```
 
-The script installs the lockfile with `npm ci`, checks lint/formatting/types/unit tests, compiles all three Electron layers, and packages the result. It does not need PHP, a database, Docker, API access, or an OAuth client. Native smoke testing is a separate command because it needs a graphical macOS session.
+Use the same command for the first installation and subsequent updates. It builds the app, installs it at `/Applications/My Portfolio.app` and opens it. Pin this copy to the Dock. Save any edits first, as the script asks My Portfolio to quit during the update.
+
+The script runs `npm ci`, checks lint/formatting/types/unit tests, compiles all three Electron layers, and packages the result. It quits a copy running from `artifacts/mac-arm64/` before packaging overwrites that directory. The installed copy keeps running until the new bundle has been copied and its identifier and signature verified. The script restores the previous installation if moving the new bundle into place or asking macOS to open it fails. It needs write access to `/Applications` and leaves the user profile alone. macOS may ask for Keychain access again after an ad-hoc signed update.
+
+Use `./build-desktop.sh --build-only` to skip quitting, installing and opening the app. Quit any copy running from the build output first. Building does not need PHP, a database, Docker, API access, or an OAuth client. Native smoke testing is a separate command because it needs a graphical macOS session.
 
 Outputs are ignored by Git:
 
 - `clients/desktop/out/` — compiled main, preload, and renderer.
-- `clients/desktop/artifacts/mac-arm64/My Portfolio.app` — application to open locally.
+- `clients/desktop/artifacts/mac-arm64/My Portfolio.app` — packaged application used for installation.
 - `clients/desktop/artifacts/*.zip` — archive containing the application.
 
 This is a local build with an ad-hoc signature, without an Apple Developer ID certificate or notarization. Hardened runtime is disabled for this development package. It is not a public distribution release; macOS can restrict applications downloaded from other machines. Developer ID signing, notarization, and an update feed will be added when distribution is needed. The build uses no Developer ID credentials and does not publish artifacts.
@@ -117,7 +121,9 @@ The smoke tests check rendering, navigation, the restricted preload bridge, Node
 
 Native tests need a graphical macOS session. Use the PhpStorm execution route described above when working through Codex on this machine. Browser preview cannot verify native IPC or Electron's process isolation.
 
-The dependency update on 2026-10-31 uses Node 26, Electron 45.0.0, electron-vite 6, Vite 8, and Vitest 5. Renderer minification uses Vite's Oxc minifier, and preload remains a single CommonJS bundle. TypeScript stays on 6.0.3 because typescript-eslint does not yet support TypeScript 7. All selected releases meet the five-day release-age policy. `npm --prefix clients/desktop audit` reports 26 moderate transitive findings from [minimatch](https://github.com/advisories/GHSA-g3hv-75wg-m249), with no high or critical findings. Its patched major release is still inside the release-age window, and parent packages also need compatible updates; no forced overrides were added. Rerun the audit when reviewing dependency updates.
+Renderer minification uses Vite's Oxc minifier, and preload remains a single CommonJS bundle. TypeScript stays on 6.0.3 because typescript-eslint 8.77 requires TypeScript below 6.1.
+
+The desktop manifest scopes security overrides to `app-builder-lib@26.18.1` for `minimatch`, `semver` and `tar`. The same override selects `node-gyp` 13.2 or newer in the 13.x line because 12.x uses the stream API removed in `tar` 8. When updating electron-builder, review whether these overrides are still needed, run `npm --prefix clients/desktop audit` and verify packaging with `./build-desktop.sh --build-only`.
 
 Electron and renderer libraries are listed under `devDependencies` for packaging, but their binary/bundled code still ships in the application. An audit with `--omit=dev` therefore does not assess the desktop runtime.
 

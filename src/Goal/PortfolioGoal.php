@@ -74,7 +74,7 @@ class PortfolioGoal implements Entity
 	{
 		$this->id = Uuid::uuid4();
 		$this->appAdmin = $appAdmin;
-		$this->startDate = $startDate->setTime(0, 0, 1);
+		$this->startDate = $startDate->setTime(0, 0);
 		$this->endDate = $endDate->setTime(23, 59, 59);
 		$this->type = $type;
 		$this->goal = $goal;
@@ -102,7 +102,7 @@ class PortfolioGoal implements Entity
 		ImmutableDateTime $now,
 	): void
 	{
-		$this->startDate = $startDate->setTime(0, 0, 1);
+		$this->startDate = $startDate->setTime(0, 0);
 		$this->endDate = $endDate->setTime(23, 59, 59);
 		$this->goal = $goal;
 		$this->repeatable = $repeatable;
@@ -187,7 +187,7 @@ class PortfolioGoal implements Entity
 
 	public function getStartDate(): ImmutableDateTime
 	{
-		return $this->startDate->setTime(0, 0, 1);
+		return $this->startDate->setTime(0, 0);
 	}
 
 	public function getEndDate(): ImmutableDateTime
@@ -218,6 +218,18 @@ class PortfolioGoal implements Entity
 	public function isActive(): bool
 	{
 		return $this->active;
+	}
+
+	public function isPlanned(): bool
+	{
+		// Older completed goals may predate daily statistics.
+		return !$this->active && $this->statistics === [] && $this->valueAtStart === 0.0 && $this->valueAtEnd === 0.0;
+	}
+
+	public function canStartAutomatically(ImmutableDateTime $now): bool
+	{
+		$today = $now->setTime(0, 0);
+		return $this->isPlanned() && $this->getStartDate() <= $today && $this->getEndDate() >= $today;
 	}
 
 	public function getGoal(): float

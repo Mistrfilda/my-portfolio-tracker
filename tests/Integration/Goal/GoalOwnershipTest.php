@@ -54,7 +54,7 @@ class GoalOwnershipTest extends IntegrationTestCase
 		$this->fixture = new PositionOwnershipFixture($this->em);
 		$this->now = new ImmutableDateTime('2026-06-15');
 		$clock = $this->createStub(DatetimeFactory::class);
-		$clock->method('createNow')->willReturn($this->now);
+		$clock->method('createNow')->willReturnCallback(fn (): ImmutableDateTime => $this->now);
 		$this->replaceService(DatetimeFactory::class, $clock);
 		$notifications = $this->createStub(NotificationFacade::class);
 		$notifications->method('createForRecipient')->willReturnCallback(function (AppAdmin $owner): void {
@@ -170,6 +170,89 @@ class GoalOwnershipTest extends IntegrationTestCase
 				$this->getService(PortfolioGoalTotalInvestedAmountResolver::class)->resolve($goal),
 			);
 		}
+	}
+
+	public function testAnnualGoalStartsAtMidnightAndKeepsItsInitialValueOnLaterUpdates(): void
+	{
+		$owner = $this->fixture->admins[0];
+		$this->goals[0]->end(0, $this->now);
+		$this->now = new ImmutableDateTime('2026-12-31 23:59:59');
+		$goal = new PortfolioGoal(
+			$owner,
+			new ImmutableDateTime('2027-01-01'),
+			new ImmutableDateTime('2027-12-31'),
+			PortfolioGoalTypeEnum::TOTAL_INCOME,
+			1000,
+			null,
+			$this->now,
+		);
+		$income = new WorkMonthlyIncome($owner, 2027, 1, 2, 100, $this->now);
+		$this->em->persist($goal);
+		$this->em->persist($income);
+		$this->em->flush();
+
+		$updates = $this->getService(PortfolioGoalUpdateFacade::class);
+		$updates->updateAllActive($owner->getId());
+		self::assertFalse($goal->isActive());
+		self::assertSame([], $goal->getStatistics());
+
+		$this->now = new ImmutableDateTime('2027-01-01 00:00:00');
+		$repository = $this->getService(PortfolioGoalRepository::class);
+		self::assertSame([], $repository->findActive($this->now, $owner));
+		$updates->updateAllActive($owner->getId());
+		self::assertSame([$goal], $repository->findActive($this->now, $owner));
+		self::assertSame(200.0, $goal->getValueAtStart());
+		self::assertSame(200.0, $goal->getCurrentValue());
+		self::assertSame(['2027-01-01' => 200.0], $goal->getStatistics());
+		self::assertSame(0.0, $goal->getCompletionPercentage());
+		self::assertSame([], $this->recipients);
+
+		$this->now = new ImmutableDateTime('2027-01-02 00:30:00');
+		$income->update(4, $this->now);
+		$this->em->flush();
+		$updates->updateAllActive($owner->getId());
+		self::assertSame(200.0, $goal->getValueAtStart());
+		self::assertSame(400.0, $goal->getCurrentValue());
+		self::assertSame(25.0, $goal->getCompletionPercentage());
+		self::assertSame([$owner], $this->recipients);
+
+		$this->currentAdmin->setApiAppAdmin($owner);
+		$updates->startGoal($goal->getId());
+		self::assertSame(200.0, $goal->getValueAtStart());
+	}
+
+	public function testOnlyDuePlannedGoalsStartForTheRequestedOwners(): void
+	{
+		[$owner, $other] = $this->fixture->admins;
+		$due = $this->goal($owner);
+		$otherDue = $this->goal($other);
+		$closed = $this->goal($owner);
+		$closed->end(0, $this->now);
+		$expired = $this->goal($owner, PortfolioGoalRepeatableEnum::WEEKLY);
+		$this->em->flush();
+
+		// Simulate a goal saved with the previous one-second offset.
+		$this->em->getConnection()->update(
+			'portfolio_goal',
+			['start_date' => '2026-06-15 00:00:01'],
+			['id' => $otherDue->getId()->toString()],
+		);
+
+		$updates = $this->getService(PortfolioGoalUpdateFacade::class);
+		$updates->updateAllActive($owner->getId());
+		self::assertTrue($due->isActive());
+		self::assertSame(100.0, $due->getValueAtStart());
+		self::assertTrue($otherDue->isPlanned());
+		self::assertFalse($closed->isActive());
+		self::assertSame(0.0, $closed->getValueAtEnd());
+		self::assertFalse($expired->isActive());
+		self::assertSame([], $expired->getStatistics());
+
+		$updates->updateAllActive();
+		$this->em->refresh($otherDue);
+		self::assertTrue($otherDue->isActive());
+		self::assertSame('2026-06-15 00:00:00', $otherDue->getStartDate()->format('Y-m-d H:i:s'));
+		self::assertSame(200.0, $otherDue->getValueAtStart());
 	}
 
 	#[TestWith([PortfolioGoalRepeatableEnum::MONTHLY])]

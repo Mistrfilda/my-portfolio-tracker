@@ -47,7 +47,7 @@ npm --prefix clients/desktop ci
 npm --prefix clients/desktop run dev
 ```
 
-Run `./build-desktop.sh` to build the [Apple Silicon app and ZIP](doc/desktop.md#one-command-build) in `clients/desktop/artifacts/`.
+Run `./build-desktop.sh` to [build, install and open My Portfolio](doc/desktop.md#one-command-build) in `/Applications`. Use `./build-desktop.sh --build-only` to create just the Apple Silicon app and ZIP in `clients/desktop/artifacts/`.
 
 ### Desktop dashboard API
 

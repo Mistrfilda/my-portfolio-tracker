@@ -8,6 +8,7 @@ use App\Goal\Resolver\PortfolioGoalResolver;
 use App\Notification\NotificationChannelEnum;
 use App\Notification\NotificationFacade;
 use App\Notification\NotificationTypeEnum;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Ramsey\Uuid\UuidInterface;
@@ -31,10 +32,8 @@ class PortfolioGoalUpdateFacade
 
 	public function updateAllActive(UuidInterface|null $appAdminId = null): void
 	{
-		foreach ($this->portfolioGoalRepository->findActiveForProcessing(
-			$this->datetimeFactory->createNow(),
-			$appAdminId,
-		) as $portfolioGoal) {
+		$now = $this->datetimeFactory->createNow();
+		foreach ($this->portfolioGoalRepository->findForProcessing($now, $appAdminId) as $portfolioGoal) {
 			$this->updateLoadedGoal($portfolioGoal);
 		}
 	}
@@ -46,6 +45,14 @@ class PortfolioGoalUpdateFacade
 
 	private function updateLoadedGoal(PortfolioGoal $portfolioGoal): void
 	{
+		if (!$portfolioGoal->isActive()) {
+			if ($portfolioGoal->isPlanned()) {
+				$this->startLoadedGoal($portfolioGoal, automatic: true);
+			}
+
+			return;
+		}
+
 		foreach ($this->resolvers as $resolver) {
 			if ($resolver->canResolveType($portfolioGoal)) {
 				$value = $resolver->resolve($portfolioGoal);
@@ -61,7 +68,7 @@ class PortfolioGoalUpdateFacade
 		}
 
 		$now = $this->datetimeFactory->createNow();
-		if ($portfolioGoal->getEndDate() < $now && $portfolioGoal->isActive()) {
+		if ($portfolioGoal->getEndDate() < $now->setTime(0, 0)) {
 			$portfolioGoal->endWithCurrentValue($now);
 			$this->entityManager->flush();
 
@@ -82,19 +89,27 @@ class PortfolioGoalUpdateFacade
 
 	public function startGoal(UuidInterface $id): void
 	{
-		$portfolioGoal = $this->portfolioGoalRepository->getById($id);
-		foreach ($this->resolvers as $resolver) {
-			if ($resolver->canResolveType($portfolioGoal)) {
-				$value = $resolver->resolve($portfolioGoal);
-				$portfolioGoal->start(
-					$value,
-					$value,
-					$this->datetimeFactory->createNow(),
-				);
-			}
-		}
+		$this->startLoadedGoal($this->portfolioGoalRepository->getById($id), automatic: false);
+	}
 
-		$this->entityManager->flush();
+	private function startLoadedGoal(PortfolioGoal $portfolioGoal, bool $automatic): void
+	{
+		$this->entityManager->wrapInTransaction(function () use ($portfolioGoal, $automatic): void {
+			// A scheduled update and an owner-specific job can both pick up the same goal.
+			$this->entityManager->refresh($portfolioGoal, LockMode::PESSIMISTIC_WRITE);
+			$now = $this->datetimeFactory->createNow();
+			if ($portfolioGoal->isActive() || ($automatic && !$portfolioGoal->canStartAutomatically($now))) {
+				return;
+			}
+
+			foreach ($this->resolvers as $resolver) {
+				if ($resolver->canResolveType($portfolioGoal)) {
+					$value = $resolver->resolve($portfolioGoal);
+					$portfolioGoal->start($value, $value, $now);
+					return;
+				}
+			}
+		});
 	}
 
 	public function endGoal(UuidInterface $id): void

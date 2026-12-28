@@ -110,7 +110,7 @@ class PortfolioGoalGridFactory
 			[new DatagridActionParameter('id', 'id')],
 			SvgIcon::EYE,
 			TailwindColorConstant::GREEN,
-		);
+		)->setConditionCallback(static fn (PortfolioGoal $goal): bool => !$goal->isActive());
 
 		$grid->addAction(
 			'end',

@@ -173,7 +173,13 @@
 										</div>
 									</dl>
 									<p n:if="!$goal->getStatistics()" class="mt-4 text-sm text-gray-500">
-										{if $started}Pro tento cíl zatím nejsou uložené denní hodnoty.{else}Plnění se začne sledovat po zahájení cíle.{/if}
+										{if $started}
+											Pro tento cíl zatím nejsou uložené denní hodnoty.
+										{elseif $goal->getEndDate() < $now}
+											Období cíle skončilo bez zahájení.
+										{else}
+											Cíl se spustí automaticky při prvním přepočtu v zadaném období. Tehdy se uloží i výchozí hodnota.
+										{/if}
 									</p>
 								</div>
 							{/foreach}
