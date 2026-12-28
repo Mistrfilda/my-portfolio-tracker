@@ -4,7 +4,7 @@ My Portfolio Tracker is a self-hosted app for managing investments, researching 
 
 ## Portfolio performance and dividends
 
-- **Track stocks, crypto and Portu** in one portfolio. Record stock trades by broker, review open and closed positions and update Portu balances. Background jobs download market prices and exchange rates.
+- **Track stocks, crypto and managed investments** in one place. Record stock trades by broker, review open and closed positions and update managed portfolio balances. Background jobs download market prices and exchange rates.
 - **Measure performance** by separating deposits from investment returns. Compare time-weighted returns across months or years and see how much each holding contributed.
 - **Forecast dividend income** by company and month. Check payment dates, distinguish announced dividends from estimates and compare scenarios after tax.
 
@@ -16,7 +16,7 @@ My Portfolio Tracker is a self-hosted app for managing investments, researching 
 
 ## Personal finances and long-term goals
 
-- **Review spending** by importing CSV or PDF statements from Komerční banka and breaking down expenses by category and tag.
+- **Review spending** by importing bank statements in supported CSV or PDF formats and breaking down expenses by category and tag.
 - **Track work income** from hours logged in Harvest. Combine time entries with GitLab issues to prepare standup notes and export work reports as PDFs.
 - **Estimate Czech taxes and insurance contributions** as a self-employed investor. Review work income, stock sales and dividends, then compare projected payments with advances already paid.
 - **Set recurring goals** for how much you invest, earn or collect in dividends after tax. Get [macOS notifications](doc/desktop.md#macos-notifications) when you reach milestones.
@@ -52,7 +52,7 @@ Sign in at [http://127.0.0.1:8080](http://127.0.0.1:8080). MariaDB listens on `1
 
 ## macOS app
 
-The [macOS client](doc/desktop.md#recording-portfolio-changes) lets you record stock trades, update Portu balances and edit watchlists and dividend forecasts. Use the web app to import bank statements, run tax calculations and create investment plans.
+The [macOS client](doc/desktop.md#recording-portfolio-changes) lets you record stock trades, update managed portfolio balances and edit watchlists and dividend forecasts. Use the web app to import bank statements, run tax calculations and create investment plans.
 
 The Electron client connects to the server configured in `clients/desktop/src/main/auth/connection.json`. You can run it without starting the local web app.
 
