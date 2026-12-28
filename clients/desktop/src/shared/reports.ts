@@ -50,6 +50,7 @@ export const REPORT_CHANNELS = {
 	workReport: 'reports:work-report',
 	taxes: 'reports:taxes',
 	statistics: 'reports:statistics',
+	systemOverview: 'reports:system-overview',
 	periodReports: 'reports:period-reports',
 	periodReport: 'reports:period-report',
 	aiAnalyses: 'reports:ai-analyses',
@@ -69,6 +70,30 @@ export const REPORT_CHANNELS = {
 
 export type ExchangeRatesMode = 'closing' | 'historical';
 export type DividendBasis = 'exDate' | 'paymentDate';
+
+export interface SystemOverview {
+	generatedAt: string;
+	priceTotal: number;
+	priceCount: number;
+	dividendTotal: number;
+	dividendCount: number | null;
+	valuationTotal: number;
+	valuationCount: number | null;
+	analystTargetCount: number | null;
+	twelveDataUpdatedAt: string | null;
+	pseUpdatedAt: string | null;
+	puppeteerUpdatedAt: string | null;
+	dividendsUpdatedAt: string | null;
+	valuationsUpdatedAt: string | null;
+	cnbCurrencyCount: number | null;
+	ecbCurrencyCount: number | null;
+	cryptoPriceCount: number | null;
+	industryCount: number | null;
+	monitoringEnabledAt: string | null;
+	expenseTagsProcessedAt: string | null;
+	phpDeployVersion: string;
+	nginxDeployVersion: string;
+}
 
 export interface ClosedAmounts {
 	cost: number;
@@ -162,6 +187,7 @@ export interface ReportsBridge {
 	workReport: (id: string) => Promise<DashboardResult<WorkReportDetail>>;
 	taxes: (year: number) => Promise<DashboardResult<TaxOverview>>;
 	statistics: () => Promise<DashboardResult<PortfolioStatistics>>;
+	systemOverview: () => Promise<DashboardResult<SystemOverview>>;
 	periodReports: (page: number) => Promise<DashboardResult<PeriodReportPage>>;
 	periodReport: (id: string) => Promise<DashboardResult<PeriodReport>>;
 	aiAnalyses: (

@@ -8,6 +8,9 @@ use App\System\UI\Control\SystemValueControl;
 use App\System\UI\Control\SystemValueControlFactory;
 use App\UI\Base\BaseAdminPresenter;
 
+/**
+ * @property-read SystemValuePresenterTemplate $template
+ */
 class SystemValuePresenter extends BaseAdminPresenter
 {
 

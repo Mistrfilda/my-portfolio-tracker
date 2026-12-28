@@ -5,9 +5,36 @@ import type {
 	DividendBasis,
 	ExchangeRatesMode,
 	DividendRecord,
+	SystemOverview,
 } from '../../src/shared/reports';
 
 const generatedAt = '2026-10-25T12:00:00+01:00';
+
+export function systemOverviewFixture(): SystemOverview {
+	return {
+		generatedAt,
+		priceTotal: 32,
+		priceCount: 32,
+		dividendTotal: 24,
+		dividendCount: 22,
+		valuationTotal: 31,
+		valuationCount: 31,
+		analystTargetCount: null,
+		twelveDataUpdatedAt: '2026-10-23T22:35:03+02:00',
+		pseUpdatedAt: '2026-10-23T22:28:14+02:00',
+		puppeteerUpdatedAt: '2026-10-23T22:45:03+02:00',
+		dividendsUpdatedAt: '2026-10-25T06:06:00+01:00',
+		valuationsUpdatedAt: null,
+		cnbCurrencyCount: 10,
+		ecbCurrencyCount: 0,
+		cryptoPriceCount: 4,
+		industryCount: 21,
+		monitoringEnabledAt: '2026-09-24T16:02:24+02:00',
+		expenseTagsProcessedAt: '2026-10-02T00:00:32+02:00',
+		phpDeployVersion: '1.426',
+		nginxDeployVersion: '1.414',
+	};
+}
 
 export function salesFixture(
 	year: number | null = null,

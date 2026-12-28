@@ -232,6 +232,7 @@ services:
 	- App\Api\RouterFactory
 	- App\Api\ApiAuthenticationMiddlewareFactory(apiKeys: @apiKeyMiddleware)
 	- App\Api\Controller\PingController
+	- App\System\Api\SystemOverviewController
 	- App\Api\Controller\MeController
 	- App\Api\Controller\FinanceController
 	- App\Api\Controller\PortfolioInsightsController

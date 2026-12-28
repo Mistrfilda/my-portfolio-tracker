@@ -16,7 +16,7 @@ export function ReportLayout({
 	view: DashboardSection<{ generatedAt: string }> | undefined;
 	loading: boolean;
 	refresh: () => void;
-	controls: ReactNode;
+	controls?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
@@ -27,9 +27,11 @@ export function ReportLayout({
 				loading={loading}
 				refresh={refresh}
 			/>
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				{controls}
-			</div>
+			{controls && (
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					{controls}
+				</div>
+			)}
 			{loading && (
 				<p
 					role="status"

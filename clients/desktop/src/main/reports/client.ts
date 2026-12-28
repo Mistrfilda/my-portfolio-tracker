@@ -46,6 +46,7 @@ import type {
 	ClosedPortfolio,
 	DividendCalendar,
 	ReportsBridge,
+	SystemOverview,
 } from '../../shared/reports';
 import { ApiClient } from '../api/client';
 import type { SessionService } from '../auth/session-service';
@@ -70,6 +71,7 @@ import { parseInvestmentPlans, parseInvestmentPlan } from './plans';
 import {
 	parseCalendar,
 	parseClosed,
+	parseSystemOverview,
 	reportPage,
 	reportYear,
 } from './contracts';
@@ -113,6 +115,7 @@ export class ReportsClient extends ApiClient {
 		const portu: Reads<PortuPortfolio> = new Map();
 		const goals: Reads<GoalOverview> = new Map();
 		const statistics: Reads<PortfolioStatistics> = new Map();
+		const systemOverview: Reads<SystemOverview> = new Map();
 		const periodReports: Reads<PeriodReportPage> = new Map();
 		const periodReport: Reads<PeriodReport> = new Map();
 		const aiAnalyses: Reads<AnalysisPage> = new Map();
@@ -232,6 +235,12 @@ export class ReportsClient extends ApiClient {
 				const path = 'portfolio/statistics';
 				return read(statistics, path, (token) =>
 					this.get(path, token, parseStatistics, 4 * 1024 * 1024),
+				);
+			},
+			systemOverview: () => {
+				const path = 'system/overview';
+				return read(systemOverview, path, (token) =>
+					this.get(path, token, parseSystemOverview),
 				);
 			},
 			aiAnalyses: (page, type) => {

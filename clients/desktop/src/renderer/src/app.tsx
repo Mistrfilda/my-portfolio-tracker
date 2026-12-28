@@ -88,6 +88,10 @@ export function App() {
 								element={<ReportPage kind="statistics" />}
 							/>
 							<Route
+								path="system-value"
+								element={<ReportPage kind="systemOverview" />}
+							/>
+							<Route
 								path="ai-analyses"
 								element={<ReportPage kind="analyses" />}
 							/>

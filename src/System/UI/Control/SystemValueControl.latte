@@ -1,70 +1,112 @@
-<div x-data="{
-            open: true,
-            toggle() {
-                this.open = !this.open
-            }
-        }"
->
-    <div class="pb-5 border-b border-gray-200 py-6">
-        <div class="flex justify-between">
-            <div>
-                <h2 class="text-2xl leading-6 font-medium text-gray-900">
-                    <button x-on:click="toggle()">
-                        Systémové informace
-                    </button>
-                </h2>
-            </div>
-            <div>
-                <button x-on:click="toggle()" type="button"
-                        class="hover:bg-gray-50 flex items-center w-full text-left rounded-md p-2 gap-x-3 text-sm leading-6 font-semibold text-gray-700"
-                        aria-controls="sub-menu-1" aria-expanded="false">
-                    <svg
-                            :class="open ? 'rotate-90' : ''"
-                            class="text-gray-400 h-5 w-5 shrink-0"
-                            viewBox="0 0 20 20"
-                            fill="currentColor"
-                            aria-hidden="true"
-                    >
-                        <path fill-rule="evenodd"
-                              d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-                              clip-rule="evenodd"/>
-                    </svg>
-                </button>
-            </div>
-        </div>
-    </div>
-    <div
-            x-show="open"
-            x-cloak="open"
-            x-transition:enter="transition-opacity ease-linear duration-300"
-            x-transition:enter-start="opacity-0"
-            x-transition:enter-end="opacity-100"
-            x-transition:leave="transition-opacity ease-linear duration-300"
-            x-transition:leave-start="opacity-100"
-            x-transition:leave-end="opacity-0"
-    >
+{templateType App\System\UI\Control\SystemValueControlTemplate}
 
-        <div class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-2">
-            {foreach $values as $label => $value}
-                {if $iterator->counter0 % 5 === 0}
-                    <div class="bg-white overflow-hidden shadow-sm rounded-lg divide-y divide-gray-200">
-                    <ul role="list" class="divide-y divide-gray-100 m-4">
-                {/if}
-                <li class="py-1">
-                    <div class="mt-2 flex justify-between">
-                            <span class="text-sm font-medium text-gray-500">
-                                {$label}
-                            </span>
-                        <span class="font-medium text-gray-900">
-                                {$value}
-                            </span>
-                    </div>
-                </li>
-                {if $iterator->counter % 5 === 0 || $iterator->last}
-                    </ul>
-                    </div>
-                {/if}
-            {/foreach}
-        </div>
-    </div>
+<div class="grid grid-cols-1 gap-5 md:grid-cols-2 text-sm text-gray-600 tabular-nums">
+	<section class="flex flex-col rounded-xl bg-white px-4 xl:px-6 pb-2 shadow-sm">
+		<h2 class="flex items-center gap-3 border-b border-gray-200 py-4 text-base font-semibold text-gray-900">
+			<span class="grid size-8 place-items-center rounded-lg bg-blue-50 text-blue-700">
+				{renderSvg App\UI\Icon\SvgIcon::PRESENTATION_CHART_UP->value, ['class' => 'size-5']}
+			</span>
+			Aktuálnost akcií
+		</h2>
+		<dl class="grid flex-1 auto-rows-fr divide-y divide-gray-100">
+			{include coverage, 'Ceny akcií', $overview->priceCount, $overview->priceTotal}
+			{include coverage, 'Dividendy', $overview->dividendCount, $overview->dividendTotal}
+			{include coverage, 'Valuace', $overview->valuationCount, $overview->valuationTotal}
+			{include coverage, 'Cíle analytiků', $overview->analystTargetCount, $overview->valuationTotal}
+		</dl>
+	</section>
+	<section class="rounded-xl bg-white px-4 xl:px-6 pb-2 shadow-sm">
+		<h2 class="flex items-center gap-3 border-b border-gray-200 py-4 text-base font-semibold text-gray-900">
+			<span class="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+				{renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN_TRAY->value, ['class' => 'size-5']}
+			</span>
+			Poslední aktualizace
+		</h2>
+		<dl class="divide-y divide-gray-100">
+			{include timestamp, 'Ceny z Twelve Data', $overview->twelveDataUpdatedAt}
+			{include timestamp, 'Ceny z PSE', $overview->pseUpdatedAt}
+			{include timestamp, 'Ceny přes Puppeteer', $overview->puppeteerUpdatedAt}
+			{include timestamp, 'Dividendy', $overview->dividendsUpdatedAt}
+			{include timestamp, 'Valuace', $overview->valuationsUpdatedAt}
+		</dl>
+	</section>
+	<section class="flex flex-col rounded-xl bg-white px-4 xl:px-6 pb-2 shadow-sm">
+		<h2 class="flex items-center gap-3 border-b border-gray-200 py-4 text-base font-semibold text-gray-900">
+			<span class="grid size-8 place-items-center rounded-lg bg-violet-50 text-violet-700">
+				{renderSvg App\UI\Icon\SvgIcon::CIRCLE_STACK->value, ['class' => 'size-5']}
+			</span>
+			Další data
+		</h2>
+		<dl class="grid flex-1 auto-rows-fr divide-y divide-gray-100">
+			{include quantity, 'Kurzy ČNB', $overview->cnbCurrencyCount, 'měna', 'měny', 'měn'}
+			{include quantity, 'Kurzy ECB', $overview->ecbCurrencyCount, 'měna', 'měny', 'měn'}
+			{include quantity, 'Kryptoměny', $overview->cryptoPriceCount, 'cena', 'ceny', 'cen'}
+			{include quantity, 'Klasifikace akcií', $overview->industryCount, 'odvětví', 'odvětví', 'odvětví'}
+		</dl>
+	</section>
+	<section class="rounded-xl bg-white px-4 xl:px-6 pb-2 shadow-sm">
+		<h2 class="flex items-center gap-3 border-b border-gray-200 py-4 text-base font-semibold text-gray-900">
+			<span class="grid size-8 place-items-center rounded-lg bg-gray-100 text-gray-600">
+				{renderSvg App\UI\Icon\SvgIcon::ADJUSTMENTS->value, ['class' => 'size-5']}
+			</span>
+			Systém
+		</h2>
+		<dl class="divide-y divide-gray-100">
+			{include timestamp, 'Monitoring akcií od', $overview->monitoringEnabledAt}
+			{include timestamp, 'Zpracování výdajových tagů', $overview->expenseTagsProcessedAt}
+			{include version, 'PHP', $overview->phpDeployVersion}
+			{include version, 'NGINX', $overview->nginxDeployVersion}
+		</dl>
+	</section>
 </div>
+
+{define coverage, string $label, int|null $count, int $total}
+	<div class="flex items-center justify-between gap-3 py-2.5">
+		<dt>{$label}</dt>
+		<dd class="flex items-center gap-2 whitespace-nowrap">
+			{if $count !== null && $count === $total && $total > 0}
+				{renderSvg App\UI\Icon\SvgIcon::CHECK_CIRCLE->value, ['class' => 'size-4.5 text-emerald-600']}
+			{elseif $count !== null && $count !== $total}
+				{renderSvg App\UI\Icon\SvgIcon::EXCLAMATION->value, ['class' => 'size-4.5 text-amber-600']}
+			{/if}
+			<span><strong class="font-semibold text-gray-900">{$count ?? '—'}</strong> z {$total}</span>
+		</dd>
+	</div>
+{/define}
+
+{define timestamp, string $label, DateTimeImmutable|null $value}
+	<div class="@container flex items-center justify-between gap-3 py-2.5">
+		<dt>{$label}</dt>
+		<dd class="shrink-0 text-right">
+			{if $value !== null}
+				<time datetime="{$value|datetimeFormat:'c'}" class="flex flex-col gap-x-3 @sm:flex-row">
+					<span>{$value|dateFormat}</span>
+					<span class="font-medium text-gray-900">{$value|datetimeFormat:'H:i:s'}</span>
+				</time>
+			{else}
+				—
+			{/if}
+		</dd>
+	</div>
+{/define}
+
+{define quantity, string $label, int|null $count, string $one, string $few, string $many}
+	<div class="flex items-center justify-between gap-3 py-2.5">
+		<dt>{$label}</dt>
+		<dd>
+			{if $count !== null}
+				<strong class="font-semibold text-gray-900">{$count}</strong>
+				{$count === 1 ? $one : ($count >= 2 && $count <= 4 ? $few : $many)}
+			{else}
+				—
+			{/if}
+		</dd>
+	</div>
+{/define}
+
+{define version, string $name, string $value}
+	<div class="flex items-center justify-between gap-3 py-2.5">
+		<dt>Verze nasazení {$name}</dt>
+		<dd><code class="rounded-md bg-gray-100 px-2 py-1 text-[13px] font-semibold text-gray-700">{$value}</code></dd>
+	</div>
+{/define}

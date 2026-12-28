@@ -343,6 +343,7 @@ if (hasInstanceLock)
 			[REPORT_CHANNELS.fundamentals]: reports.fundamentals,
 			[REPORT_CHANNELS.orderOptions]: reports.orderOptions,
 			[REPORT_CHANNELS.statistics]: reports.statistics,
+			[REPORT_CHANNELS.systemOverview]: reports.systemOverview,
 			[REPORT_CHANNELS.crypto]: reports.crypto,
 			[REPORT_CHANNELS.portu]: reports.portu,
 			[REPORT_CHANNELS.valuations]: reports.valuations,

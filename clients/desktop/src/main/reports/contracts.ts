@@ -5,6 +5,7 @@ import type {
 	DividendCalendar,
 	ExchangeRatesMode,
 	StockSale,
+	SystemOverview,
 } from '../../shared/reports';
 import {
 	currency,
@@ -50,6 +51,33 @@ export function reportYear(value: unknown): number {
 
 function count(value: unknown) {
 	return integer(value, 0, Number.MAX_SAFE_INTEGER);
+}
+
+export function parseSystemOverview(input: unknown): SystemOverview {
+	const data = object(input);
+	return {
+		generatedAt: timestamp(data.generatedAt),
+		priceTotal: count(data.priceTotal),
+		priceCount: count(data.priceCount),
+		dividendTotal: count(data.dividendTotal),
+		dividendCount: nullable(data.dividendCount, count),
+		valuationTotal: count(data.valuationTotal),
+		valuationCount: nullable(data.valuationCount, count),
+		analystTargetCount: nullable(data.analystTargetCount, count),
+		twelveDataUpdatedAt: nullable(data.twelveDataUpdatedAt, timestamp),
+		pseUpdatedAt: nullable(data.pseUpdatedAt, timestamp),
+		puppeteerUpdatedAt: nullable(data.puppeteerUpdatedAt, timestamp),
+		dividendsUpdatedAt: nullable(data.dividendsUpdatedAt, timestamp),
+		valuationsUpdatedAt: nullable(data.valuationsUpdatedAt, timestamp),
+		cnbCurrencyCount: nullable(data.cnbCurrencyCount, count),
+		ecbCurrencyCount: nullable(data.ecbCurrencyCount, count),
+		cryptoPriceCount: nullable(data.cryptoPriceCount, count),
+		industryCount: nullable(data.industryCount, count),
+		monitoringEnabledAt: nullable(data.monitoringEnabledAt, timestamp),
+		expenseTagsProcessedAt: nullable(data.expenseTagsProcessedAt, timestamp),
+		phpDeployVersion: string(data.phpDeployVersion),
+		nginxDeployVersion: string(data.nginxDeployVersion),
+	};
 }
 
 function amounts(value: unknown): ClosedAmounts {

@@ -34,6 +34,7 @@ use App\Stock\Dividend\Api\DividendCalendarController;
 use App\Stock\Dividend\Api\StockDividendController;
 use App\Stock\Position\Api\ClosedPortfolioController;
 use App\Stock\Position\Api\StockPortfolioController;
+use App\System\Api\SystemOverviewController;
 use Psr\Container\ContainerInterface;
 use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
@@ -78,6 +79,7 @@ class RouterFactory
 			));
 
 		$portfolioGroup = $slimApp->group('/api/v1', function (RouteCollectorProxy $v1): void {
+			$v1->get('/system/overview', SystemOverviewController::class . ':overview');
 			$v1->get('/notifications', NotificationController::class . ':list');
 			$v1->get('/dashboard/summary', DashboardSummaryController::class . ':summary');
 			$v1->get('/dashboard/history', DashboardHistoryController::class . ':history');

@@ -75,6 +75,10 @@ const desktop: DesktopBridge = {
 			ipcRenderer.invoke(REPORT_CHANNELS.statistics) as ReturnType<
 				ReportsBridge['statistics']
 			>,
+		systemOverview: () =>
+			ipcRenderer.invoke(REPORT_CHANNELS.systemOverview) as ReturnType<
+				ReportsBridge['systemOverview']
+			>,
 		periodReports: (page) =>
 			ipcRenderer.invoke(REPORT_CHANNELS.periodReports, page) as ReturnType<
 				ReportsBridge['periodReports']

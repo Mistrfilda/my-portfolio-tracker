@@ -8,7 +8,11 @@ import {
 	type ElectronApplication,
 } from '@playwright/test';
 import { dashboardFixture } from '../fixtures/dashboard';
-import { salesFixture, calendarFixture } from '../fixtures/reports';
+import {
+	salesFixture,
+	calendarFixture,
+	systemOverviewFixture,
+} from '../fixtures/reports';
 import type {
 	DividendBasis,
 	ExchangeRatesMode,
@@ -59,10 +63,15 @@ test('explores closed sales, dividend dates and forecasts in an isolated profile
 					'dashboard:get',
 					'reports:closed',
 					'reports:dividends',
+					'reports:system-overview',
 				])
 					ipcMain.removeHandler(channel);
 				ipcMain.handle('session:get', () => state);
 				ipcMain.handle('dashboard:get', () => fixtures.dashboard);
+				ipcMain.handle('reports:system-overview', () => ({
+					data: fixtures.system,
+					issue: null,
+				}));
 				ipcMain.handle(
 					'reports:closed',
 					(_, year: number | null, rates: ExchangeRatesMode) => ({
@@ -116,6 +125,7 @@ test('explores closed sales, dividend dates and forecasts in an isolated profile
 			},
 			{
 				dashboard: dashboardFixture(),
+				system: systemOverviewFixture(),
 				sales: [null, 2025, 2026].flatMap((year) => [
 					salesFixture(year),
 					salesFixture(year, 'historical'),
@@ -214,11 +224,33 @@ test('explores closed sales, dividend dates and forecasts in an isolated profile
 			main.getByText(/V tomto roce nemáte evidované ani očekávané/),
 		).toBeVisible();
 		await page.getByRole('link', { name: 'Nastavení', exact: true }).click();
+		await main.getByRole('link', { name: 'Systémové informace' }).click();
+		await expect(main.getByRole('heading', { level: 2 })).toHaveText([
+			'Aktuálnost akcií',
+			'Poslední aktualizace',
+			'Další data',
+			'Systém',
+		]);
+		await expect(main.locator('dt')).toHaveCount(17);
+		await expect(main.getByText('32 z 32')).toBeVisible();
+		await expect(main.getByText('22 z 24')).toBeVisible();
+		await expect(main.getByText('— z 31')).toBeVisible();
+		await expect(main.getByText('0 měn', { exact: true })).toBeVisible();
+		await expect(main.getByText('4 ceny')).toBeVisible();
+		await expect(main.getByText('22:28:14')).toBeVisible();
+		await expect(main.getByText('06:06:00')).toBeVisible();
+		await expect(main.locator('code')).toHaveText(['1.426', '1.414']);
+		await screenshot('system-overview');
+		await page.getByRole('link', { name: 'Nastavení', exact: true }).click();
 		await page.getByRole('button', { name: 'Tmavý', exact: true }).click();
 		await application.evaluate(({ BrowserWindow }) =>
 			BrowserWindow.getAllWindows()[0]!.setSize(920, 640),
 		);
 		await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(920);
+		await main.getByRole('link', { name: 'Systémové informace' }).click();
+		await expect(main.getByText('22:45:03')).toBeVisible();
+		await expect(main.getByText('Verze nasazení NGINX')).toBeInViewport();
+		await screenshot('system-overview-small');
 		await page.getByRole('link', { name: 'Uzavřené pozice' }).click();
 		await expect(rows).toHaveCount(3);
 		await rows.first().locator('summary').click();

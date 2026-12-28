@@ -166,6 +166,7 @@ Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `sess
 - Stocks and dividends use `reports.closed(year, rates)`, `reports.dividends(year, basis)`, `reports.watchlist()`, `reports.valuations()` and `reports.research(stockId)`.
 - Cryptocurrency, Portu and goals use `reports.crypto()`, `reports.cryptoClosed(rates)`, `reports.portu()` and `reports.goalOverview(year)`.
 - Statistics use `reports.statistics()`, `reports.periodReports(page)` and `reports.periodReport(id)`.
+- System information uses `reports.systemOverview()`.
 - Saved AI analyses use `reports.aiAnalyses(page, type)` and `reports.aiAnalysis(id)`.
 - Saved investment plans use `reports.investmentPlans(page)` and `reports.investmentPlan(id)`.
 - Finance uses `reports.expenses(year, month)`, `reports.workIncome(year)`, `reports.workReports(page)`, `reports.workReport(id)` and `reports.taxes(year)`.
@@ -217,6 +218,12 @@ Amounts and percentage points are formatted for Czech locale. Missing performanc
 The history chart compares value with invested capital. It defaults to one year when available and otherwise uses the longest range. Weekly and monthly views use daily balances. Longer ranges use monthly balances. The server calculates the time-weighted return for each range separately from the change in portfolio value including deposits. The calendar heatmap, bar chart and annual cards share the web dashboard's period statistics. Missing months stay blank.
 
 Native tests use synthetic fixtures; verify the deployed account manually by starting the app, signing in if necessary, and opening **Přehled**. No test reads real credentials or production portfolios.
+
+## System information
+
+Open **Nastavení → Systémové informace** to see stock data coverage, last updates, other import counts and server deployment versions. The four lists use the same values as the web page at `/system-value/`. Times use the Prague time zone. A dash means no value has been recorded.
+
+Deploy `GET /api/v1/system/overview` with the desktop update. It requires a user token with `portfolio:read`. The app requests the data when you open the page or select **Obnovit**.
 
 ## Portfolio statistics
 

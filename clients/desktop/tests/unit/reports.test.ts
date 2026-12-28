@@ -35,7 +35,11 @@ import {
 	goalsFixture,
 	portuFixture,
 } from '../fixtures/assets';
-import { parseCalendar, parseClosed } from '../../src/main/reports/contracts';
+import {
+	parseCalendar,
+	parseClosed,
+	parseSystemOverview,
+} from '../../src/main/reports/contracts';
 import {
 	parseAiAnalyses,
 	parseAiAnalysis,
@@ -69,6 +73,7 @@ import {
 	salesFixture,
 	calendarFixture,
 	calendarResponse,
+	systemOverviewFixture,
 } from '../fixtures/reports';
 
 function setup() {
@@ -447,6 +452,33 @@ describe('personal portfolio reports', () => {
 				),
 			).toThrow();
 		}
+	});
+
+	it('loads system values once per concurrent read and preserves missing and zero counts', async () => {
+		const { request, reports } = setup();
+		const data = systemOverviewFixture();
+		request.mockResolvedValueOnce(Response.json(data));
+		const pending = reports.systemOverview();
+		expect(reports.systemOverview()).toBe(pending);
+		expect(await pending).toEqual({ data, issue: null });
+		expect(request).toHaveBeenCalledTimes(1);
+		const [url, options] = request.mock.calls[0]!;
+		expect(options?.method).toBe('GET');
+		expect(new URL(String(url)).pathname).toBe('/api/v1/system/overview');
+	});
+
+	it('rejects malformed system values', () => {
+		for (const invalid of [
+			{ priceTotal: null },
+			{ analystTargetCount: -1 },
+			{ cnbCurrencyCount: 1.5 },
+			{ pseUpdatedAt: '2026-07-14' },
+			{ nginxDeployVersion: 1.2 },
+			{ phpDeployVersion: '' },
+		])
+			expect(() =>
+				parseSystemOverview({ ...systemOverviewFixture(), ...invalid }),
+			).toThrow();
 	});
 
 	it('uses only fixed statistics GET routes and validates identifiers before reading', async () => {

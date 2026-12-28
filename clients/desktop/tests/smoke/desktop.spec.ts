@@ -113,6 +113,7 @@ test('isolates Node, saves appearance, and starts and cancels PKCE login', async
 		const reads = await page.evaluate(() =>
 			Promise.all([
 				window.desktop!.reports.statistics(),
+				window.desktop!.reports.systemOverview(),
 				window.desktop!.reports.periodReports(1),
 				window.desktop!.reports.periodReport(
 					'00000000-0000-4000-8000-000000000001',

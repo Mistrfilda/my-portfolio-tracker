@@ -1232,6 +1232,29 @@ paths:
                     $ref: '#/components/responses/Unauthorized'
                 '403':
                     $ref: '#/components/responses/Forbidden'
+    /system/overview:
+        get:
+            summary: Get the system information shown in the web application
+            description: >-
+                Requires a user token. Counts and latest updates are application-wide.
+                With monitoring enabled the counts follow the stock freshness rules.
+                Before activation they use the last price cycle and stored import counts.
+                Analyst targets and valuations share the same set of enabled stocks.
+                Null means that no value has been recorded. Deploy versions are build labels.
+            tags: [System]
+            security:
+                - OAuth2: [portfolio:read]
+            responses:
+                '200':
+                    description: Stock coverage, latest imports and deployment information
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SystemOverview'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
     /ping:
         get:
             summary: Ping the API
@@ -1727,6 +1750,53 @@ components:
             in: header
             name: X-Api-Key
     schemas:
+        SystemOverview:
+            type: object
+            additionalProperties: false
+            required:
+                - generatedAt
+                - priceTotal
+                - priceCount
+                - dividendTotal
+                - dividendCount
+                - valuationTotal
+                - valuationCount
+                - analystTargetCount
+                - twelveDataUpdatedAt
+                - pseUpdatedAt
+                - puppeteerUpdatedAt
+                - dividendsUpdatedAt
+                - valuationsUpdatedAt
+                - cnbCurrencyCount
+                - ecbCurrencyCount
+                - cryptoPriceCount
+                - industryCount
+                - monitoringEnabledAt
+                - expenseTagsProcessedAt
+                - phpDeployVersion
+                - nginxDeployVersion
+            properties:
+                generatedAt: {type: string, format: date-time}
+                priceTotal: {type: integer, minimum: 0}
+                priceCount: {type: integer, minimum: 0}
+                dividendTotal: {type: integer, minimum: 0}
+                dividendCount: {type: integer, minimum: 0, nullable: true}
+                valuationTotal: {type: integer, minimum: 0}
+                valuationCount: {type: integer, minimum: 0, nullable: true}
+                analystTargetCount: {type: integer, minimum: 0, nullable: true}
+                twelveDataUpdatedAt: {type: string, format: date-time, nullable: true}
+                pseUpdatedAt: {type: string, format: date-time, nullable: true}
+                puppeteerUpdatedAt: {type: string, format: date-time, nullable: true}
+                dividendsUpdatedAt: {type: string, format: date-time, nullable: true}
+                valuationsUpdatedAt: {type: string, format: date-time, nullable: true}
+                cnbCurrencyCount: {type: integer, minimum: 0, nullable: true}
+                ecbCurrencyCount: {type: integer, minimum: 0, nullable: true}
+                cryptoPriceCount: {type: integer, minimum: 0, nullable: true}
+                industryCount: {type: integer, minimum: 0, nullable: true}
+                monitoringEnabledAt: {type: string, format: date-time, nullable: true}
+                expenseTagsProcessedAt: {type: string, format: date-time, nullable: true}
+                phpDeployVersion: {type: string, minLength: 1}
+                nginxDeployVersion: {type: string, minLength: 1}
         NotificationPage:
             type: object
             additionalProperties: false

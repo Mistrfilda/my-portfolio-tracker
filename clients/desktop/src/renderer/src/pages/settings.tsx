@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, Monitor, Moon, Sun } from 'lucide-react';
+import { Activity, Check, Monitor, Moon, Sun } from 'lucide-react';
+import { Link } from 'react-router';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import {
@@ -82,7 +83,17 @@ export function SettingsPage() {
 
 	return (
 		<div className="mx-auto max-w-3xl space-y-4 pb-6">
-			<PageHeader title="Nastavení" />
+			<PageHeader
+				title="Nastavení"
+				actions={
+					<Button asChild variant="outline" size="sm">
+						<Link to="/system-value">
+							<Activity aria-hidden="true" />
+							Systémové informace
+						</Link>
+					</Button>
+				}
+			/>
 			<AccountCard />
 			<Card className="gap-4 py-5">
 				<CardHeader>

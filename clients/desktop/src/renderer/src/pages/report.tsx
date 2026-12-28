@@ -28,6 +28,10 @@ const pages = {
 		title: 'Statistiky portfolia',
 		Report: lazy(() => import('@/features/statistics/statistics')),
 	},
+	systemOverview: {
+		title: 'Systémové informace',
+		Report: lazy(() => import('@/features/reports/system-overview')),
+	},
 	analyses: {
 		title: 'AI analýzy',
 		Report: lazy(() => import('@/features/analyses/analyses')),
