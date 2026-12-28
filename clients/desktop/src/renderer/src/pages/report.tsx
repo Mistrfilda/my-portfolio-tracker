@@ -8,6 +8,10 @@ import { Valuations } from '@/features/research/valuations';
 import { useSession } from '@/lib/session';
 
 const pages = {
+	notifications: {
+		title: 'Centrum oznámení',
+		Report: lazy(() => import('@/features/reports/notifications')),
+	},
 	expenses: {
 		title: 'Přehled výdajů',
 		Report: lazy(() => import('@/features/finance/expenses')),

@@ -1,11 +1,14 @@
 import { app, Notification } from 'electron';
 import type {
+	NotificationItem,
 	NotificationSettings,
 	NotificationTarget,
+	NotificationsBridge,
 } from '../../shared/notifications';
 import type { SessionState } from '../../shared/session';
+import { nullable } from '../api/contracts';
 import type { SessionService } from '../auth/session-service';
-import type { NotificationItem, NotificationsClient } from './client';
+import { parseCursor, type NotificationsClient } from './client';
 import type { NotificationStore } from './store';
 
 const interval = 60_000;
@@ -35,13 +38,20 @@ export class NotificationService {
 			SessionService,
 			'readAuthenticated' | 'getState' | 'retry'
 		>,
-		private readonly client: Pick<NotificationsClient, 'load'>,
+		private readonly client: Pick<NotificationsClient, 'load' | 'history'>,
 		private readonly store: Pick<
 			NotificationStore,
 			'enabled' | 'cursor' | 'save' | 'setEnabled'
 		>,
 		private readonly focus: () => void,
 	) {}
+
+	history(cursor: unknown): ReturnType<NotificationsBridge['history']> {
+		const position = nullable(cursor, parseCursor);
+		return this.session
+			.readAuthenticated((token) => this.client.history(token, position))
+			.catch(() => ({ data: null, issue: 'session' as const }));
+	}
 
 	getSettings(): NotificationSettings {
 		const loginItemAvailable = process.platform === 'darwin' && app.isPackaged;

@@ -179,9 +179,11 @@ React Router uses in-memory navigation so application routes do not change the d
 
 ## macOS notifications
 
+Open **Portfolio → Oznámení** to see messages for the signed-in account, grouped by day, newest first. Select a message to open its section. **Načíst starší oznámení** loads the next 20 messages and **Obnovit** reloads the latest page. The center reads `GET /api/v1/notifications/history` with `portfolio:read` and keeps the results in memory while the screen is open. It includes messages addressed to the desktop even when banners were disabled. Local preview banners are excluded.
+
 In **Nastavení → Oznámení a spuštění**, enable **Zobrazovat oznámení na tomto Macu**. The first banner is a local preview. Allow notifications for My Portfolio in macOS if prompted. The separate **Spouštět při přihlášení do macOS** switch uses the system login item and is only available in a packaged Mac app. Both features depend on macOS accepting the app signature. Check the [local build limitations](#one-command-build) if the preview fails or macOS refuses to register the login item.
 
-While signed in, the main process polls `GET /api/v1/notifications` with `portfolio:read` every minute, including when the window is closed. It checks again after the account is revalidated on wake and backs off on errors. Quitting with ⌘Q stops polling. Click a banner to open the corresponding section. The renderer can only consume a predefined destination and read or change the two settings.
+With banners enabled and a user signed in, the main process polls `GET /api/v1/notifications` with `portfolio:read` every minute, including when the window is closed. It checks again after the account is revalidated on wake and backs off on errors. Quitting with ⌘Q stops polling. Banners and history use the same predefined destinations. Reading history does not change the banner delivery cursor.
 
 Each account starts at the current server second. The app catches up after subsequent restarts. It stores only the per-account cursors in a private file under `userData/notifications/` scoped to the connection. Turning off notifications clears those cursors. A page is saved after macOS accepts its banners. A crash before saving can repeat the last page.
 

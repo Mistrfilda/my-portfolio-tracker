@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
-import type { NotificationTarget } from '../../shared/notifications';
 import { AppLayout } from '@/components/app-layout';
 import { ThemeProvider } from '@/components/theme-provider';
 import { SessionProvider } from '@/components/session-provider';
@@ -8,15 +7,8 @@ import { OverviewPage } from '@/pages/overview';
 import { SettingsPage } from '@/pages/settings';
 import { StocksPage } from '@/pages/stocks';
 import { ReportPage } from '@/pages/report';
+import { notificationRoutes } from '@/lib/notification-routes';
 import { useSession } from '@/lib/session';
-
-const notificationRoutes: Record<NotificationTarget, string> = {
-	overview: '/',
-	goals: '/goals',
-	dividends: '/dividends',
-	portu: '/portu',
-	stocks: '/stocks',
-};
 
 function NotificationNavigation() {
 	const { state } = useSession();
@@ -37,7 +29,7 @@ function NotificationNavigation() {
 			void bridge.takeTarget().then(
 				(target) => {
 					if (active && target)
-						void openRoute.current(notificationRoutes[target]);
+						void openRoute.current(notificationRoutes[target].to);
 				},
 				() => {
 					// Keep the current screen if the native window is closing.
@@ -65,6 +57,10 @@ export function App() {
 					<Routes>
 						<Route element={<AppLayout />}>
 							<Route index element={<OverviewPage />} />
+							<Route
+								path="notifications"
+								element={<ReportPage kind="notifications" />}
+							/>
 							<Route path="settings" element={<SettingsPage />} />
 							<Route path="stocks" element={<StocksPage />} />
 							<Route

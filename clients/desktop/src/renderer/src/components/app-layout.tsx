@@ -1,14 +1,13 @@
 import {
+	Bell,
 	Bitcoin,
 	BrainCircuit,
 	BriefcaseBusiness,
-	CalendarDays,
 	ChartColumn,
 	ChartNoAxesColumnIncreasing,
 	ClipboardList,
 	History,
 	Landmark,
-	LayoutDashboard,
 	PanelLeftClose,
 	PanelLeftOpen,
 	ReceiptText,
@@ -16,14 +15,12 @@ import {
 	Settings2,
 	Sparkles,
 	Star,
-	Target,
-	TrendingUp,
 	UserRound,
-	Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { notificationRoutes } from '@/lib/notification-routes';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/lib/session';
 
@@ -31,19 +28,20 @@ const navigation = [
 	{
 		group: 'Portfolio',
 		items: [
-			{ to: '/', label: 'Přehled', icon: LayoutDashboard },
+			notificationRoutes.overview,
 			{ to: '/statistics', label: 'Statistiky', icon: ChartColumn },
-			{ to: '/goals', label: 'Cíle portfolia', icon: Target },
+			notificationRoutes.goals,
+			{ to: '/notifications', label: 'Oznámení', icon: Bell },
 		],
 	},
 	{
 		group: 'Investice',
 		items: [
-			{ to: '/stocks', label: 'Akcie a pozice', icon: TrendingUp },
+			notificationRoutes.stocks,
 			{ to: '/stocks/closed', label: 'Uzavřené pozice', icon: History },
-			{ to: '/dividends', label: 'Dividendy', icon: CalendarDays },
+			notificationRoutes.dividends,
 			{ to: '/crypto', label: 'Kryptoměny', icon: Bitcoin },
-			{ to: '/portu', label: 'Portu', icon: Wallet },
+			notificationRoutes.portu,
 		],
 	},
 	{
@@ -106,7 +104,7 @@ function Sidebar() {
 				collapsed ? 'w-20' : 'w-52 xl:w-56',
 			)}
 		>
-			<div className="window-drag flex shrink-0 items-center justify-between gap-2 px-1 pt-11 pb-3 [@media(min-height:740px)]:pb-6">
+			<div className="window-drag flex shrink-0 items-center justify-between gap-2 px-1 pt-11 pb-2 [@media(min-height:740px)]:pb-6">
 				{!collapsed && (
 					<div className="flex items-center gap-2.5 font-semibold tracking-tight">
 						<span className="grid size-8 place-items-center rounded-[10px] bg-linear-to-br from-brand-light to-brand text-white shadow-xs">
@@ -156,7 +154,7 @@ function Sidebar() {
 										title={collapsed ? label : undefined}
 										className={({ isActive }) =>
 											cn(
-												'flex h-[clamp(25px,calc(5vh-8px),40px)] items-center gap-3 rounded-lg text-sm font-medium transition-colors focus-visible:-outline-offset-2',
+												'flex h-[clamp(24px,calc(5vh-10px),40px)] items-center gap-3 rounded-lg text-sm font-medium transition-colors focus-visible:-outline-offset-2',
 												collapsed ? 'mx-auto w-10 justify-center' : 'px-3',
 												isActive
 													? 'bg-accent font-semibold text-accent-foreground'

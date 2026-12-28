@@ -81,6 +81,7 @@ class RouterFactory
 		$portfolioGroup = $slimApp->group('/api/v1', function (RouteCollectorProxy $v1): void {
 			$v1->get('/system/overview', SystemOverviewController::class . ':overview');
 			$v1->get('/notifications', NotificationController::class . ':list');
+			$v1->get('/notifications/history', NotificationController::class . ':history');
 			$v1->get('/dashboard/summary', DashboardSummaryController::class . ':summary');
 			$v1->get('/dashboard/history', DashboardHistoryController::class . ':history');
 			$v1->get('/portfolio/statistics', PortfolioStatisticsController::class . ':statistics');

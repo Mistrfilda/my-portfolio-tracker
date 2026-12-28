@@ -5,6 +5,7 @@ import { STOCKS_CHANNEL, type StockPortfolioResult } from '../shared/stocks';
 import { REPORT_CHANNELS, type ReportsBridge } from '../shared/reports';
 import {
 	NOTIFICATION_CHANNELS,
+	type NotificationsBridge,
 	type NotificationSettings,
 	type NotificationTarget,
 } from '../shared/notifications';
@@ -186,6 +187,10 @@ const desktop: DesktopBridge = {
 			) as Promise<PlanningResult>,
 	},
 	notifications: {
+		history: (cursor) =>
+			ipcRenderer.invoke(NOTIFICATION_CHANNELS.history, cursor) as ReturnType<
+				NotificationsBridge['history']
+			>,
 		getSettings: () =>
 			ipcRenderer.invoke(
 				NOTIFICATION_CHANNELS.getSettings,

@@ -170,6 +170,13 @@ if (hasInstanceLock)
 			},
 		);
 		app.on('before-quit', () => notifications.dispose());
+		ipcMain.handle(
+			NOTIFICATION_CHANNELS.history,
+			(event, ...args: unknown[]) => {
+				assertTrustedSender(event, args, 1);
+				return notifications.history(args[0]);
+			},
+		);
 		for (const action of ['setEnabled', 'setOpenAtLogin'] as const) {
 			ipcMain.handle(
 				NOTIFICATION_CHANNELS[action],

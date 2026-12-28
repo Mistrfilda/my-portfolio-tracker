@@ -29,18 +29,7 @@ class NotificationRepository extends BaseRepository
 		int $limit,
 	): array
 	{
-		$qb = $this->createQueryBuilder();
-		$qb->andWhere(
-			'notification.recipient = :recipient OR
-				(notification.recipient IS NULL AND notification.notificationTypeEnum IN (:sharedTypes))',
-		);
-		$qb->setParameter('recipient', $recipient);
-		$qb->setParameter('sharedTypes', [NotificationTypeEnum::NEW_DIVIDEND, NotificationTypeEnum::ASSET_TRENDS]);
-		// Channels are stored as a flat JSON array. Match the entire quoted enum value.
-		$qb->andWhere('notification.notificationChannels LIKE :channel');
-		$qb->setParameter('channel', '%' . Json::encode(NotificationChannelEnum::DESKTOP->value) . '%');
-		$qb->andWhere('notification.createdAt < :before');
-		$qb->setParameter('before', $before);
+		$qb = $this->desktopQuery($recipient, $before);
 		if ($afterId === null) {
 			$qb->andWhere('notification.createdAt >= :since');
 		} else {
@@ -55,6 +44,47 @@ class NotificationRepository extends BaseRepository
 		$qb->addOrderBy('notification.id', 'ASC');
 		$qb->setMaxResults($limit);
 		return $qb->getQuery()->getResult();
+	}
+
+	/** @return list<Notification> */
+	public function findDesktopHistory(
+		AppAdmin $recipient,
+		ImmutableDateTime $now,
+		ImmutableDateTime|null $before,
+		string|null $beforeId,
+		int $limit,
+	): array
+	{
+		$qb = $this->desktopQuery($recipient, $now);
+		if ($before !== null) {
+			$qb->andWhere(
+				'notification.createdAt < :before OR (notification.createdAt = :before AND notification.id < :beforeId)',
+			);
+			$qb->setParameter('before', $before);
+			$qb->setParameter('beforeId', $beforeId);
+		}
+
+		$qb->orderBy('notification.createdAt', 'DESC');
+		$qb->addOrderBy('notification.id', 'DESC');
+		$qb->setMaxResults($limit);
+		return $qb->getQuery()->getResult();
+	}
+
+	private function desktopQuery(AppAdmin $recipient, ImmutableDateTime $now): QueryBuilder
+	{
+		$qb = $this->createQueryBuilder();
+		$qb->andWhere(
+			'notification.recipient = :recipient OR
+				(notification.recipient IS NULL AND notification.notificationTypeEnum IN (:sharedTypes))',
+		);
+		$qb->setParameter('recipient', $recipient);
+		$qb->setParameter('sharedTypes', [NotificationTypeEnum::NEW_DIVIDEND, NotificationTypeEnum::ASSET_TRENDS]);
+		// Channels are stored as a flat JSON array. Match the entire quoted enum value.
+		$qb->andWhere('notification.notificationChannels LIKE :channel');
+		$qb->setParameter('channel', '%' . Json::encode(NotificationChannelEnum::DESKTOP->value) . '%');
+		$qb->andWhere('notification.createdAt < :now');
+		$qb->setParameter('now', $now);
+		return $qb;
 	}
 
 	public function getById(UuidInterface $id, LockModeEnum|null $lockMode = null): Notification

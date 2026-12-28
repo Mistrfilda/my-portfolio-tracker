@@ -28,14 +28,74 @@ class NotificationApiTest extends ApiTestCase
 
 	public function testRequiresPortfolioUserAndValidQuery(): void
 	{
-		$request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/notifications');
-		self::assertSame(401, $this->app->handle($request)->getStatusCode());
-		$this->page($this->getOAuthAccessToken(['portfolio:read']), status: 403);
-		$this->page($this->getUserOAuthAccessToken($this->legacyApiAdmin), status: 403);
+		$clientToken = $this->getOAuthAccessToken(['portfolio:read']);
+		$wrongScope = $this->getUserOAuthAccessToken($this->legacyApiAdmin);
 		$token = $this->getUserOAuthAccessToken($this->legacyApiAdmin, ['portfolio:read']);
-		foreach (['cursor=invalid', 'cursor=v1.1234567890.broken', 'limit=0', 'limit=51'] as $query) {
-			self::assertSame('invalid_request', $this->page($token, $query, 400)['error']);
+		foreach (['', '/history'] as $path) {
+			$request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/notifications' . $path);
+			self::assertSame(401, $this->app->handle($request)->getStatusCode());
+			$this->page($clientToken, status: 403, path: $path);
+			$this->page($wrongScope, status: 403, path: $path);
+			foreach (['cursor=invalid', 'cursor=v1.1234567890.broken', 'limit=0', 'limit=51'] as $query) {
+				self::assertSame('invalid_request', $this->page($token, $query, 400, $path)['error']);
+			}
 		}
+	}
+
+	public function testHistoryPaginatesBackwardsIndependentlyOfBannerDelivery(): void
+	{
+		$em = $this->getService(EntityManagerInterface::class);
+		$token = $this->getUserOAuthAccessToken($this->legacyApiAdmin, ['portfolio:read']);
+		$time = $this->createDatetime('2020-03-10 12:00:00');
+		$this->useClock($time);
+		$empty = $this->page($token, path: '/history');
+		self::assertSame([], $empty['items']);
+		self::assertNull($empty['nextCursor']);
+		$channel = [NotificationChannelEnum::DESKTOP];
+		$older = new Notification(
+			NotificationTypeEnum::NEW_DIVIDEND,
+			$channel,
+			'Dividend',
+			$time->deductDaysFromDatetime(1),
+		);
+		$em->persist($older);
+		$expected = [];
+		foreach (['First', 'Second', 'Third'] as $message) {
+			$goal = new Notification(
+				NotificationTypeEnum::GOALS_UPDATES,
+				$channel,
+				$message,
+				$time,
+				recipient: $this->legacyApiAdmin,
+			);
+			$em->persist($goal);
+			$expected[] = $goal->getId()->toString();
+		}
+
+		$em->flush();
+		$em->clear();
+		$initial = $this->page($token, path: '/history');
+		self::assertSame(['Dividend'], array_column(TypeValidator::validateArray($initial['items']), 'body'));
+		$time = $time->addSecondsToDatetime(1);
+		$poll = $this->page($token);
+		$this->page($token, 'cursor=' . TypeValidator::validateString($poll['nextCursor']), 400, '/history');
+		$first = $this->page($token, 'limit=2', path: '/history');
+		$cursor = 'cursor=' . TypeValidator::validateString($first['nextCursor']);
+		$this->page($token, $cursor, 400);
+		$em->persist(new Notification(NotificationTypeEnum::NEW_DIVIDEND, $channel, 'New arrival', $time));
+		$em->flush();
+		$time = $time->addSecondsToDatetime(1);
+		$second = $this->page($token, $cursor . '&limit=2', path: '/history');
+		self::assertNull($second['nextCursor']);
+		rsort($expected);
+		$expected[] = $older->getId()->toString();
+		$items = array_merge(
+			TypeValidator::validateArray($first['items']),
+			TypeValidator::validateArray($second['items']),
+		);
+		self::assertSame($expected, array_column($items, 'id'));
+		$next = $this->page($token, 'cursor=' . TypeValidator::validateString($poll['nextCursor']));
+		self::assertSame(['New arrival'], array_column(TypeValidator::validateArray($next['items']), 'body'));
 	}
 
 	public function testDesktopFeedIsScopedAndStableAcrossPagesAndOpenSeconds(): void
@@ -111,6 +171,10 @@ class NotificationApiTest extends ApiTestCase
 		self::assertSame('Milník', $bodies['goals']);
 		self::assertSame('Za 7 dní · Beta -5,00 % · Acme +3,00 %', $bodies['overview']);
 		$foreign = $this->page($otherToken, $cursor);
+		$history = $this->page($token, 'limit=3', path: '/history');
+		self::assertSame(array_reverse($items), $history['items']);
+		$foreignHistory = $this->page($otherToken, 'limit=3', path: '/history');
+		self::assertSame(array_reverse(TypeValidator::validateArray($foreign['items'])), $foreignHistory['items']);
 		self::assertEqualsCanonicalizing(
 			['dividends', 'overview', 'portu'],
 			array_column(TypeValidator::validateArray($foreign['items']), 'target'),
@@ -178,9 +242,12 @@ class NotificationApiTest extends ApiTestCase
 	}
 
 	/** @return array<mixed> */
-	private function page(string $token, string $query = '', int $status = 200): array
+	private function page(string $token, string $query = '', int $status = 200, string $path = ''): array
 	{
-		$request = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/notifications?' . $query)
+		$request = new ServerRequestFactory()->createServerRequest(
+			'GET',
+			'/api/v1/notifications' . $path . '?' . $query,
+		)
 			->withHeader('Authorization', 'Bearer ' . $token);
 		$response = $this->app->handle($request);
 		self::assertSame($status, $response->getStatusCode(), (string) $response->getBody());

@@ -59,6 +59,37 @@ paths:
                     $ref: '#/components/responses/Forbidden'
                 '503':
                     $ref: '#/components/responses/DataUnavailable'
+    /notifications/history:
+        get:
+            summary: Browse desktop notifications for the signed-in investor
+            description: >-
+                Lists the same personal and shared messages as the desktop feed, newest first
+                by creation time and ID. Only completed seconds are included. Reading history
+                is independent of native banner delivery and does not advance the polling cursor.
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:read]
+            parameters:
+                - name: cursor
+                  in: query
+                  description: Use nextCursor from a history page to load older messages. Omit for the latest messages.
+                  schema: {type: string, minLength: 1, maxLength: 512}
+                - name: limit
+                  in: query
+                  schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+            responses:
+                '200':
+                    description: A page of notification history
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotificationHistory'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
     /dashboard/summary:
         get:
             summary: Get the authenticated user's numeric dashboard summary
@@ -1797,26 +1828,40 @@ components:
                 expenseTagsProcessedAt: {type: string, format: date-time, nullable: true}
                 phpDeployVersion: {type: string, minLength: 1}
                 nginxDeployVersion: {type: string, minLength: 1}
+        NotificationItems:
+            type: array
+            maxItems: 50
+            items:
+                type: object
+                additionalProperties: false
+                required: [id, createdAt, title, body, target]
+                properties:
+                    id: {type: string, format: uuid}
+                    createdAt: {type: string, format: date-time}
+                    title: {type: string, minLength: 1, maxLength: 80}
+                    body: {type: string, minLength: 1, maxLength: 240}
+                    target: {type: string, enum: [dividends, overview, portu, goals, stocks]}
         NotificationPage:
             type: object
             additionalProperties: false
             required: [items, nextCursor, hasMore]
             properties:
-                items:
-                    type: array
-                    maxItems: 50
-                    items:
-                        type: object
-                        additionalProperties: false
-                        required: [id, createdAt, title, body, target]
-                        properties:
-                            id: {type: string, format: uuid}
-                            createdAt: {type: string, format: date-time}
-                            title: {type: string, minLength: 1, maxLength: 80}
-                            body: {type: string, minLength: 1, maxLength: 240}
-                            target: {type: string, enum: [dividends, overview, portu, goals, stocks]}
+                items: {$ref: '#/components/schemas/NotificationItems'}
                 nextCursor: {type: string, minLength: 1, maxLength: 512}
                 hasMore: {type: boolean}
+        NotificationHistory:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, items, nextCursor]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                items: {$ref: '#/components/schemas/NotificationItems'}
+                nextCursor:
+                    description: Opaque history cursor, null when no older messages remain.
+                    type: string
+                    nullable: true
+                    minLength: 1
+                    maxLength: 512
         ExpenseOverview:
             type: object
             additionalProperties: false

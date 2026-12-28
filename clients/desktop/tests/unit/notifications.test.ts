@@ -52,6 +52,11 @@ const page = {
 	nextCursor: 'v1.1798403923.' + item.id,
 	hasMore: false,
 };
+const history = {
+	generatedAt: '2026-12-28T10:00:00+01:00',
+	items: [item],
+	nextCursor: 'h1.1798390800.' + item.id,
+};
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -59,6 +64,41 @@ afterEach(() => {
 });
 
 describe('notification API', () => {
+	it('accepts a populated first history page and validates the cursor and older messages', async () => {
+		const request = vi.fn<typeof fetch>(async () => Response.json(history));
+		const client = new NotificationsClient(defaultConnection, request);
+		expect(await client.history('token', null)).toEqual({
+			data: history,
+			issue: null,
+		});
+		const last = { ...history, items: [second], nextCursor: null };
+		request.mockResolvedValueOnce(Response.json(last));
+		expect(await client.history('token', history.nextCursor)).toEqual({
+			data: last,
+			issue: null,
+		});
+		const path =
+			defaultConnection.serverUrl + '/api/v1/notifications/history?limit=20';
+		expect(request.mock.calls.map(([url]) => String(url))).toEqual([
+			path,
+			path + '&cursor=' + history.nextCursor,
+		]);
+		for (const bad of [
+			history,
+			{ ...history, items: [], nextCursor: 'more' },
+			{ ...last, nextCursor: 'invalid&cursor' },
+			{ ...last, items: [item, item] },
+			{ ...last, items: [{ ...item, target: 'https://example.test/' }] },
+			{ ...last, generatedAt: 'invalid' },
+		]) {
+			request.mockResolvedValueOnce(Response.json(bad));
+			expect(await client.history('token', history.nextCursor)).toEqual({
+				data: null,
+				issue: 'invalid-response',
+			});
+		}
+	});
+
 	it('uses the fixed authenticated endpoint and validates each page', async () => {
 		const request = vi.fn<typeof fetch>(async () => Response.json(start));
 		const client = new NotificationsClient(defaultConnection, request);
@@ -137,6 +177,9 @@ function fixture(enabled = true) {
 		banner.emit('show');
 	});
 	const load = vi.fn<NotificationsClient['load']>().mockResolvedValue(start);
+	const getHistory = vi
+		.fn<NotificationsClient['history']>()
+		.mockResolvedValue({ data: history, issue: null });
 	const cursors = new Map<string, string>();
 	const store = {
 		enabled,
@@ -162,12 +205,41 @@ function fixture(enabled = true) {
 			read('token'),
 	};
 	const focus = vi.fn();
-	const service = new NotificationService(session, { load }, store, focus);
+	const service = new NotificationService(
+		session,
+		{ load, history: getHistory },
+		store,
+		focus,
+	);
 	service.sessionChanged(state);
-	return { service, state, load, store, cursors, focus, session };
+	return { service, state, load, getHistory, store, cursors, focus, session };
 }
 
 describe('native notification delivery', () => {
+	it('reads history without opt-in, native banners or changes to delivery cursors', async () => {
+		const f = fixture(false);
+		expect(await f.service.history(null)).toEqual({
+			data: history,
+			issue: null,
+		});
+		expect(f.getHistory).toHaveBeenCalledExactlyOnceWith('token', null);
+		for (const bad of [
+			false,
+			0,
+			undefined,
+			{},
+			'',
+			'a'.repeat(513),
+			'x&limit=1',
+		]) {
+			expect(() => f.service.history(bad)).toThrow();
+		}
+		expect(f.getHistory).toHaveBeenCalledOnce();
+		expect(f.store.save).not.toHaveBeenCalled();
+		expect(f.load).not.toHaveBeenCalled();
+		expect(native.show).not.toHaveBeenCalled();
+	});
+
 	it('shows a preview without a signed-in account and does not poll', async () => {
 		const f = fixture(false);
 		f.state.status = 'signed-out';
