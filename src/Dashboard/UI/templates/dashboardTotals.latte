@@ -4,6 +4,30 @@
 
 <section aria-labelledby="dashboard-totals">
 	<h2 id="dashboard-totals" class="sr-only">Celkové hodnoty portfolia</h2>
+	<div class="mb-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-gray-500 tabular-nums sm:flex sm:flex-wrap sm:items-center sm:gap-x-5">
+		<span class="col-span-2 inline-flex items-center gap-1.5 font-medium text-gray-700">
+			{renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN_TRAY->value, ['class' => 'size-4 text-blue-600']}
+			Poslední stažení cen
+		</span>
+		{foreach $priceDownloads as $label => $downloads}
+			<span class="flex flex-col gap-x-1.5 sm:flex-row" n:attr="title: $downloads->oldest ? 'Nejstarší stažení v otevřených pozicích: ' . ($downloads->oldest|datetimeFormat) : null">
+				{$label}
+				{if $downloads->latest}
+					<time class="font-medium text-gray-800" datetime="{$downloads->latest|datetimeFormat:'c'}">{$downloads->latest|datetimeFormat:'j. n. Y H:i'}</time>
+				{else}
+					—
+				{/if}
+				<span n:if="$downloads->missing" class="text-amber-700">({$downloads->missing} bez data)</span>
+			</span>
+		{/foreach}
+		<span n:if="$lastPortuDate" class="flex flex-col gap-x-1.5 sm:flex-row">
+			Poslední zápis Portu <time class="font-medium text-gray-800" datetime="{$lastPortuDate|datetimeFormat:'Y-m-d'}">{$lastPortuDate|datetimeFormat:'j. n. Y'}</time>
+		</span>
+		<span n:if="$history->to" class="flex flex-col gap-x-1.5 sm:flex-row">
+			<span>TWR<span class="hidden sm:inline"> k</span></span>
+			<time class="font-medium text-gray-800" datetime="{$history->to|datetimeFormat:'c'}">{$history->to|datetimeFormat:'j. n. Y H:i'}</time>
+		</span>
+	</div>
 	<dl class="grid grid-cols-2 gap-3 tabular-nums lg:grid-cols-4 sm:gap-4">
 		{include #metric,
 			label: 'Hodnota portfolia', icon: App\UI\Icon\SvgIcon::BRIEFCASE->value, iconClass: 'bg-blue-50 text-blue-700',

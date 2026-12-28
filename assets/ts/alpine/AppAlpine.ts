@@ -13,6 +13,7 @@ import dragScroll from "./DragScroll";
 import datagrid from "./Datagrid";
 import performanceMap from "./PerformanceMap";
 import positionTable from "./PositionTable";
+import stockPositionDetail from "./StockPositionDetail";
 import searchableSelect from "./SearchableSelect";
 import expenseTagAction from "./ExpenseTagAction";
 import dashboard from "./Dashboard";
@@ -91,26 +92,8 @@ Alpine.data('searchableSelect', searchableSelect);
 
 Alpine.data('datagrid', datagrid);
 Alpine.data('positionTable', positionTable);
+Alpine.data('stockPositionDetail', stockPositionDetail);
 Alpine.data('performanceMap', performanceMap);
-
-Alpine.data('stockPositionDetail', () => ({
-	purchasesOpen: true,
-	activePurchases: [] as number[],
-	markerPosition: '0%',
-
-	inspectPurchase(marker: HTMLButtonElement) {
-		// Include every purchase inside the hit area, even when prices coincide.
-		this.markerPosition = marker.style.left;
-		const {left, right} = marker.getBoundingClientRect();
-		const markers = marker.parentElement.querySelectorAll('button');
-		this.activePurchases = Array.from(markers).flatMap((button, index) => {
-			const bounds = button.getBoundingClientRect();
-			const center = bounds.left + bounds.width / 2;
-			return center >= left && center <= right ? [index] : [];
-		});
-	}
-}));
-
 Alpine.data('dashboard', dashboard);
 Alpine.data('dashboardHistory', dashboardHistory);
 Alpine.data('financeTrend', financeTrend);

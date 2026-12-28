@@ -25,7 +25,9 @@ class PortfolioStatisticCacheWarmer
 		$this->totalValueProvider->getAllTimeValue($appAdmin);
 		$this->totalStatisticFacade->getData($appAdmin, onlyYears: true);
 		$this->totalStatisticFacade->getData($appAdmin);
-		$this->stockPerformanceProvider->getDailyPerformance($appAdmin);
+		foreach (DashboardStockPerformanceProvider::PERIODS as $days) {
+			$this->stockPerformanceProvider->getPerformance($appAdmin, $days);
+		}
 	}
 
 }

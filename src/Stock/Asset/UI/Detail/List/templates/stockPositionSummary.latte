@@ -60,20 +60,19 @@
 			</div>
 		</dl>
 		<figure class="text-xs text-slate-600">
-			<div class="relative mx-2 h-6" x-on:mouseleave="activePurchases.length = 0" x-on:mouseover.self="activePurchases.length = 0"
-				x-on:click.outside="activePurchases.length = 0" x-on:keydown.escape.window="activePurchases.length = 0">
+			<div class="relative mx-2 h-6" x-on:mouseleave="preview = null" x-on:mouseover.self="preview = null">
 				<div class="pointer-events-none absolute inset-x-0 top-1 h-1.5 rounded-full bg-slate-200" aria-hidden="true">
-					<span class="pointer-events-auto absolute h-full rounded-full bg-blue-300" x-on:mouseenter="activePurchases.length = 0"
+					<span class="pointer-events-auto absolute h-full rounded-full bg-blue-300" x-on:mouseenter="preview = null"
 						title="Rozdíl mezi průměrnou nákupní a aktuální cenou za akcii"
 						n:attr="style: 'left: ' . min($currentOffset, $averageOffset) . '%; width: ' . abs($currentOffset - $averageOffset) . '%'"></span>
 					<span class="absolute top-1/2 size-2.5 -translate-1/2 rotate-45 bg-slate-500 ring-2 ring-white" n:attr="style: 'left: ' . $averageOffset . '%'"></span>
 					<span class="absolute top-1/2 size-3 -translate-1/2 rounded-full bg-blue-600 ring-2 ring-white" n:attr="style: 'left: ' . $currentOffset . '%'"></span>
 				</div>
 				{foreach $summary->purchasePrices as $index => $purchase}
-					<button type="button" class="absolute flex size-6 -translate-x-1/2 cursor-pointer items-end justify-center rounded pb-1 focus-visible:outline-2 focus-visible:outline-blue-600"
+					<button type="button" x-ref="purchase{$index}" class="absolute flex size-6 -translate-x-1/2 cursor-pointer items-end justify-center rounded pb-1 focus-visible:outline-2 focus-visible:outline-blue-600"
 						n:attr="style: 'left: ' . $summary->getPriceOffset($purchase) . '%'"
 						aria-label="Nákup za {$purchase|currency:$currency}" aria-describedby="{$tooltipPrefix}{$index}"
-						x-on:mouseenter="inspectPurchase($el)" x-on:focus="inspectPurchase($el)" x-on:click="inspectPurchase($el)" x-on:blur="activePurchases.length = 0">
+						x-on:mouseenter="inspectPurchase($el)" x-on:focus="inspectPurchase($el)" x-on:click="inspectPurchase($el)" x-on:blur="preview = null">
 						<span class="rounded-full" x-bind:class="activePurchases.includes({$index}) ? 'h-3 w-1 bg-blue-700 ring-1 ring-white' : 'h-2 w-0.5 bg-slate-500'"></span>
 					</button>
 				{/foreach}

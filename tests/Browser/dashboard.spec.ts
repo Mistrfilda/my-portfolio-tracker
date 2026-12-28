@@ -22,6 +22,7 @@ test('dashboard loads data after the mobile menu is ready', async ({ page }) => 
 
 		releaseContent();
 		await expect(page.getByRole('heading', { name: 'Celkové hodnoty portfolia' })).toBeVisible({ timeout: 30_000 });
+		await expect(page.getByText('Poslední stažení cen', { exact: true })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Výkonnost portfolia', exact: true })).toBeVisible();
 		await expect(page.getByRole('status')).toBeHidden();
 
@@ -32,6 +33,17 @@ test('dashboard loads data after the mobile menu is ready', async ({ page }) => 
 		await expect(page.getByText('Porovnání výkonnosti po jednotlivých letech')).toBeVisible();
 		await monthMap.click();
 		await expect(monthMap).toHaveAttribute('aria-pressed', 'true');
+
+		const periods = page.getByRole('group', { name: 'Období výkonnosti akcií' });
+		await expect(periods.getByRole('button', { name: '1 den' })).toHaveAttribute('aria-pressed', 'true');
+		for (const period of ['7 dní', '30 dní', '1 den']) {
+			const button = periods.getByRole('button', { name: period, exact: true });
+			await button.click();
+			await expect(button).toHaveAttribute('aria-pressed', 'true');
+			const suffix = period === '1 den' ? 'dne' : `za ${period}`;
+			await expect(page.getByText(`Top 4 akcie ${suffix}`, { exact: true })).toBeVisible();
+			await expect(page.getByText(`Nejhorší 4 akcie ${suffix}`, { exact: true })).toBeVisible();
+		}
 
 		const collapseButton = page.getByRole('button', { name: 'Skrýt', exact: true }).first();
 		await expect(collapseButton).toHaveAttribute('aria-expanded', 'true');

@@ -13,6 +13,8 @@ use Mistrfilda\Datetime\Types\ImmutableDateTime;
 class DashboardStockPerformanceProvider
 {
 
+	public const array PERIODS = [1, 7, 30];
+
 	public function __construct(
 		private StockAssetRepository $stocks,
 		private DatetimeFactory $datetimeFactory,
@@ -24,16 +26,22 @@ class DashboardStockPerformanceProvider
 	/** @return list<array{id: string, name: string, ticker: string, trend: float}> */
 	public function getDailyPerformance(AppAdmin $appAdmin): array
 	{
-		$comparisonDate = $this->datetimeFactory->createNow()->deductDaysFromDatetime(1);
+		return $this->getPerformance($appAdmin, 1);
+	}
+
+	/** @return list<array{id: string, name: string, ticker: string, trend: float}> */
+	public function getPerformance(AppAdmin $appAdmin, int $days): array
+	{
+		$comparisonDate = $this->datetimeFactory->createNow()->deductDaysFromDatetime($days);
 		return $this->cache->load(
 			$appAdmin,
-			'stock-daily-performance-' . $comparisonDate->format('Y-m-d'),
-			fn (): array => $this->calculateDailyPerformance($appAdmin, $comparisonDate),
+			sprintf('stock-performance-%d-%s', $days, $comparisonDate->format('Y-m-d')),
+			fn (): array => $this->calculatePerformance($appAdmin, $comparisonDate),
 		);
 	}
 
 	/** @return list<array{id: string, name: string, ticker: string, trend: float}> */
-	private function calculateDailyPerformance(AppAdmin $appAdmin, ImmutableDateTime $comparisonDate): array
+	private function calculatePerformance(AppAdmin $appAdmin, ImmutableDateTime $comparisonDate): array
 	{
 		$performance = [];
 		foreach ($this->stocks->findWithPositionsForAppAdmin($appAdmin, true) as $asset) {

@@ -346,6 +346,22 @@ class PositionOwnershipTest extends IntegrationTestCase
 		}
 	}
 
+	public function testLatestPortuPriceIsScopedToItsOwner(): void
+	{
+		$this->currentAdmin->setApiAppAdmin($this->fixture->admins[0]);
+		$latest = $this->getService(PortuPositionFacade::class)->updatePriceForDate(
+			$this->fixture->portuPositions[0]->getId(),
+			$this->createDatetime('2026-02-01'),
+			2500.0,
+			2000.0,
+			true,
+		);
+
+		$prices = $this->getService(PortuAssetPriceRecordRepository::class);
+		self::assertSame($latest, $prices->findLastForAppAdmin($this->fixture->admins[0]));
+		self::assertSame($this->fixture->portuPrices[1], $prices->findLastForAppAdmin($this->fixture->admins[1]));
+	}
+
 	public function testPortuPriceUpdateDoesNotTouchOtherOwnersRecordOnSameDate(): void
 	{
 		$this->currentAdmin->setApiAppAdmin($this->fixture->admins[0]);

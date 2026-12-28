@@ -556,42 +556,44 @@ class DashboardValueBuilderFacade implements DashboardValueBuilder
 					$closedSummaryPrice->getTrend()->getSvgIcon(),
 				),
 			],
-			tables: $this->buildStockDailyPerformanceTables($appAdmin),
+			tables: $this->buildStockPerformanceTables($appAdmin, 1),
 		);
 	}
 
 	/**
 	 * @return array<DashboardValueTable>
 	 */
-	private function buildStockDailyPerformanceTables(AppAdmin $appAdmin): array
+	public function buildStockPerformanceTables(AppAdmin $appAdmin, int $days): array
 	{
-		$dailyPerformance = $this->stockPerformanceProvider->getDailyPerformance($appAdmin);
+		$performance = $this->stockPerformanceProvider->getPerformance($appAdmin, $days);
 
-		if (count($dailyPerformance) === 0) {
+		if (count($performance) === 0) {
 			return [];
 		}
 
+		$period = $days === 1 ? 'dne' : sprintf('za %d dní', $days);
+		$comparison = $days === 1 ? 'vůči poslednímu obchodnímu dni' : sprintf('oproti ceně před %d dny', $days);
 		return [
-			$this->createStockDailyPerformanceTable(
-				'Top 4 akcie dne',
-				'Nejlepší výkon vůči poslednímu obchodnímu dni',
-				array_slice($dailyPerformance, 0, 4),
+			$this->createStockPerformanceTable(
+				'Top 4 akcie ' . $period,
+				'Nejlepší výkon ' . $comparison,
+				array_slice($performance, 0, 4),
 			),
-			$this->createStockDailyPerformanceTable(
-				'Nejhorší 4 akcie dne',
-				'Nejhorší výkon vůči poslednímu obchodnímu dni',
-				array_slice(array_reverse($dailyPerformance), 0, 4),
+			$this->createStockPerformanceTable(
+				'Nejhorší 4 akcie ' . $period,
+				'Nejhorší výkon ' . $comparison,
+				array_slice(array_reverse($performance), 0, 4),
 			),
 		];
 	}
 
 	/**
-	 * @param array<int, array{id: string, name: string, ticker: string, trend: float}> $dailyPerformance
+	 * @param array<int, array{id: string, name: string, ticker: string, trend: float}> $rows
 	 */
-	private function createStockDailyPerformanceTable(
+	private function createStockPerformanceTable(
 		string $label,
 		string $value,
-		array $dailyPerformance,
+		array $rows,
 	): DashboardValueTable
 	{
 		$table = new DashboardValueTable(
@@ -605,7 +607,7 @@ class DashboardValueBuilderFacade implements DashboardValueBuilder
 			],
 		);
 
-		foreach ($dailyPerformance as $performance) {
+		foreach ($rows as $performance) {
 			$trend = $performance['trend'];
 
 			$table->addData([

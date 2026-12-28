@@ -85,6 +85,39 @@ class DashboardStockPerformanceProviderTest extends TestCase
 		self::assertSame(-2.0, $provider->getDailyPerformance($owner)[0]['trend']);
 	}
 
+	public function testEachPeriodRanksOpenHoldingsUsingItsOwnComparisonDate(): void
+	{
+		$owner = $this->owner();
+		$assets = [];
+		foreach (['AAA' => 1, 'BBB' => -1] as $ticker => $direction) {
+			$asset = $this->createMock(StockAsset::class);
+			$asset->method('getId')->willReturn(Uuid::uuid4());
+			$asset->method('getTicker')->willReturn($ticker);
+			$asset->method('shouldBeUpdated')->willReturn(true);
+			$asset->expects(self::exactly(3))->method('getTrend')->willReturnCallback(
+				static fn (ImmutableDateTime $date): float => $direction * match ($date->format('Y-m-d')) {
+					'2026-10-31' => 1.0,
+					'2026-10-25' => -2.0,
+					'2026-10-02' => 3.0,
+				},
+			);
+			$assets[] = $asset;
+		}
+
+		$stocks = $this->createMock(StockAssetRepository::class);
+		$stocks->expects(self::exactly(3))->method('findWithPositionsForAppAdmin')->with($owner, true)
+			->willReturn($assets);
+		$provider = new DashboardStockPerformanceProvider(
+			$stocks,
+			$this->clock(),
+			new PortfolioStatisticCache(new MemoryStorage(), $this->createStub(Connection::class)),
+		);
+		self::assertSame('AAA', $provider->getDailyPerformance($owner)[0]['ticker']);
+		self::assertSame(['BBB', 'AAA'], array_column($provider->getPerformance($owner, 7), 'ticker'));
+		self::assertSame([3.0, -3.0], array_column($provider->getPerformance($owner, 30), 'trend'));
+		self::assertSame(1.0, $provider->getPerformance($owner, 1)[0]['trend']);
+	}
+
 	private function clock(): DatetimeFactory
 	{
 		$clock = $this->createStub(DatetimeFactory::class);

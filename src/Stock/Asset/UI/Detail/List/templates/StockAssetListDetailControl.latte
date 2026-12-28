@@ -8,6 +8,7 @@
 	{var $target = $holding->getHtmlTarget()}
 	{var $weight = $totalInvestedAmountInCzk > 0 ? ($holding->getCurrentPriceInCzk()->getPrice()|ruleOfThree:$totalInvestedAmountInCzk) : 0.0}
 	<article id="{$target}" aria-labelledby="name-{$target}" x-data="stockPositionDetail"
+		x-on:click.outside="clearPurchases()" x-on:keydown.escape.window="clearPurchases()"
 		class="@container mt-6 scroll-mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 shadow-sm">
 		<div class="flex flex-wrap items-center justify-between gap-2 bg-gray-50 px-3 py-2.5 @lg:px-4">
 			<div class="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 @2xl:w-auto">
@@ -19,7 +20,7 @@
 			</div>
 			<div class="flex w-full items-center gap-2 text-[13px] font-semibold text-blue-700 @2xl:w-auto">
 				<button type="button" class="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 whitespace-nowrap hover:bg-blue-100"
-					aria-controls="orders-{$target}" x-bind:aria-expanded="purchasesOpen" x-on:click="purchasesOpen = !purchasesOpen">
+					aria-controls="orders-{$target}" x-bind:aria-expanded="purchasesOpen" x-on:click="clearPurchases(); purchasesOpen = !purchasesOpen">
 					<span x-text="purchasesOpen ? 'Skrýt nákupy' : 'Zobrazit nákupy'">Skrýt nákupy</span>
 					<span x-bind:class="{ 'rotate-180': purchasesOpen }">{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4']}</span>
 				</button>
@@ -53,7 +54,15 @@
 						{var $gain = $row->getPriceDiff()}
 						{var $difference = $gain->getPriceDifference()}
 						{var $share = $holding->getPiecesCount() > 0 ? ($order->getOrderPiecesCount()|ruleOfThree:$holding->getPiecesCount()) : 0}
-						<tr class="h-8 hover:bg-blue-50/60 @lg:h-[30px]" x-bind:class="{ 'bg-blue-50': activePurchases.includes({$index}) }">
+						<tr tabindex="0" aria-describedby="purchase-{$target}-{$index}"
+							class="h-8 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 @lg:h-[30px]"
+							x-bind:class="{ 'bg-blue-50': activePurchases.includes({$index}) }"
+							x-bind:aria-selected="selection?.indices[0] === {$index}"
+							x-on:mouseenter="inspectPurchase($refs.purchase{$index}, {$index})"
+							x-on:focus="inspectPurchase($refs.purchase{$index}, {$index})"
+							x-on:click="selectPurchase($refs.purchase{$index}, {$index})"
+							x-on:keydown.enter.prevent="$el.click()" x-on:keydown.space.prevent="$el.click()"
+							x-on:mouseleave="preview = null" x-on:blur="preview = null">
 							<td class="border-r border-gray-100 text-left font-semibold">
 								<span class="hidden @min-[405px]:inline">{$order->getOrderDate()|datetimeFormat:App\Utils\Datetime\DatetimeConst::SYSTEM_DATE_FORMAT}</span>
 								<time class="@min-[405px]:hidden" datetime="{$order->getOrderDate()|datetimeFormat:'Y-m-d'}">{$order->getOrderDate()|datetimeFormat:'d.m.y'}</time>

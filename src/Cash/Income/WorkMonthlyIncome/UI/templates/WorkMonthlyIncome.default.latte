@@ -159,9 +159,10 @@
 						<div><h2>Přehled za rok {$selectedYear}</h2><small>{$history->amount|currency:$czk} za {$history->hours|number:2, ',', ' '} h</small></div>
 						{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4']}
 					</summary>
-					<div class="grid sm:grid-cols-2 sm:gap-x-5">
-						<div n:foreach="$workMonthlyIncomes as $row" class="fin-line">
-							<b>{$row->getFormatedName()}</b><small>{$row->getHours()|number:2, ',', ' '} h</small>
+					<div class="grid gap-x-5 @min-[710px]:grid-cols-2">
+						<div n:foreach="$workMonthlyIncomes as $row" class="fin-line fin-income-month">
+							<b class="text-left">{$row->getFormatedName()}</b>
+							<small>{$row->getHours()|number:2, ',', ' '} h</small>
 							<b>{$row->getSummaryPrice()|summaryPriceFormat}</b>
 						</div>
 					</div>

@@ -21,6 +21,17 @@ use Ramsey\Uuid\UuidInterface;
 class PortuAssetPriceRecordRepository extends BaseRepository
 {
 
+	public function findLastForAppAdmin(AppAdmin $appAdmin): PortuAssetPriceRecord|null
+	{
+		$result = $this->createQueryBuilderForAppAdmin($appAdmin)
+			->orderBy('portuAssetPriceRecord.date', OrderBy::DESC->value)
+			->setMaxResults(1)
+			->getQuery()
+			->getOneOrNullResult();
+		assert($result === null || $result instanceof PortuAssetPriceRecord);
+		return $result;
+	}
+
 	public function findFirstInPeriod(
 		PortuPosition $portuPosition,
 		ImmutableDateTime $start,

@@ -36,6 +36,33 @@ test('monthly income dashboard keeps the primary progress and detailed scenarios
 	}
 });
 
+test('a purchase row previews and selects its own price marker', async ({ page }) => {
+	await login(page);
+	const frontendErrors = watchFrontendErrors(page);
+	try {
+		await page.goto('stock-asset-position-detail/');
+		const position = page.getByRole('article').filter({ has: page.getByRole('table', { name: /^Nákupy / }) }).first();
+		const row = position.getByRole('row').filter({ has: page.getByRole('cell') }).first();
+		const marker = position.getByRole('button', { name: /^Nákup za / }).first();
+		const tooltip = position.getByRole('tooltip');
+		const id = await marker.getAttribute('aria-describedby');
+		await row.hover();
+		await expect(tooltip).toHaveAttribute('id', id!);
+		await position.getByRole('heading', { name: 'Cena za akcii' }).hover();
+		await expect(tooltip).toBeHidden();
+
+		await row.click();
+		await position.getByRole('heading', { name: 'Cena za akcii' }).hover();
+		await expect(row).toHaveAttribute('aria-selected', 'true');
+		await expect(tooltip).toHaveAttribute('id', id!);
+		await page.keyboard.press('Escape');
+		await expect(tooltip).toBeHidden();
+		frontendErrors.assertNoErrors();
+	} finally {
+		frontendErrors.dispose();
+	}
+});
+
 test('currency overview converts an amount and switches the responsive quick table', async ({ page }) => {
 	await login(page);
 	const frontendErrors = watchFrontendErrors(page);
