@@ -1,14 +1,26 @@
 # My Portfolio Tracker
 
-My Portfolio Tracker brings stocks, crypto and Portu investments into one portfolio on the web and macOS. It downloads market prices and exchange rates to show the total value in CZK.
+My Portfolio Tracker is a self-hosted app for managing investments, researching stocks and planning your finances on the web and macOS. It uses your portfolio history and actual spending to estimate when your investments could cover your living expenses.
 
-## What you can do
+## Portfolio performance and dividends
 
-- **Track performance** month by month and see how deposits and investment returns each contributed to portfolio growth.
-- **Plan dividend income** with a calendar that shows payment dates and separates announced dividends from forecasts.
-- **Research stocks** by comparing market prices with valuation models, analyst estimates and your own watchlist targets.
-- **Set financial goals** for how much you invest, earn each month or collect in dividends after tax.
-- **Review spending and income** by importing bank statements, categorizing expenses and calculating earnings from hours logged in Harvest.
+- **Track stocks, crypto and Portu** in one portfolio. Record stock trades by broker, review open and closed positions and update Portu balances. Background jobs download market prices and exchange rates.
+- **Measure performance** by separating deposits from investment returns. Compare time-weighted returns across months or years and see how much each holding contributed.
+- **Forecast dividend income** by company and month. Check payment dates, distinguish announced dividends from estimates and compare scenarios after tax.
+
+## Stock research and investment planning
+
+- **Research stocks** by comparing company fundamentals and dividend safety. Check market prices against fair value estimates from several models, analyst forecasts and your own watchlist targets.
+- **Simulate a purchase** through the [read-only MCP server](doc/mcp.md) to see how it would change your average purchase price, sector exposure and estimated annual dividends.
+- **Build an investment plan** for a specific budget. Export portfolio data from the web app for AI analysis in Codex, then import the plan to review proposed purchases, risks and alternatives.
+
+## Personal finances and long-term goals
+
+- **Review spending** by importing CSV or PDF statements from Komerční banka and breaking down expenses by category and tag.
+- **Track work income** from hours logged in Harvest. Combine time entries with GitLab issues to prepare standup notes and export work reports as PDFs.
+- **Estimate Czech taxes and insurance contributions** as a self-employed investor. Review work income, stock sales and dividends, then compare projected payments with advances already paid.
+- **Set recurring goals** for how much you invest, earn or collect in dividends after tax. Get [macOS notifications](doc/desktop.md#macos-notifications) when you reach milestones.
+- **Plan for financial independence** in the web app using your current portfolio and the past 12 months of spending and contributions. Adjust expected returns, inflation and the withdrawal rate to see how your target and timeline change.
 
 ## Run the web app locally
 
@@ -39,6 +51,8 @@ Sign in at [http://127.0.0.1:8080](http://127.0.0.1:8080). MariaDB listens on `1
 - **Harvest** — Set `parameters.workMonthlyIncome.ownerUsername` to the account that should receive imports. The username must exist and defaults to `filip`.
 
 ## macOS app
+
+The [macOS client](doc/desktop.md#recording-portfolio-changes) lets you record stock trades, update Portu balances and edit watchlists and dividend forecasts. Use the web app to import bank statements, run tax calculations and create investment plans.
 
 The Electron client connects to the server configured in `clients/desktop/src/main/auth/connection.json`. You can run it without starting the local web app.
 
