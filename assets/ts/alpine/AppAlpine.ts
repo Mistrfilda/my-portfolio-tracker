@@ -20,6 +20,7 @@ import dashboardHistory from "./DashboardHistory";
 import financeTrend from "./FinanceTrend";
 import incomePlan from "./IncomePlan";
 import expensePayments from "./ExpensePayments";
+import portfolioGoals from "./PortfolioGoals";
 
 naja.initialize();
 registerExtensions(naja);
@@ -115,6 +116,7 @@ Alpine.data('dashboardHistory', dashboardHistory);
 Alpine.data('financeTrend', financeTrend);
 Alpine.data('incomePlan', incomePlan);
 Alpine.data('expensePayments', expensePayments);
+Alpine.data('portfolioGoals', (root: HTMLElement) => portfolioGoals(root, chartRenderer));
 
 Alpine.data('stockAiAnalysisDetail', () => ({
 	init() {

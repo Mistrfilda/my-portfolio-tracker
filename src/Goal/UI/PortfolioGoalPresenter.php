@@ -8,14 +8,11 @@ use App\Goal\PortfolioGoalOverview;
 use App\Goal\PortfolioGoalRepository;
 use App\Goal\PortfolioGoalUpdateFacade;
 use App\UI\Base\BaseAdminPresenter;
-use App\UI\Control\Chart\ChartControl;
-use App\UI\Control\Chart\ChartControlFactory;
-use App\UI\Control\Chart\ChartType;
 use App\UI\Control\Datagrid\Datagrid;
 use App\UI\Control\Form\AdminForm;
 use App\UI\FlashMessage\FlashMessageType;
 use Mistrfilda\Datetime\DatetimeFactory;
-use Nette\Application\BadRequestException;
+use Nette\Utils\Json;
 
 /**
  * @property-read PortfolioGoalPresenterTemplate $template
@@ -28,7 +25,6 @@ class PortfolioGoalPresenter extends BaseAdminPresenter
 		private PortfolioGoalRepository $portfolioGoalRepository,
 		private PortfolioGoalFormFactory $portfolioGoalFormFactory,
 		private PortfolioGoalUpdateFacade $portfolioGoalUpdateFacade,
-		private ChartControlFactory $chartControlFactory,
 		private DatetimeFactory $datetimeFactory,
 	)
 	{
@@ -47,6 +43,18 @@ class PortfolioGoalPresenter extends BaseAdminPresenter
 		$this->template->overview = $overview;
 		$this->template->chartGoal = $overview->getChartGoal($goalId);
 		$this->template->heading = 'Cíle portfolia';
+	}
+
+	public function renderDefault(): void
+	{
+		$charts = [];
+		foreach ($this->template->overview->goals as $id => $goal) {
+			if ($goal->getStatistics() !== []) {
+				$charts[$id] = (new PortfolioGoalChartDataProvider($goal))->getChartData();
+			}
+		}
+
+		$this->template->goalCharts = Json::encode($charts);
 	}
 
 	public function handleStartGoal(string $id): void
@@ -96,12 +104,6 @@ class PortfolioGoalPresenter extends BaseAdminPresenter
 	protected function createComponentPortfolioGoalGrid(): Datagrid
 	{
 		return $this->portfolioGoalGridFactory->create($this->template->overview->year);
-	}
-
-	protected function createComponentGoalChart(): ChartControl
-	{
-		$goal = $this->template->chartGoal ?? throw new BadRequestException('Goal not found.');
-		return $this->chartControlFactory->create(ChartType::LINE, new PortfolioGoalChartDataProvider($goal));
 	}
 
 }

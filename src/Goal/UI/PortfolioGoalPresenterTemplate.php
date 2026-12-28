@@ -16,6 +16,8 @@ class PortfolioGoalPresenterTemplate extends BaseAdminPresenterTemplate
 
 	public PortfolioGoal|null $chartGoal;
 
+	public string $goalCharts;
+
 	public ImmutableDateTime $now;
 
 }

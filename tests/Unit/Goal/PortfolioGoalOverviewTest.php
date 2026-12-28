@@ -61,6 +61,27 @@ class PortfolioGoalOverviewTest extends TestCase
 		self::assertSame($active, $overview->getChartGoal(null));
 	}
 
+	public function testChartPrefersAnActiveGoalButRespectsAnExplicitSelection(): void
+	{
+		$active = $this->goal('2026-03-01', '2026-03-31', PortfolioGoalRepeatableEnum::MONTHLY);
+		$active->start(0, 20, $active->getStartDate());
+		$closed = $this->goal('2026-01-01', '2026-12-31');
+		$closed->end(110, $active->getStartDate());
+		$overview = new PortfolioGoalOverview([$closed, $active], 2026, null);
+
+		self::assertSame($active, $overview->getChartGoal(null));
+		self::assertSame($closed, $overview->getChartGoal($closed->getId()->toString()));
+	}
+
+	public function testPlannedGoalCanBeSelectedBeforeDailyValuesExist(): void
+	{
+		$planned = $this->goal('2027-01-01', '2027-12-31');
+		$overview = new PortfolioGoalOverview([$planned], 2026, 2027);
+
+		self::assertSame($planned, $overview->getChartGoal(null));
+		self::assertSame($planned, $overview->getChartGoal($planned->getId()->toString()));
+	}
+
 	public function testEmptyYearHasNoSuccessRateOrChart(): void
 	{
 		$overview = new PortfolioGoalOverview([], 2026, null);

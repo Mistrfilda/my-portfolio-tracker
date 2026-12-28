@@ -91,13 +91,17 @@ final readonly class PortfolioGoalOverview
 			return $this->goals[$goalId] ?? null;
 		}
 
+		if ($this->results->active > 0) {
+			return $this->highlights[0];
+		}
+
 		foreach ($this->goals as $goal) {
 			if ($goal->getStatistics() !== []) {
 				return $goal;
 			}
 		}
 
-		return null;
+		return array_first($this->goals);
 	}
 
 	/** @param array<int, list<PortfolioGoal>> $months */
