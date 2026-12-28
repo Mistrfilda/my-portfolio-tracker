@@ -36,7 +36,7 @@ class TestDesktopNotificationCommand extends Command
 			'message',
 			null,
 			InputOption::VALUE_REQUIRED,
-			'Custom notification text (up to 240 characters)',
+			'Custom notification text (up to 240 characters, no four-byte characters such as emoji)',
 			'Oznámení ze serveru fungují. Kliknutím otevřete přehled portfolia.',
 		);
 		$this->setHelp(
@@ -50,6 +50,11 @@ class TestDesktopNotificationCommand extends Command
 		$message = trim(TypeValidator::validateString($input->getOption('message')));
 		if ($username === '' || $message === '' || mb_strlen($message) > 240) {
 			$output->writeln('<error>Provide a username and a message of 1 to 240 characters.</error>');
+			return self::INVALID;
+		}
+
+		if (preg_match('/[\x{10000}-\x{10FFFF}]/u', $message) !== 0) {
+			$output->writeln('<error>Use a message without emoji or other four-byte characters.</error>');
 			return self::INVALID;
 		}
 

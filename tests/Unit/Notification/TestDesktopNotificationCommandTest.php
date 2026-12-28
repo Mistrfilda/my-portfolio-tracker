@@ -47,6 +47,7 @@ class TestDesktopNotificationCommandTest extends TestCase
 			['username' => ' '],
 			['username' => 'alice', '--message' => ' '],
 			['username' => 'alice', '--message' => str_repeat('ž', 241)],
+			['username' => 'alice', '--message' => 'Ahoj z backendu 🚀'],
 			['username' => 'missing'],
 		] as $input) {
 			self::assertSame(Command::INVALID, $tester->execute($input));
