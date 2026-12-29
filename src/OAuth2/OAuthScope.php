@@ -27,8 +27,8 @@ enum OAuthScope: string
 			self::MARKET_READ => 'Čtení měnových kurzů a dividend společností',
 			self::HOME_READ => 'Čtení vlastních domácích zařízení a měření',
 			self::HOME_WRITE => 'Zápis měření vlastních domácích zařízení',
-			self::MCP_READ => 'Čtení portfolia, valuací, dividend, AI analýz, investičních plánů a daňových přehledů '
-				. 'včetně příjmů, plateb a darů přes MCP',
+			self::MCP_READ => 'Čtení portfolia, výkonnosti, cílů, valuací, dividend, AI analýz, investičních plánů, '
+				. 'výdajů, bankovních transakcí, příjmů z práce a daňových přehledů včetně plateb a darů přes MCP',
 		};
 	}
 

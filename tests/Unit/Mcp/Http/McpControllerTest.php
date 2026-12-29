@@ -11,8 +11,13 @@ use App\Mcp\McpServerFactory;
 use App\Mcp\Prompt\InvestmentPrompts;
 use App\Mcp\Support\McpInvalidInputException;
 use App\Mcp\Tool\AiAnalysesTool;
+use App\Mcp\Tool\AssetsOverviewTool;
+use App\Mcp\Tool\ExpensesTool;
+use App\Mcp\Tool\IncomeTool;
 use App\Mcp\Tool\InvestmentPlansTool;
+use App\Mcp\Tool\PortfolioGoalsTool;
 use App\Mcp\Tool\PortfolioOverviewTool;
+use App\Mcp\Tool\PortfolioPerformanceTool;
 use App\Mcp\Tool\SearchStocksTool;
 use App\Mcp\Tool\SimulateStockPurchaseTool;
 use App\Mcp\Tool\StockDividendsTool;
@@ -20,6 +25,7 @@ use App\Mcp\Tool\StockPriceHistoryTool;
 use App\Mcp\Tool\StockValuationDetailTool;
 use App\Mcp\Tool\TaxOverviewTool;
 use App\Mcp\Tool\WatchlistTool;
+use App\Mcp\Tool\WorkIncomeTool;
 use App\OAuth2\Authorization\OAuthUserAuthenticator;
 use App\OAuth2\Client\OAuthClient;
 use App\OAuth2\Client\OAuthClientRepository;
@@ -337,8 +343,28 @@ class McpControllerTest extends TestCase
 		self::assertIsArray($toolsBody);
 		self::assertIsArray($toolsBody['result']);
 		self::assertIsArray($toolsBody['result']['tools']);
-		self::assertCount(10, $toolsBody['result']['tools']);
+		self::assertCount(16, $toolsBody['result']['tools']);
 		$tools = array_column($toolsBody['result']['tools'], null, 'name');
+		foreach ([
+			'get_expenses' => ['year', 'month', 'section', 'offset', 'category', 'tagId'],
+			'get_income' => ['year', 'month', 'accountType', 'section', 'offset'],
+			'get_work_income' => ['year'],
+			'get_portfolio_goals' => ['year', 'status', 'goalId', 'offset'],
+			'get_assets_overview' => [],
+			'get_portfolio_performance' => ['year', 'month'],
+		] as $name => $parameters) {
+			self::assertArrayHasKey($name, $tools);
+			$tool = $tools[$name];
+			self::assertIsArray($tool);
+			self::assertIsArray($tool['annotations']);
+			self::assertTrue($tool['annotations']['readOnlyHint']);
+			self::assertFalse($tool['annotations']['destructiveHint']);
+			self::assertIsArray($tool['inputSchema']);
+			$properties = $tool['inputSchema']['properties'] ?? [];
+			self::assertIsArray($properties);
+			self::assertEqualsCanonicalizing($parameters, array_keys($properties));
+		}
+
 		self::assertArrayHasKey('get_tax_overview', $tools);
 		$taxTool = $tools['get_tax_overview'];
 		self::assertIsArray($taxTool);
@@ -402,6 +428,12 @@ class McpControllerTest extends TestCase
 			self::createStub(InvestmentPlansTool::class),
 			self::createStub(SimulateStockPurchaseTool::class),
 			self::createStub(TaxOverviewTool::class),
+			self::createStub(ExpensesTool::class),
+			self::createStub(IncomeTool::class),
+			self::createStub(WorkIncomeTool::class),
+			self::createStub(PortfolioGoalsTool::class),
+			self::createStub(AssetsOverviewTool::class),
+			self::createStub(PortfolioPerformanceTool::class),
 			new InvestmentPrompts(),
 		);
 	}
@@ -422,6 +454,12 @@ class McpControllerTest extends TestCase
 			self::createStub(InvestmentPlansTool::class),
 			self::createStub(SimulateStockPurchaseTool::class),
 			self::createStub(TaxOverviewTool::class),
+			self::createStub(ExpensesTool::class),
+			self::createStub(IncomeTool::class),
+			self::createStub(WorkIncomeTool::class),
+			self::createStub(PortfolioGoalsTool::class),
+			self::createStub(AssetsOverviewTool::class),
+			self::createStub(PortfolioPerformanceTool::class),
 			new InvestmentPrompts(),
 		) extends McpServerFactory {
 

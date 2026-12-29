@@ -36,24 +36,7 @@ class PortfolioGoalSerializer
 
 		$items = [];
 		foreach ($overview->goals as $goal) {
-			$statistics = $goal->getStatistics();
-			ksort($statistics);
-			$history = [];
-			foreach ($statistics as $date => $value) {
-				$history[] = [
-					'date' => $date,
-					'value' => $value,
-					'plannedValue' => $goal->getPace(new ImmutableDateTime($date))->plannedValue,
-				];
-			}
-
-			$closed = PortfolioGoalResults::isClosed($goal);
-			$items[] = [
-				'goal' => $this->serialize($goal, $now),
-				'status' => $goal->isActive() ? 'active' : ($closed ? 'closed' : 'planned'),
-				'finalValue' => $closed ? $goal->getValueAtEnd() : null,
-				'history' => $history,
-			];
+			$items[] = $this->item($goal, $now) + ['history' => $this->history($goal)];
 		}
 
 		return [
@@ -67,8 +50,36 @@ class PortfolioGoalSerializer
 		];
 	}
 
+	/** @return array{goal: array<string, mixed>, status: string, finalValue: float|null} */
+	public function item(PortfolioGoal $goal, ImmutableDateTime $now): array
+	{
+		$closed = PortfolioGoalResults::isClosed($goal);
+		return [
+			'goal' => $this->serialize($goal, $now),
+			'status' => $goal->isActive() ? 'active' : ($closed ? 'closed' : 'planned'),
+			'finalValue' => $closed ? $goal->getValueAtEnd() : null,
+		];
+	}
+
+	/** @return list<array{date: string, value: int|float, plannedValue: float}> */
+	public function history(PortfolioGoal $goal): array
+	{
+		$statistics = $goal->getStatistics();
+		ksort($statistics);
+		$history = [];
+		foreach ($statistics as $date => $value) {
+			$history[] = [
+				'date' => $date,
+				'value' => $value,
+				'plannedValue' => $goal->getPace(new ImmutableDateTime($date))->plannedValue,
+			];
+		}
+
+		return $history;
+	}
+
 	/** @return array<string, int|float|null> */
-	private function results(PortfolioGoalResults $results): array
+	public function results(PortfolioGoalResults $results): array
 	{
 		return [
 			'closed' => $results->closed,

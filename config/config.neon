@@ -325,6 +325,12 @@ services:
 	- App\Mcp\Tool\InvestmentPlansTool
 	- App\Mcp\Tool\SimulateStockPurchaseTool
 	- App\Mcp\Tool\TaxOverviewTool
+	- App\Mcp\Tool\ExpensesTool
+	- App\Mcp\Tool\IncomeTool
+	- App\Mcp\Tool\WorkIncomeTool
+	- App\Mcp\Tool\PortfolioGoalsTool
+	- App\Mcp\Tool\AssetsOverviewTool
+	- App\Mcp\Tool\PortfolioPerformanceTool
 	- App\Mcp\Prompt\InvestmentPrompts
 	- App\Mcp\McpServerFactory
 	- App\Mcp\Http\McpController(corsAllowedOrigins: %api.corsAllowedOrigins%)

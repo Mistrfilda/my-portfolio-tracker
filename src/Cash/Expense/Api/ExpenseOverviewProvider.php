@@ -36,6 +36,39 @@ final readonly class ExpenseOverviewProvider
 	/** @return array<string, mixed> */
 	public function get(int $year, int|null $month): array
 	{
+		$expenses = $this->getExpenses($year, $month);
+		$personal = new SummaryPrice(CurrencyEnum::CZK);
+		$work = new SummaryPrice(CurrencyEnum::CZK);
+		$incomes = $this->income->findByYearAndMonthAndBankAccountType($year, $month, BankAccountTypeEnum::PERSONAL);
+		foreach ($incomes as $income) {
+			$personal->addBankIncome($income);
+		}
+
+		foreach ($this->workIncome->findByYearAndMonth($year, $month) as $income) {
+			$work->addWorkMonthlyIncome($income);
+		}
+
+		return [
+			...$expenses,
+			'personalIncome' => $personal->getPrice(),
+			'workIncome' => $work->getPrice(),
+			'dividendIncome' => $this->dividendIncome($year, $month),
+		];
+	}
+
+	/**
+	 * @return array{
+	 *     year: int, month: int|null, currency: string, total: float, investments: float, excludingInvestments: float,
+	 *     accounts: list<array{name: string, amount: float}>,
+	 *     tags: list<array{id: int, name: string, amount: float, count: int}>,
+	 *     categories: list<array{name: string, amount: float, items: list<array{
+	 *         settled: string|null, transaction: string|null, account: string, type: string,
+	 *         mainTag: string|null, tagIds: list<int>, amount: float
+	 *     }>}>
+	 * }
+	 */
+	public function getExpenses(int $year, int|null $month): array
+	{
 		$owner = $this->currentUser->getAppAdmin();
 		$data = new ExpenseOverviewDataSet($this->expenses->findForOverview($year, $month));
 		$accounts = [];
@@ -64,7 +97,9 @@ final readonly class ExpenseOverviewProvider
 			$items = [];
 			foreach ($group->getExpenses() as $expense) {
 				$account = $expense->getBankAccount();
-				$accounts[$account->getId()->toString()]['amount'] += $expense->getAmount();
+				$accountId = $account->getId()->toString();
+				$accounts[$accountId] ??= ['name' => $account->getFormattedName(), 'amount' => 0.0];
+				$accounts[$accountId]['amount'] += $expense->getAmount();
 				$ids = [];
 				foreach ($expense->getOtherTags() as $tag) {
 					if (isset($tags[$tag->getId()])) {
@@ -94,17 +129,6 @@ final readonly class ExpenseOverviewProvider
 			$categories[] = ['name' => $group->getCategoryName(), 'amount' => $amount, 'items' => $items];
 		}
 
-		$personal = new SummaryPrice(CurrencyEnum::CZK);
-		$work = new SummaryPrice(CurrencyEnum::CZK);
-		$incomes = $this->income->findByYearAndMonthAndBankAccountType($year, $month, BankAccountTypeEnum::PERSONAL);
-		foreach ($incomes as $income) {
-			$personal->addBankIncome($income);
-		}
-
-		foreach ($this->workIncome->findByYearAndMonth($year, $month) as $income) {
-			$work->addWorkMonthlyIncome($income);
-		}
-
 		$total = $data->selectedSummaryPrice->getPrice();
 		return [
 			'year' => $year,
@@ -113,9 +137,6 @@ final readonly class ExpenseOverviewProvider
 			'total' => $total,
 			'investments' => $investments,
 			'excludingInvestments' => $total - $investments,
-			'personalIncome' => $personal->getPrice(),
-			'workIncome' => $work->getPrice(),
-			'dividendIncome' => $this->dividendIncome($year, $month),
 			'accounts' => array_values($accounts),
 			'tags' => array_values($tags),
 			'categories' => $categories,
