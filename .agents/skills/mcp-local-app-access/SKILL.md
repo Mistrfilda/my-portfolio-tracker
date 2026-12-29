@@ -15,58 +15,19 @@ Use this skill for MCP-assisted exploration of the real local UI behind login. U
 - If the direct Playwright tools are not visible, perform tool discovery for `mcp__playwright__browser_navigate` before reporting Playwright unavailable.
 - When the user explicitly requests Chrome DevTools MCP, use that direct MCP tool family instead and keep the same target and authentication flow below.
 
-### Source of truth
+### Target and login
 
-- Use `.env.browser-tests` as the source of truth for local MCP browser sessions.
-- Required variables:
-
-```dotenv
-PLAYWRIGHT_BASE_URL=http://localhost:8000
-PLAYWRIGHT_LOGIN_USERNAME=
-PLAYWRIGHT_LOGIN_PASSWORD=
-```
-
-- `PLAYWRIGHT_BASE_URL` must point to an already running local app.
-- Never commit, edit, or print `.env.browser-tests`; it contains local secrets.
-- Use stored login credentials only when permitted by the current task and active secret-handling instructions, and only in the real login form. Never put credentials in URLs.
-- Do not paste the username or password into user-facing output, plans, summaries, logs, examples, or project files.
+1. Navigate directly to the requested URL. If no URL is given, use the configured local `PLAYWRIGHT_BASE_URL`. Reuse the running app and any authenticated session in your isolated browser.
+2. If login is needed, verify the expected local instance **before filling anything**. Check that the final page and resolved form submission target both belong to that instance's origin (scheme, host, port) and login route. A supplied URL or a similar-looking form alone does not establish a trusted target. Stop on an unexpected origin or redirect.
+3. A request to inspect the local app permits a configured tool to use `PLAYWRIGHT_LOGIN_USERNAME` and `PLAYWRIGHT_LOGIN_PASSWORD` from `.env.browser-tests` internally, only in that instance's real login form. Use the username field `input[name="username"]`, password label `Heslo`, and button `Přihlásit se`.
+4. The app can restore the original page directly through a backlink. If you land on `Dashboard` instead, navigate back to the requested URL. A required password change blocks login verification. Do not change the account as part of inspection.
+5. Verify the final route, including relevant query parameters, and a page-specific heading or landmark before reporting UI findings. Check console messages and page errors. Use snapshots for navigation and screenshots for layout.
 
 ### Credential handling
 
-- Reuse an authenticated MCP session before considering credentials. An explicit target URL does not require reading `.env.browser-tests` if that page already opens.
-- When login is needed and credential use is permitted, confirm that `.env.browser-tests` and its required keys exist without printing their values; parse them only in the outer orchestration call that immediately passes them to the MCP login form.
-- Keep the command result containing credentials internal. Do not emit it with `text()`, console output, logs, errors, or a returned code sample.
-- Do not try to read `.env.browser-tests` from Playwright page evaluation or `browser_run_code_unsafe`; the isolated browser runtime may not expose Node.js `fs`, `process`, or `require`.
-- Prefer the standard form-fill and click tools. If credentials are interpolated into generated browser code, keep that entire nested tool result un-emitted and return only a non-secret success status.
-- If active instructions prohibit reading stored credentials, do not treat this skill as an exception. Continue source inspection and report that authenticated browser verification needs a permitted login path.
-
-### Required navigation flow
-
-Use this exact sequence whenever the user provides a target URL:
-
-1. Store the exact requested URL as `targetUrl`; do not replace it with `PLAYWRIGHT_BASE_URL`.
-2. Navigate directly to `targetUrl` first. Reuse an authenticated session when the application opens normally.
-3. Only if login is required, check the permitted credential path above and the required keys without emitting their values.
-4. If the application redirects to `/login/` and credential use is permitted, log in through the real UI using:
-   - username: `input[name="username"]`,
-   - password: label `Heslo`,
-   - submit: button `Přihlásit se`.
-5. Wait until the `Dashboard` heading is visible, then explicitly navigate to `targetUrl` again. Do not stop on the Dashboard or base URL.
-6. Before analysing the UI, assert both:
-   - the final URL matches the requested route, allowing only expected canonicalization or query parameters,
-   - a page-specific title, heading, or landmark is visible.
-7. Prefer MCP snapshots for navigation and assertions. Use screenshots when visual layout is part of the task.
-8. Check console messages and page errors after exploration.
-
-When no target URL is supplied, obtain only `PLAYWRIGHT_BASE_URL` from `.env.browser-tests` as `targetUrl` and follow the same authentication checks. Reuse the already running local app; do not start another development server.
-
-If the MCP browser cannot reach `targetUrl` or `PLAYWRIGHT_BASE_URL`, report that the local app is not reachable instead of guessing selectors or routes.
-
-### Completion gate
-
-- Do not claim that the requested page was inspected merely because login or the Dashboard succeeded.
-- Do not produce UI conclusions until the final URL and a target-specific page marker have both been verified.
-- If authentication succeeds but the target assertion fails, fix the navigation first or report the exact blocker.
+- Never inspect, print, edit, or commit `.env.browser-tests`. Keep credentials out of model context, URLs, generated code, logs, traces and tool output. Do not read the file through browser evaluation or interpolate secrets into browser scripts.
+- The [test runner](../../../playwright.config.ts) loads its own configuration. A test run does not authenticate the isolated MCP browser.
+- If the target is unreachable or the available tools cannot complete login without exposing credentials, report the limitation and continue with accessible pages and relevant source files.
 
 ### Safety rules
 

@@ -22,9 +22,9 @@ Use this skill when you need a running, isolated local application stack (PHP 8.
 	- Valkey 9: internal service `valkey:6379` (no host port exposed)
 	- RabbitMQ 4 Management UI: `http://127.0.0.1:15673` (`DEV_RABBITMQ_UI_PORT`), user `portfolio`, password `dev`
 - Configuration and isolation:
-	- Inside the `php` container, `DOCKER_DEV=1` enables Tracy debug mode and loads `config/config.dev.neon` last in `src/Bootstrap.php`, pointing DB, Valkey, and RabbitMQ at the Docker services and disabling external Discord/monitoring webhooks.
+	- Inside the `php` container, `DOCKER_DEV=1` enables Tracy debug mode and loads `config/config.dev.neon` in `src/Bootstrap.php`, pointing DB, Valkey, and RabbitMQ at the Docker services and disabling external Discord/monitoring webhooks.
 	- `tests/Integration/IntegrationTestCase.php` skips the host-local `integration.test.local.neon` override when `DOCKER_DEV=1`.
-	- Only `/var/www/temp` lives in a Docker volume (`dev-temp`) so Nette DI cache stays isolated from host paths; source files, `vendor/`, `log/`, and `www/build/` are bind-mounted from the repository root.
+	- The `dev-temp` volume isolates Nette DI cache at `/var/www/temp`. The repository bind mount shares source files, `vendor/`, `log/`, and `www/build/` with the host.
 	- `docker/dev/nginx.conf` serves both `/build/` and `/my-portfolio-tracker/www/build/` from `www/build/`. If compiled frontend assets are missing or `assets/` changed, run `npm run build-dev` on the host.
 
 ### Preflight checks
@@ -36,88 +36,74 @@ Before starting or resetting containers:
    docker info --format '{{.ServerVersion}}'
    ```
    If Docker is unavailable, report the concrete runtime limitation instead of falling back to ad-hoc PHP servers.
-2. Check whether the default stack is already running:
+2. Check the default project for running or stopped services and retained volumes:
    ```bash
-   docker compose -f compose.dev.yaml ps
+   docker compose -p my-portfolio-tracker-dev -f compose.dev.yaml ps -a
+   docker volume ls --filter label=com.docker.compose.project=my-portfolio-tracker-dev
    ```
-   - If the user already has `my-portfolio-tracker-dev` running, reuse it rather than running `down -v` (which destroys their local DB volume).
-   - If you need a completely fresh, disposable instance alongside an already running user stack, start an isolated project with distinct ports:
-     ```bash
-     DEV_HTTP_PORT=18080 DEV_DB_PORT=13307 DEV_RABBITMQ_UI_PORT=15674 \
-       docker compose -p mpt-agent-test -f compose.dev.yaml up -d --wait
-     ```
-     Pass `-p mpt-agent-test` to every follow-up `exec`, `logs`, and `down -v` command for that isolated stack.
+   Treat the default project and its volumes as user-owned even when no containers remain. Reuse an existing running stack when appropriate by setting `mpt_project=my-portfolio-tracker-dev` for the diagnostic commands below. Leave its state intact unless the user requests a change.
 
 ### Start and bootstrap a clean test environment
 
-1. Start (and build on first run or after `docker/php/Dockerfile` changes) and wait until services are healthy:
+1. For disposable work, generate a unique project name and choose three free loopback ports. Record the ID, name and ports for all subsequent commands, including across shell invocations. Replace the example ports if occupied.
    ```bash
-   docker compose -f compose.dev.yaml up -d --build --wait
+   mpt_id=$(uuidgen | tr '[:upper:]' '[:lower:]')
+   mpt_project="mpt-agent-${mpt_id:?}"
+   DEV_HTTP_PORT=18080 DEV_DB_PORT=13307 DEV_RABBITMQ_UI_PORT=15674 \
+     docker compose -p "${mpt_project:?}" -f compose.dev.yaml up -d --build --wait
    ```
-2. Always use `exec -T` in non-interactive shells. Apply Doctrine migrations against the `portfolio` database:
+2. Use `exec -T` in non-interactive shells. Install missing dependencies in the bind-mounted checkout before migrating the clean `portfolio` database:
    ```bash
-   docker compose -f compose.dev.yaml exec -T php composer migm
+   docker compose -p "${mpt_project:?}" -f compose.dev.yaml exec -T php composer install
+   docker compose -p "${mpt_project:?}" -f compose.dev.yaml exec -T php composer migm
    ```
-3. Create a disposable local admin account when UI login or user-scoped API testing is needed (four positional arguments, non-interactive):
-   ```bash
-   docker compose -f compose.dev.yaml exec -T php bin/console user:create "Test Admin" testadmin test@example.com testpass123
-   ```
+3. For UI or user-scoped API tests, follow the [local admin setup](../../../readme.md#run-the-web-app-locally) with the same project and `exec -T`. Accounts created by `user:create` must change their password in the web app before reaching the dashboard or authorizing OAuth.
 4. Optional setup depending on the task:
 	- Declare RabbitMQ exchanges and queues:
 	  ```bash
-	  docker compose -f compose.dev.yaml exec -T php composer declare-queues
+	  docker compose -p "${mpt_project:?}" -f compose.dev.yaml exec -T php composer declare-queues
 	  ```
-	- Generate OAuth 2.1 keys for API/OAuth flows (safe to run; does not overwrite existing keys in `resources/oauth`):
+	- Generate missing OAuth keys only when needed. The command writes to the host's bind-mounted `resources/oauth` and refuses to overwrite existing keys.
 	  ```bash
-	  docker compose -f compose.dev.yaml exec -T php bin/console oauth:keys:generate
+	  docker compose -p "${mpt_project:?}" -f compose.dev.yaml exec -T php bin/console oauth:keys:generate
 	  ```
 	  For client registration and token flows, follow [OAuth client setup](../oauth2-server/references/client-setup.md#server-provisioning).
 	- Download exchange rates only when the task explicitly needs live rates and outbound network access is allowed:
 	  ```bash
-	  docker compose -f compose.dev.yaml exec -T php composer currency-download
+	  docker compose -p "${mpt_project:?}" -f compose.dev.yaml exec -T php composer currency-download
 	  ```
 
 ### Working with SQL dumps
 
 - MariaDB executes `.sql`, `.sql.gz`, `.sql.xz`, and `.sql.zst` files in `docker/dev/db-init/` alphabetically only when the `dev-db-data-13.1` volume is initialized from scratch.
 - `docker/dev/db-init/00-test-db.sql` is committed to provision `my-portfolio-app-tracker-tests` for integration tests; all other files in that directory are ignored by `.gitignore` and `.dockerignore`.
-- To reload a dump or reset a dirty database in a disposable stack, recreate the volumes and run migrations if the dump predates the latest schema:
-  ```bash
-  docker compose -f compose.dev.yaml down -v
-  docker compose -f compose.dev.yaml up -d --wait
-  docker compose -f compose.dev.yaml exec -T php composer migm
-  ```
+- To reload a dump in a disposable project, follow the cleanup rules below, then repeat `up` and migrations with the same project name and ports. Reset user-owned data only on an explicit reset request for that project.
 - Treat user-supplied dumps in `docker/dev/db-init/` as potentially sensitive data: never stage, commit, copy into tracked files, or inspect private records unless explicitly requested.
 
 ### Running checks, tests, and diagnostics
 
-- Run PHP tooling inside the `php` container (which provides the required PHP 8.6 runtime and extensions):
+- Follow the [AGENTS.md validation matrix](../../../AGENTS.md#validation-matrix). Run PHP checks inside the `php` container, for example:
   ```bash
-  docker compose -f compose.dev.yaml exec -T php composer cs-fix
-  docker compose -f compose.dev.yaml exec -T php composer build-all
-  docker compose -f compose.dev.yaml exec -T php composer test-unit
-  docker compose -f compose.dev.yaml exec -T php composer test-integration
+  docker compose -p "${mpt_project:?}" -f compose.dev.yaml exec -T php composer test-unit
   ```
-- Do not run `composer test-integration` or `composer migm` concurrently against the same database; integration tests rebuild tables in `my-portfolio-app-tracker-tests`.
-- Follow the [AGENTS.md validation matrix](../../../AGENTS.md#validation-matrix) to decide which checks are required for your changes.
+- Integration tests rebuild tables in `my-portfolio-app-tracker-tests`. Run integration suites (including `composer build-all`) and migrations sequentially when targeting the same database.
 - Clear stale Nette DI cache inside `dev-temp` if container wiring changes behave unexpectedly:
   ```bash
-  docker compose -f compose.dev.yaml exec -T php composer clear
+  docker compose -p "${mpt_project:?}" -f compose.dev.yaml exec -T php composer clear
   ```
 - Inspect runtime logs and errors:
   ```bash
-  docker compose -f compose.dev.yaml logs --tail=50 php
-  docker compose -f compose.dev.yaml logs --tail=50 nginx
+  docker compose -p "${mpt_project:?}" -f compose.dev.yaml logs --tail=50 php
+  docker compose -p "${mpt_project:?}" -f compose.dev.yaml logs --tail=50 nginx
   ```
   Application logs and Tracy exception snapshots are also written to `log/`; use [tracy-debugging](../tracy-debugging/SKILL.md) when diagnosing Tracy dumps.
-- When verifying the Docker stack in Playwright without modifying the user's `.env.browser-tests`, pass `PLAYWRIGHT_BASE_URL=http://127.0.0.1:8080` in the command environment or navigate directly to `http://127.0.0.1:8080` via Playwright MCP.
+- For browser checks, target the selected project's loopback HTTP port via `PLAYWRIGHT_BASE_URL` or navigate directly with Playwright MCP. Follow [mcp-local-app-access](../mcp-local-app-access/SKILL.md) for login. Only configured tools may load `.env.browser-tests` internally for the authorized local instance. Never read it directly, expose its contents, or modify it.
 
 ### Safety and cleanup rules
 
 - Never use production `docker-compose.yaml` or `./deploy*.sh` scripts for local development or testing.
-- Never read, print, or modify `config/config.local.neon`, `docker/config-docker.local.neon`, or `.env.browser-tests`.
-- If you started a stack solely for task verification (especially a named `-p` stack), clean it up when finished:
+- Never read, print, or modify `config/config.local.neon` or `docker/config-docker.local.neon`.
+- Clean up the disposable project only after verifying its recorded ID and confirming that this task created its containers and volumes. Starting a stack does not prove ownership of its volumes. Preserve resources of uncertain ownership.
   ```bash
-  docker compose -f compose.dev.yaml down -v
+  docker compose -p "mpt-agent-${mpt_id:?}" -f compose.dev.yaml down -v
   ```
-  Do not stop or wipe a `my-portfolio-tracker-dev` stack that was already running before your task began unless the user explicitly asked for a reset.

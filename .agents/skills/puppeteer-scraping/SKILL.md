@@ -17,10 +17,11 @@ Headless-browser scrapers written in Node.js. Output JSON files consumed by PHP 
 
 ### Pipeline
 
-1. Cron/CLI runs `node puppeter/<entry>.js`.
-2. Entry script instantiates the scraper class; `run()` reads `puppeter/files/requests/<name>.json` and writes `puppeter/files/results/<name>.json` (with temporary result files for resume behavior).
-3. PHP CLI command (e.g. `JsonDataDownloaderCommand`, `StockAssetJsonDividendDownloaderCommand`, `CryptoAssetJsonDownloaderCommand`) reads the JSON via `JsonDataFolderService` (`%puppeter.folder%`) and saves records into the DB.
-4. URL sources for the JSON-based stock pipeline are centralized in `JsonWebDataService` (`stockAssetPriceUrl`, `stockAssetDividendPriceUrl`, `financialsDataUrl`, `keyStatisticsDataUrl`, `analystInsightUrl`, `stockAssetIndustryUrl`).
+Scheduled batches run `node puppeter/<entry>.js` with `puppeter/files/` as the default data directory. For a single stock, [StockAssetScraperRunner](../../../src/Stock/Asset/Download/StockAssetScraperRunner.php) passes `--strict` and `--data-dir` pointing to an isolated `jobs/<uuid>/` directory. Keep requests, results and temporary files under the selected directory.
+
+[PuppeteerScraperBase](../../../puppeter/PuppeteerScraperBase.js) reads `requests/` and writes `results/`. Preserve each input ID and the integer `downloadedAt` in Unix seconds added by the base class. PHP uses both to validate single-stock results and prevent stale imports. Stock URLs come from `JsonWebDataService`.
+
+In [PricesScraper](../../../puppeter/PricesScraper.js), read the quote's text separately from embedded styles and validate the full amount. See [price imports](../asset-price-downloaders/SKILL.md#json-and-puppeteer-workflow) for PHP validation and file handling.
 
 ### Adding a new scraper
 
@@ -34,6 +35,6 @@ Headless-browser scrapers written in Node.js. Output JSON files consumed by PHP 
 
 - Keep JSON field names and value types stable for PHP consumers, which use `Nette\Utils\Json` + `TypeValidator`.
 - Throw in English; return non-zero exit code on failure so cron marks it failed.
-- Respect the PHP-side `updateStockAssetHoursThreshold` — do not schedule scrapes more aggressively than the downloader will accept.
+- Respect the PHP-side `updateStockAssetHoursThreshold` for scheduled stock price downloads.
 - Keep credentials, cookies, and private/token-bearing URLs out of git. Public source URL templates belong in the existing public configuration.
 - JS files use Node 26, as selected by the root `.nvmrc` — no TypeScript here; TS lives in `assets/`.

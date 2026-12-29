@@ -1,13 +1,6 @@
 # Agent Guidelines for My Portfolio Tracker
 
-Treat these as project defaults. Explicit task instructions take precedence over skill guidance; loading a skill does not authorize unrelated actions.
-
-## Working Style
-
-- Make the smallest change that fulfills the request. Preserve unrelated code, formatting, and existing local edits; report unrelated issues without fixing them.
-- Resolve ambiguity from the codebase first; ask only when missing information would materially change the implementation.
-- State material assumptions or tradeoffs when they affect the outcome.
-- Reuse authorization already given for the task. If a skill actually blocks progress, link to its `SKILL.md`, quote the exact instruction, and explain why it applies instead of inventing an approval requirement.
+Explicit task instructions take precedence over skill guidance. Preserve unrelated edits and reuse authorization already given for the task. Loading a skill does not authorize unrelated actions. If a skill blocks progress, link to its `SKILL.md`, quote the exact instruction, and explain why it applies.
 
 ## Repository Boundaries
 
@@ -29,13 +22,16 @@ Treat these as project defaults. Explicit task instructions take precedence over
 - Use English in exception messages and comments.
 - In Latte/PHP, use `{renderSvg}` and `App\UI\Icon\SvgIcon` for icons. In the desktop renderer use `lucide-react`. Do not handwrite raw SVG markup.
 - Desktop TypeScript is strict. Keep Node/Electron APIs in main or preload; expose only explicit typed operations through the preload bridge.
-- Never commit, read, print, or open `config/config.local.neon` or `docker/config-docker.local.neon`. Do not use wildcard commands that can include them; target public configuration files explicitly.
+- Never commit, read, print, or open `config/config.local.neon`, `docker/config-docker.local.neon`, or `.codex/github-mcp-headers.local.json`. Target public configuration files explicitly and avoid wildcards that can include private files.
 
 ## Validation Matrix
-- Integration tests rebuild their configured database tables. Do not run integration suites or migrations against the same database concurrently.
+- Integration tests (including those in `composer build-all`) rebuild their configured database tables. Do not run integration suites or migrations against the same database concurrently.
 - PHP, Latte, or NEON changes: finish with `composer cs-fix && composer build-all`.
 - Web TypeScript/CSS or web frontend build-configuration changes: run `npm run lint && npm run build-dev` from the repository root; also run the PHP/Latte checks when the change crosses those layers.
+- When Tailwind classes change in PHP or Latte, verify that the running watcher regenerated the CSS or run `npm run build-dev`.
+- For scraper changes under `puppeter/`, run `npm --prefix puppeter test` with local fixtures.
 - Desktop source, dependencies, or build/test configuration: run `npm --prefix clients/desktop run check`, `npm --prefix clients/desktop run build`, and `npm --prefix clients/desktop run test:smoke`. For packaging checks run `./build-desktop.sh --build-only` to create the macOS arm64 application and ZIP without replacing or launching the installed app. The separate Electron runtime checks require a graphical macOS session; report a concrete runtime limitation if unavailable.
+- For contract changes in `doc/openapi.yaml`, run the affected API integration tests and the desktop checks above. For description-only edits, validate the YAML and review the diff.
 - Web browser-test changes under `tests/Browser/`: run `npm run test-browser` when the local app and credentials are available; otherwise run `npx playwright test --list` and report the runtime limitation.
 - Agent documentation/configuration and their validators (`AGENTS.md`, `.agents/skills/`, `.codex/`, `tools/validate-agent-docs`, `tools/validate-codex-config.py`): run `composer agent-docs`; a full application build is not required when changes are confined to these files and related documentation. For validator changes, also verify relevant valid and invalid inputs.
 - After the applicable checks pass, repeat or broaden them only when further edits, failures, or unresolved concerns justify it.
@@ -49,6 +45,6 @@ Treat these as project defaults. Explicit task instructions take precedence over
 - For debugging production logs and Tracy exception snapshots via Morris (`http://192.168.1.245:30175`), use [production-logs-morris](.agents/skills/production-logs-morris/SKILL.md).
 - For desktop process boundaries use [desktop-electron](.agents/skills/desktop-electron/SKILL.md); for React/shadcn UI use [desktop-react-ui](.agents/skills/desktop-react-ui/SKILL.md); for packaging, dependencies, or build isolation use [desktop-build](.agents/skills/desktop-build/SKILL.md).
 - Load companion skills and references only when their capability is needed for the current task; a related-skills list is not a prerequisite checklist.
-- For local browser inspection, use [mcp-local-app-access](.agents/skills/mcp-local-app-access/SKILL.md); a request to inspect the local app authorizes its documented login flow using `.env.browser-tests` only in the real local login form, without exposing credentials.
+- For local web inspection, use [mcp-local-app-access](.agents/skills/mcp-local-app-access/SKILL.md). A request to inspect the local app authorizes a configured tool to use `.env.browser-tests` internally only for the verified local login form. Never inspect or expose the credentials.
 - Keep the validation matrix above authoritative. Skills may describe focused checks, but should link here for final validation instead of duplicating it.
 - Keep this file concise: put human setup/infrastructure docs in `readme.md`, and move detailed domain rules or API catalogs into dedicated skills and their `references/` folders.

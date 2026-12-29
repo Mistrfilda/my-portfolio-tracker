@@ -40,7 +40,7 @@ This skill owns the root web assets. The Electron client has independent React/T
 
 ### Existing shared components (don't duplicate – reuse)
 
-`frontMenu`, `dropdown`, `flashMessage`, `select`, `datagrid`, `modal`, `loadChart`, `expenseMainTag`, `addExpenseOtherTag`, `removeOtherTag`, `currencyConvert`, `currencyQuickConversions`, `valuationTable`, `stockValuationModelData`, `dragScroll` – registered in `AppAlpine.ts`. Treat declarations in the `Window` interface as typings only; verify that a component is actually registered before reusing it.
+Check the `Alpine.data(...)` registrations in [AppAlpine.ts](../../../assets/ts/alpine/AppAlpine.ts) for the exact `x-data` name, such as `searchableSelect`. The `Window` interface provides typings only.
 
 ## Tailwind conventions
 

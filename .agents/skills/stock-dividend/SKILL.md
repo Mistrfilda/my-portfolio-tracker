@@ -57,8 +57,8 @@ Stock dividend logic lives in `src/Stock/Dividend/`. It stores dividend events f
 
 - Use `CurrencyEnum` and existing currency conversion services when a value needs to be displayed or aggregated in another currency.
 - Do not hardcode dividend currency from the stock exchange; use the dividend record currency or `StockAsset::getBrokerDividendCurrency()` where the domain flow expects broker currency.
-- Preserve percentage/tax semantics: `dividendTax` is nullable on `StockAsset`; nullable means no configured tax deduction.
-- Be explicit whether a summary is gross or net. `getSummaryPrice(true)` deducts tax, `getSummaryPrice(false)` does not.
+- `getSummaryPrice(true)` deducts the percentage configured in `StockAsset.dividendTax` when present. `getSummaryPrice(false)` returns the gross amount.
+- For tax treaty calculations, [TaxTreatyRateProvider](../../../src/Tax/Rules/TaxTreatyRateProvider.php) resolves the issuer's country from `issuerTaxCountryCode`, then the ISIN prefix, then the exchange as a last resort.
 
 ### Cross-module impact checklist
 

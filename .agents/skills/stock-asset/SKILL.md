@@ -27,7 +27,7 @@ Stock asset logic lives mainly in `src/Stock/Asset/`. It represents the stock-sp
 	- `stockAssetDividendSource`, `dividendTax`, and `brokerDividendCurrency` for dividend behavior.
 	- `shouldDownloadValuation` for valuation data downloading/parsing.
 	- `watchlist` and optional `industry` for UI and AI analysis selection.
-- `StockAssetWatchlist` is deliberately separate from `StockAsset`: it stores a name and ticker plus an optional static recommended entry price and currency. It is included in AI portfolio/watchlist runs, but it is not downloaded or valued by application jobs.
+- `StockAsset.watchlist` marks shared catalog entries. Each `StockAssetWatchlist` entry belongs to one admin and stores a name, ticker and optional target price and currency. Scope lookups and ticker uniqueness to that owner through [StockAssetWatchlistRepository](../../../src/Stock/Asset/Watchlist/StockAssetWatchlistRepository.php). AI portfolio/watchlist runs include personal entries. Download and valuation jobs skip them.
 - Current price is stored as `AssetPriceEmbeddable` and updated through `setCurrentPrice()` from a `StockAssetPriceRecord`.
 - Positions, price records, dividends, and valuations are Doctrine collections owned by their respective child entities.
 
@@ -42,7 +42,7 @@ Stock asset logic lives mainly in `src/Stock/Asset/`. It represents the stock-sp
 ### Repository query rules
 
 - Use existing repository methods when possible instead of duplicating DQL in callers.
-- `findAllActiveAssets()` and `findAllActiveValuationAssets()` are used for enabled price/valuation flows.
+- [StockAssetRepository](../../../src/Stock/Asset/StockAssetRepository.php) selects assets enabled for price downloads with `getAllActiveAssets()` and for valuations with `getAllActiveValuationAssets()`.
 - `findAllByAssetPriceDownloader()` supports downloader-specific price update selection and optional date/limit filtering.
 - Dividend-related queries (`findByStockAssetDividendSource()`, `findDividendPayers()`, dividend counts) depend on `stockAssetDividendSource` being nullable when dividends are disabled.
 - Dashboard/status counts depend on `shouldDownloadPrice`, `shouldDownloadValuation`, and `priceDownloadedAt`; do not change these semantics casually.

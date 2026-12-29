@@ -30,7 +30,9 @@ api:
 
 Real API keys live in `config/config.local.neon`.
 
-### Existing controllers
+### Controller examples
+
+Look up the current route, controller method and required scopes in [RouterFactory](../../../src/Api/RouterFactory.php).
 
 - `App\Api\Controller\PingController` — health check.
 - `App\Stock\Asset\Api\StockAssetController` + `StockAssetSerializer` — stock asset endpoints.

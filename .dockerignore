@@ -2,6 +2,11 @@
 .idea
 .vscode
 .codex/github-mcp-headers.local.json
+.env.browser-tests
+.playwright-mcp
+tests/Integration/integration.test.local.neon
+config/config.local.neon
+config/config-docker.local.neon
 
 vendor
 node_modules

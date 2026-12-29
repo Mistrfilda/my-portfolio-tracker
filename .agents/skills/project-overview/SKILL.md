@@ -19,10 +19,12 @@ The PHP backend targets PHP 8.6. Use the latest 8.6 patch release for Composer u
 - `src/Stock/` — the largest investment domain: assets, positions, dividends, prices, valuations, AI analysis.
 - `src/Portu/` and `src/Crypto/` — asset-specific modules outside stocks.
 - `src/Currency/` — exchange rates, currency conversion, and GBp to GBP handling.
+- `src/Cash/`, `src/Work/`, and `src/Tax/` — personal income and expenses, work reports, and tax calculations respectively.
 - `src/JobRequest/` + `config/rabbitmq.neon` — deferred jobs and queue-based processing through `mistrfilda/amqp`; `src/RabbitMQ/` holds the application entity-to-message contract.
 - `src/Notification/` — outbound notifications, including Discord.
 - `src/UI/` — presenters, controls, datagrids, forms, filters, icons, and shared template infrastructure.
 - `src/Api/` and module `Api/` folders — REST API endpoints.
+- `src/Mcp/` — the tracker's [read-only MCP server](../../../doc/mcp.md) at `/api/mcp`. See `tests/Unit/Mcp/` for tool and protocol tests and [oauth2-server](../oauth2-server/SKILL.md) for user authorization with `mcp:read`.
 - `src/OAuth2/` — OAuth grants, client lifecycle, sessionless authorization, and token persistence.
 - `puppeter/` — Puppeteer scrapers that typically produce JSON consumed by PHP downloaders.
 - `config/` — DI wiring, routing, and environment-specific configuration.

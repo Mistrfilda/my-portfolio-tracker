@@ -10,6 +10,7 @@ The smoke suite checks:
 - user can log in and sees the `Dashboard` heading,
 - authenticated sidebar menu links discovered from `nav[aria-label="Sidebar"]` render a visible `main` landmark and first `h1`,
 - authenticated command-list search result links discovered from `el-command-list` render a visible `main` landmark and first `h1`,
+- the [tax overview test](../../../../tests/Browser/smoke.spec.ts) switches years and checks the what-if income comparison without saving changes,
 - visited pages do not emit `console.error` or `pageerror` events.
 
 ## Expanding coverage

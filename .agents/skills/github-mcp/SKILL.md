@@ -25,4 +25,4 @@ description: Inspect and manage this project's GitHub pull requests, issues, and
 
 - Verify access with `get_me` and a bounded repository or Actions read. A discovered tool list alone does not prove authentication or permissions, and successful reads do not prove write access.
 - If MCP is unavailable or access is denied, report the failing operation and continue any independent local work. Do not retrieve tokens from shell startup files or credential stores as a fallback.
-- If the bearer-token variable is present in the launching terminal but missing at MCP startup, a shared Codex daemon may retain an older environment. Diagnose against current [Codex MCP documentation](https://developers.openai.com/codex/mcp); do not restart a shared daemon without accounting for other running tasks.
+- This checkout configures `http_headers_helper` in [.codex/config.toml](../../../.codex/config.toml). Diagnose tool discovery and the results of authorized reads. Never invoke the helper directly, inspect the local headers file, or dump the daemon environment.

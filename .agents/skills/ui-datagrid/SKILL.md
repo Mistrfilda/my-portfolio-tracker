@@ -30,7 +30,7 @@ All implement `IColumn`:
 ### Filters (`Filter/`)
 
 - `FilterForm` — top-level filter form attached to the grid.
-- `FilterText` / `FilterValue` — input types.
+- [FilterType](../../../src/UI/Control/Datagrid/Filter/FilterType.php) defines the supported filter types. `FilterValue` carries a parameter key and its submitted value.
 - Filters are applied to the underlying `QueryBuilder` by `DoctrineDataSource`.
 
 ### Actions (`Action/`)

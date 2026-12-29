@@ -26,15 +26,15 @@ Both HTTP and HTTPS are accepted. Existing sensors do not require OAuth keys to 
 
 ## Register an application
 
-For a trusted server using client credentials:
+Confidential client creation and secret rotation print the new secret once. Only its hash is saved. The `--json` option on creation also includes the secret. Use a secure channel that delivers the secret to its intended recipient and keeps it out of agent context, logs and chat.
+
+### Trusted server using client credentials
 
 ```sh
 bin/console oauth:client:create "Reporting service" --scope=api:read
 ```
 
-The command displays `client_id` and `client_secret` once; only the secret hash is saved. `--json` produces machine-readable output.
-
-For a mobile application:
+### Read-only mobile client
 
 ```sh
 bin/console oauth:client:create "Portfolio mobile" --public \
@@ -42,29 +42,27 @@ bin/console oauth:client:create "Portfolio mobile" --public \
 	--scope=portfolio:read --scope=market:read
 ```
 
-For a desktop application:
+### Desktop client
+
+For a new desktop registration, match the scopes in [connection.json](../../../../clients/desktop/src/main/auth/connection.json). For an existing client, follow the [desktop upgrade guide](../../../../doc/desktop.md#upgrading-an-existing-desktop-registration).
 
 ```sh
 bin/console oauth:client:create "Portfolio desktop" --public \
 	--redirect-uri=http://127.0.0.1:8000/oauth/callback \
-	--scope=portfolio:read --scope=market:read
+	--scope=portfolio:read --scope=market:read --scope=finance:read --scope=portfolio:write
 ```
 
-Public clients receive an ID without a secret. Register platforms/environments separately. Repeat `--redirect-uri` and `--scope` as needed; omitted scopes default to `api:read`. Confidential clients with registered callbacks can also use authorization code and refresh grants.
+### Registration options
+
+Public clients receive an ID without a secret. Register each platform and environment separately. Repeat `--redirect-uri` and `--scope` as needed. Omitted scopes default to `api:read`. Confidential clients with registered callbacks can also use authorization code and refresh grants.
 
 Callbacks may use HTTPS, a reverse-domain native scheme, or a loopback IP HTTP URI. Wildcards, fragments, user-info, and remote HTTP callbacks are rejected. This callback policy is separate from the server's support for HTTP on the local network. League allows the native loopback port to vary; the other registered callback components must still match.
 
-Client lifecycle commands:
+### Client lifecycle
 
-```sh
-bin/console oauth:client:rotate-secret CLIENT_ID
-bin/console oauth:client:disable CLIENT_ID
-bin/console oauth:client:scopes CLIENT_ID --scope=portfolio:read --scope=market:read
-```
-
-Rotation replaces the secret and revokes existing tokens. Disabling prevents issuance and invalidates access. Public clients have no secret to rotate.
-
-The scopes command replaces the complete allowlist for an active public or confidential client. A real permission change revokes all its existing tokens, including authorization codes and refresh tokens; unchanged permissions are a no-op. Include `--scope=api:read` if older routes are still needed. Existing registrations are not automatically expanded when the server adds scopes. Native applications must start a new browser authorization after a scope change.
+- `bin/console oauth:client:rotate-secret CLIENT_ID` revokes existing tokens and prints a replacement secret. Use the secure handoff described above. Public clients have no secret to rotate.
+- `bin/console oauth:client:disable CLIENT_ID` prevents issuance and invalidates access.
+- `bin/console oauth:client:scopes CLIENT_ID` **replaces the full allowlist**. Supply one `--scope` for each permission the client needs, including any to retain. A change revokes all existing tokens and authorization codes. Native clients must authorize again in the browser. Reapplying the same permissions has no effect.
 
 ## Token requests
 
@@ -77,7 +75,7 @@ Send token and revocation POST bodies as `application/x-www-form-urlencoded`. Co
 | Refresh | `POST /api/oauth/token` | `grant_type=refresh_token`, `refresh_token`, optional reduced `scope` |
 | Revoke | `POST /api/oauth/revoke` | `token`, optional `token_type_hint` |
 
-Token responses contain `token_type=Bearer`, `expires_in`, and `access_token`; user grants also return `refresh_token`. Send access tokens as `Authorization: Bearer TOKEN`. Client-credentials integrations request a new access token when needed and do not represent a logged-in user. The default requested scope is `api:read`; dashboard clients explicitly request `portfolio:read market:read`, and home-only integrations explicitly request their allowed home scope. Refresh may retain or reduce granted scopes, never add them.
+Token responses contain `token_type=Bearer`, `expires_in`, and `access_token`. User grants also return `refresh_token`. Send access tokens as `Authorization: Bearer TOKEN`. Client-credentials integrations request a new access token when needed and do not represent a logged-in user. The default requested scope is `api:read`. Explicitly request the scopes needed by the client. Refresh may retain or reduce granted scopes, never add them.
 
 ## Native user authorization
 
@@ -85,7 +83,7 @@ Open `GET /api/oauth/authorize` in the system browser with:
 
 - `response_type=code`
 - `client_id` and registered `redirect_uri`
-- space-separated `scope` (`portfolio:read market:read` for the desktop dashboard)
+- space-separated `scope` (the desktop sends all scopes in its bundled configuration)
 - unpredictable `state`, retained and checked by the client on return
 - `code_challenge=BASE64URL(SHA256(code_verifier))`
 - `code_challenge_method=S256`
@@ -102,12 +100,7 @@ Bearer authentication failures return 401, insufficient scopes return 403, and r
 
 ### Resource ownership
 
-- User tokens access only their user's portfolio, positions, dividend records, AI prices and home devices. Do not send a user ID to select the account.
-- `portfolio:read` grants `/api/v1/dashboard/summary`, `/api/v1/portfolio/dividends` and `/api/v1/me`, all requiring a user token.
-- `market:read` grants `/api/v1/exchange-rates` and `/api/v1/stock-dividends` to either user or client-only tokens. These endpoints never include personal holdings, dividend records or AI results.
-- Client-credentials tokens with `api:read` can call `/api/v1/ping` and `/api/v1/stocks`. The stock catalog is shared and `aiAnalysisPrice` is null without a user. `api:read` does not imply either new scope.
-- `/api/v1/me`, both dashboard endpoints, `/api/v1/portfolio/dividends`, `/api/v1/stocks/{id}` and both home endpoints require user authorization and return 403 for client-only tokens, even with the matching scope. Services needing personal data must use an authorized user grant.
+- Check [scopes and data ownership](../SKILL.md#scopes-and-data-ownership) for the distinction between shared and personal resources. Personal endpoints derive the account from the authorized user and return 403 for client-only tokens even with a matching scope. Do not send a user ID to select the account.
 - Legacy `X-Api-Key` authentication remains available only for the two existing home endpoints, restricted to devices in the configured user's homes. Writing to an unknown or another user's `internalId` returns 404.
-- Existing response shapes are preserved. This ownership change intentionally removes the former client-credentials access to shared personal data; register a native public client and use PKCE for desktop/mobile portfolio access.
 
-See the [dashboard API overview](../../../../readme.md#desktop-dashboard-api) and [OpenAPI](../../../../doc/openapi.yaml) for numeric units, filters, nullability and error responses. No database migration is required for these new scopes and read endpoints.
+See the [dashboard API overview](../../../../readme.md#desktop-dashboard-api) and [OpenAPI](../../../../doc/openapi.yaml) for numeric units, filters, nullability and error responses.

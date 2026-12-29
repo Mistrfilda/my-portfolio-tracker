@@ -9,6 +9,10 @@ Apply entity and repository conventions when editing persistence code. Run the s
 
 ### Schema change workflow
 
+Before inspecting a diff or applying migrations, verify the intended schema in the same CLI environment with `bin/console dbal:run-sql 'SELECT DATABASE() AS active_schema'`. Do not dump connection settings. On the host, `.codex/config.toml` sets `MY_PORTFOLIO_TRACKER_CODEX`. When the local integration override exists, `src/Bootstrap.php` then loads integration settings even for `bin/console`. Resolve any mismatch before proceeding.
+
+Keep migrations and integration suites on the same database sequential. `composer build-all` includes `composer test-integration`, which drops and recreates tables in its configured database.
+
 1. **Clear cache** so Doctrine picks up the updated metadata:
    ```
    composer clear

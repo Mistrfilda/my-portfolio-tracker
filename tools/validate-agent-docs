@@ -122,6 +122,20 @@ foreach ([$rootDirectory . '/AGENTS.md', ...$referenceFiles] as $documentFile) {
 	$contents[$documentFile] = $content;
 }
 
+// Only inspect headings in known documentation, never read arbitrary link targets.
+$headings = [];
+foreach (['readme.md', 'doc/desktop.md', 'doc/mcp.md'] as $guide) {
+	$file = $rootDirectory . '/' . $guide;
+	if (is_file($file) && realpath($file) === $file) {
+		$content = file_get_contents($file);
+		if ($content === false) {
+			$errors[] = sprintf('%s: unable to read file', $guide);
+			continue;
+		}
+		$headings[$file] = getMarkdownHeadings($content);
+	}
+}
+
 foreach ($contents as $skillFile => $content) {
 	$relativePath = getRelativePath($rootDirectory, $skillFile);
 	$insideRelatedSkills = false;
@@ -164,7 +178,7 @@ foreach ($contents as $skillFile => $content) {
 	}
 
 	preg_match_all(
-		'/`(?<path>(?:src|tests|config|doc|assets|puppeter|tools|\.agents|\.codex)\/[^`]+)`/',
+		'/`(?<path>(?:src|tests|config|doc|assets|clients|puppeter|tools|\.agents|\.codex)\/[^`]+)`/',
 		$content,
 		$pathMatches,
 	);
@@ -180,7 +194,7 @@ foreach ($contents as $skillFile => $content) {
 	}
 
 	// Examples inside fenced code blocks are not documentation links.
-	$markdown = preg_replace('/^[ \t]*(`{3,}|~{3,})[^\r\n]*\R.*?^[ \t]*\1[ \t]*$/ms', '', $content) ?? $content;
+	$markdown = withoutCodeBlocks($content);
 	$markdown = preg_replace('/`+[^`\r\n]*`+/', '', $markdown) ?? $markdown;
 	preg_match_all('/\[[^]\r\n]*]\((?<path><[^>\r\n]+>|[^()\s]+)(?:\s+"[^"\r\n]*")?\)/', $markdown, $linkMatches);
 	preg_match_all('/`(?<path>references\/[^`]+)`/', $content, $referenceMatches);
@@ -190,14 +204,22 @@ foreach ($contents as $skillFile => $content) {
 			continue;
 		}
 
-		$path = rawurldecode(preg_split('/[?#]/', $reference, 2)[0]);
-		if ($path === '' || shouldSkipPathValidation($path)) {
+		[$location, $fragment] = array_pad(explode('#', $reference, 2), 2, '');
+		$path = rawurldecode(explode('?', $location, 2)[0]);
+		if (shouldSkipPathValidation($path)) {
 			continue;
 		}
 
-		// Check targets without reading them; only the documentation inventory is loaded.
-		if (file_exists(dirname($skillFile) . '/' . $path) === false) {
+		$target = $path === '' ? $skillFile : realpath(dirname($skillFile) . '/' . $path);
+		if ($target === false) {
 			$errors[] = sprintf('%s: documentation link target does not exist: %s', $relativePath, $reference);
+			continue;
+		}
+		if ($fragment !== '' && (isset($contents[$target]) || isset($headings[$target]))) {
+			$headings[$target] ??= getMarkdownHeadings($contents[$target]);
+			if (!isset($headings[$target][rawurldecode($fragment)])) {
+				$errors[] = sprintf('%s: documentation heading does not exist: %s', $relativePath, $reference);
+			}
 		}
 	}
 }
@@ -224,6 +246,31 @@ function getRelativePath(string $rootDirectory, string $path): string
 	return $relativePath;
 }
 
+function withoutCodeBlocks(string $content): string
+{
+	return preg_replace('/^[ \t]*(`{3,}|~{3,})[^\r\n]*\R.*?^[ \t]*\1[ \t]*$/ms', '', $content) ?? $content;
+}
+
+/** @return array<string, true> */
+function getMarkdownHeadings(string $content): array
+{
+	preg_match_all('/^ {0,3}#{1,6}[ \t]+(.+)$/m', withoutCodeBlocks($content), $matches);
+	$headings = [];
+	foreach ($matches[1] as $title) {
+		$title = preg_replace('/[ \t]+#+$/', '', trim($title));
+		$title = preg_replace('/\[([^]]+)]\([^)]+\)/', '$1', $title);
+		$slug = preg_replace('/[^\p{L}\p{M}\p{N}_ -]/u', '', mb_strtolower($title));
+		$base = str_replace(' ', '-', $slug);
+		$anchor = $base;
+		for ($index = 1; isset($headings[$anchor]); $index++) {
+			$anchor = $base . '-' . $index;
+		}
+		$headings[$anchor] = true;
+	}
+
+	return $headings;
+}
+
 function shouldSkipPathValidation(string $path): bool
 {
 	if (
@@ -242,5 +289,6 @@ function shouldSkipPathValidation(string $path): bool
 	return in_array($path, [
 		'config/config.local.neon',
 		'docker/config-docker.local.neon',
+		'.codex/github-mcp-headers.local.json',
 	], true);
 }

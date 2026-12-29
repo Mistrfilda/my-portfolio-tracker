@@ -20,7 +20,7 @@ Preserve the shared position contracts without erasing the different semantics o
 
 - `StockPosition` uses an integer piece count and the stock asset's trading currency.
 - Open current value uses the asset's current price; a closed position uses its closing price.
-- `StockPositionFacade` implements `AssetPriceFacade` and updates portfolio-goal processing after established create/update flows.
+- [StockPositionFacade](../../../src/Stock/Position/StockPositionFacade.php) implements `AssetPriceFacade`. Both `create()` and `update()` invalidate the owner's statistics cache. Only `create()` queues a portfolio-goal update in this facade.
 - `StockClosedPositionFacade` includes broker-currency, CZK conversion, dividends, and closed-position summaries.
 
 ### Crypto

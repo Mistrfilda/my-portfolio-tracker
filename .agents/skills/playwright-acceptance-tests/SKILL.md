@@ -42,7 +42,7 @@ npx playwright install chromium
 ### Environment files
 
 - Commit only `.env.browser-tests.example`.
-- Never commit `.env.browser-tests`; it is ignored in `.gitignore` and contains local secrets.
+- Let the test runner load `.env.browser-tests` internally for the intended local instance. Never inspect, print, edit, or commit the file. Keep credentials and unredacted login traces out of reports.
 - Required variables:
 
 ```dotenv

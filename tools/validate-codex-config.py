@@ -19,7 +19,31 @@ def read_toml(path: Path, root: Path, errors: list[str]) -> dict:
 
 def validate(root: Path) -> list[str]:
 	errors = []
-	read_toml(root / ".codex/config.toml", root, errors)
+	config = read_toml(root / ".codex/config.toml", root, errors)
+	if errors:
+		return errors
+
+	if config.get("allow_login_shell") is not False:
+		errors.append("allow_login_shell must be false")
+
+	name = config.get("default_permissions")
+	profiles = config.get("permissions")
+	profile = profiles.get(name) if isinstance(profiles, dict) and isinstance(name, str) else None
+	if not isinstance(profile, dict) or not name:
+		errors.append("default_permissions must select a defined permissions profile")
+		return errors
+	if profile.get("extends") != ":workspace":
+		errors.append("The active permissions profile must extend :workspace")
+
+	filesystem = profile.get("filesystem")
+	rules = filesystem.get(":workspace_roots") if isinstance(filesystem, dict) else None
+	for path in (
+		"config/config.local.neon",
+		"docker/config-docker.local.neon",
+		".codex/github-mcp-headers.local.json",
+	):
+		if not isinstance(rules, dict) or rules.get(path) != "deny":
+			errors.append(f"The active permissions profile must deny access to {path}")
 	return errors
 
 
@@ -31,7 +55,7 @@ def main() -> int:
 			print(f"- {error}", file=sys.stderr)
 		return 1
 
-	print("Validated Codex TOML configuration.")
+	print("Validated Codex TOML, login shell policy and workspace file restrictions.")
 	return 0
 
 
