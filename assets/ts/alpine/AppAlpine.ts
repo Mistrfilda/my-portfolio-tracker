@@ -15,6 +15,7 @@ import performanceMap from "./PerformanceMap";
 import positionTable from "./PositionTable";
 import stockPositionDetail from "./StockPositionDetail";
 import stockAssetDetail from "./StockAssetDetail";
+import stockAiAnalysisDetail from "./StockAiAnalysisDetail";
 import searchableSelect from "./SearchableSelect";
 import expenseTagAction from "./ExpenseTagAction";
 import dashboard from "./Dashboard";
@@ -103,20 +104,7 @@ Alpine.data('incomePlan', incomePlan);
 Alpine.data('expensePayments', expensePayments);
 Alpine.data('portfolioGoals', (root: HTMLElement) => portfolioGoals(root, chartRenderer));
 
-Alpine.data('stockAiAnalysisDetail', () => ({
-	init() {
-		this.openLinkedAnalysis();
-	},
-	openLinkedAnalysis(hash: string = window.location.hash) {
-		if (!hash.startsWith('#analysis-')) return;
-		const detail = document.getElementById(hash.slice(1));
-		if (detail instanceof HTMLDetailsElement) {
-			detail.open = true;
-			detail.querySelector('summary')?.focus({preventScroll: true});
-			detail.scrollIntoView({block: 'start'});
-		}
-	}
-}));
+Alpine.data('stockAiAnalysisDetail', stockAiAnalysisDetail);
 
 Alpine.data('modal', () => ({
     modalOpen: true,

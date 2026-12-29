@@ -201,7 +201,6 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 
 	private function prepareDetailTemplate(StockAiAnalysisRun $run, bool $pdfExport = false): void
 	{
-		$this->template->heading = $pdfExport ? null : 'Detail AI analýzy';
 		$this->template->run = $run;
 		$this->template->pdfExport = $pdfExport;
 
@@ -210,8 +209,12 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 		$simpleWatchlistResults = [];
 		$singleStockResults = [];
 		$quickSummaries = [];
+		$actions = [];
+		$ranges = [];
 
 		foreach ($run->getResults() as $result) {
+			$actions[] = $result->getActionSuggestion();
+			$ranges[$result->getId()->toString()] = StockAiAnalysisValuationRange::fromResult($result);
 			$quickSummaries[$result->getId()->toString()] = StockAiAnalysisQuickSummary::fromResult($result);
 			if ($result->getType() === StockAiAnalysisResultTypeEnum::PORTFOLIO) {
 				$portfolioResults[] = $result;
@@ -235,16 +238,38 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 			return strnatcasecmp($a->getStockTicker() ?? '', $b->getStockTicker() ?? '');
 		};
 
-		usort($portfolioResults, $sortFunction);
-		usort($watchlistResults, $sortFunction);
-		usort($simpleWatchlistResults, $sortFunction);
+		$companies = [...$portfolioResults, ...$watchlistResults, ...$simpleWatchlistResults];
+		if ($run->isV2()) {
+			usort($companies, $sortFunction);
+			$data = $run->getStructuredData();
+			$this->template->portfolioTabs = array_filter([
+				'brief' => isset($data['dailyBrief']) ? 'Denní briefing' : null,
+				'companies' => $companies !== [] ? 'Firmy' : null,
+				'portfolio' => isset($data['portfolioEvaluation']) ? 'Zhodnocení' : null,
+				'market' => isset($data['marketOverview']) ? 'Trhy' : null,
+			]);
+		} else {
+			usort($portfolioResults, $sortFunction);
+			usort($watchlistResults, $sortFunction);
+			usort($simpleWatchlistResults, $sortFunction);
+		}
 
+		$overview = new StockAiAnalysisOverview($run, $actions);
+		$this->template->heading = $pdfExport ? null : $overview->title;
+		$this->template->overview = $overview;
+		$this->template->companyResults = $companies;
+		$this->template->valuationRanges = $ranges;
 		$this->template->portfolioResults = $portfolioResults;
 		$this->template->watchlistResults = $watchlistResults;
 		$this->template->simpleWatchlistResults = $simpleWatchlistResults;
 		$this->template->singleStockResults = $singleStockResults;
 		$this->template->quickSummaries = $quickSummaries;
-		$this->template->generatedPromptForDisplay = $this->stockAiAnalysisFacade->getGeneratedPromptForDisplay($run);
+		if ($run->getProcessedAt() === null) {
+			$this->template->generatedPromptForDisplay = $this->stockAiAnalysisFacade->getGeneratedPromptForDisplay(
+				$run,
+			);
+		}
+
 		$this->template->codexStartPrompt = StockAiAnalysisCodexBundleFactory::START_PROMPT;
 		$this->template->dailyBriefActionChecklistItems = $this->stockAiAnalysisActionChecklistProvider->getForRun(
 			$run,
@@ -411,7 +436,7 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 				TypeValidator::validateString($form->getValues()->question),
 			);
 			$this->flashMessage('Doplňující prompt byl úspěšně vygenerován.', 'success');
-			$this->redirect('detail', ['id' => $this->run->getId()->toString()]);
+			$this->redirect('detail#follow-up', ['id' => $this->run->getId()->toString()]);
 		};
 
 		return $form;
@@ -438,7 +463,7 @@ class StockAiAnalysisPresenter extends BaseAdminPresenter
 				$this->run->getId()->toString(),
 			);
 			$this->flashMessage('Odpověď na doplňující dotaz byla úspěšně uložena.', 'success');
-			$this->redirect('detail', ['id' => $this->run->getId()->toString()]);
+			$this->redirect('detail#follow-up', ['id' => $this->run->getId()->toString()]);
 		};
 
 		return $form;

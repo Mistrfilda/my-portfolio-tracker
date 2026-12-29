@@ -12,7 +12,13 @@ class StockAiAnalysisQuickSummary
 
 	public static function fromResult(StockAiAnalysisStockResult $result): string
 	{
-		foreach ([$result->getReasoning(), $result->getAiOpinion(), $result->getConclusion()] as $text) {
+		return self::firstSentence($result->getReasoning(), $result->getAiOpinion(), $result->getConclusion())
+			?? 'Stručné hodnocení není k dispozici.';
+	}
+
+	public static function firstSentence(string|null ...$texts): string|null
+	{
+		foreach ($texts as $text) {
 			if ($text === null || trim($text) === '') {
 				continue;
 			}
@@ -32,7 +38,7 @@ class StockAiAnalysisQuickSummary
 			return $summary;
 		}
 
-		return 'Stručné hodnocení není k dispozici.';
+		return null;
 	}
 
 }

@@ -1,0 +1,120 @@
+{templateType App\UI\Control\Datagrid\DatagridTemplate}
+{varType App\Stock\AiAnalysis\UI\StockAiAnalysisDataSource $datasource}
+{import 'analysisBadges.latte'}
+
+<div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
+	{snippet filters}
+		<form n:name="filterForm" x-data="{}" class="ajax flex flex-col-reverse justify-between gap-3 p-4 sm:px-5 md:flex-row md:items-center [&>span:empty]:hidden">
+			<select n:name="dg_fi_scope" class="hidden" aria-label="Typ analýzy"></select>
+			<div class="flex rounded-lg bg-gray-100 p-1" role="group" aria-label="Typ analýzy">
+				{foreach ['' => 'Vše'] + $filters['scope']->getOptions() as $key => $label}
+					{var $active = ($filters['scope']->getValue('scope') ?? '') === $key}
+					<button type="button" value="{$key}" aria-pressed="{$active ? 'true' : 'false'}"
+							@click="$el.form.elements.dg_fi_scope.value = $el.value; $el.form.requestSubmit()"
+							n:class="'flex-1 rounded-md px-2 py-2 text-xs font-medium sm:px-4 sm:text-sm', $active ? 'bg-white text-gray-950 shadow-xs' : 'text-gray-600 hover:text-blue-700'">{$label}</button>
+				{/foreach}
+			</div>
+			<div class="flex items-center gap-2">
+				<div class="relative min-w-0 flex-1">
+					<input n:name="dg_fi_search" type="search" placeholder="Název nebo ticker" aria-label="Název nebo ticker" class="block w-full rounded-lg border-gray-300 py-2 pr-3 pl-10 text-sm md:w-60 lg:w-64">
+					<button n:name="submit" class="absolute inset-y-0 left-0 flex items-center px-3 text-gray-500 hover:text-blue-600" aria-label="Hledat">
+						{renderSvg App\UI\Icon\SvgIcon::MAGNIFYING_GLASS->value, ['class' => 'size-5']}
+					</button>
+				</div>
+				<a n:if="$activeFilterCount" n:href="resetFilters!" class="ajax rounded-md p-1 text-gray-500 hover:text-blue-600" aria-label="Zrušit filtry" title="Zrušit filtry">
+					{renderSvg App\UI\Icon\SvgIcon::X->value, ['class' => 'size-5']}
+				</a>
+			</div>
+		</form>
+	{/snippet}
+	{snippet items}
+		{var $grid = 'grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 px-4 sm:px-5 md:grid-cols-[minmax(10rem,1fr)_minmax(12rem,1.65fr)_7rem_7rem_1rem]'}
+		<div class="{$grid} border-y border-gray-200 bg-gray-50 py-2.5 text-xs font-semibold text-gray-600">
+			<span>Analýza</span>
+			<span class="hidden md:block">Výsledek</span>
+			{foreach $columns as $column}
+				{var $direction = $column->getSort()->getCurrentDirection()}
+				<a n:href="sort! column: $column->getColumn(), defaultSortFilters: $defaultSortFilters"
+					n:class="'ajax items-center gap-1 hover:text-blue-700', $column->getColumn() === 'processedAt' ? 'hidden md:flex' : 'flex'">
+					{$column->getLabel()}
+					{if $direction === null}
+						{renderSvg App\UI\Icon\SvgIcon::SWITCH_VERTICAL->value, ['class' => 'size-3.5 text-gray-400']}
+					{elseif $direction === App\UI\Control\Datagrid\Sort\SortDirectionEnum::ASC}
+						{renderSvg App\UI\Icon\SvgIcon::ARROW_UP->value, ['class' => 'size-3.5']}
+					{else}
+						{renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN->value, ['class' => 'size-3.5']}
+					{/if}
+				</a>
+			{/foreach}
+		</div>
+		<ul role="list" class="divide-y divide-gray-100">
+			{foreach $items as $item}
+				{varType App\Stock\AiAnalysis\StockAiAnalysisRun $item}
+				{var $overview = $datasource->getOverview($item)}
+				{var $ticker = $item->getStockTicker()}
+				<li class="{$grid} relative gap-y-2 py-4 text-sm text-gray-700 hover:bg-gray-50">
+					<div class="flex min-w-0 items-center gap-3">
+						{if $ticker !== null}
+							<span class="grid size-10 shrink-0 place-items-center rounded-lg bg-blue-900 text-sm font-bold text-white" aria-hidden="true">{$ticker|slice:0,2}</span>
+						{else}
+							<span class="grid size-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700" aria-hidden="true">
+								{renderSvg App\UI\Icon\SvgIcon::BRIEFCASE->value, ['class' => 'size-5']}
+							</span>
+						{/if}
+						<div class="min-w-0">
+							<a href="{plink StockAiAnalysis:detail, id: $item->getId()->toString()}" class="font-semibold wrap-anywhere text-gray-950 after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-blue-600">
+								{$overview->title}
+							</a>
+							<p class="mt-0.5 text-xs text-gray-500">{$ticker ?? $item->getScopeLabel()}</p>
+						</div>
+					</div>
+					<div class="col-span-full row-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:col-span-1 md:row-auto">
+						{if !$item->getProcessedAt()}
+							<span class="rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-800">{$item->getRawResponse() === null ? 'Čeká na výsledek' : 'Odpověď nahrána'}</span>
+						{elseif $ticker !== null}
+							{include #actionBadge, action: $overview->singleAction, compact: true}
+						{elseif $overview->total > 0}
+							<div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+								<span class="h-2 w-20 rounded-full" n:attr="style: 'background: linear-gradient(to right, ' . $overview->gradient . ')'" aria-hidden="true"></span>
+								{foreach $overview->segments as $segment}
+									{breakIf $iterator->counter > 2}
+									<span class="whitespace-nowrap">{$segment['count']}× {$segment['label']|lower}</span>
+								{/foreach}
+							</div>
+						{else}
+							<span class="text-xs font-medium text-emerald-700">Zpracováno</span>
+						{/if}
+						<p n:if="$overview->summary && $item->getProcessedAt()" class="line-clamp-2 w-full text-[13px] leading-5 text-gray-600" title="{$overview->summary}">{$overview->summary}</p>
+					</div>
+					<div class="hidden md:block">
+						{if $item->getProcessedAt()}
+							<span class="flex items-center gap-1.5">
+								{renderSvg App\UI\Icon\SvgIcon::CHECK_CIRCLE->value, ['class' => 'size-4 text-emerald-600']}
+								{$item->getProcessingSource()?->getLabel() ?? 'Hotovo'}
+							</span>
+							<span class="mt-0.5 block text-xs text-gray-500" title="{$item->getProcessedAt()|datetimeFormat}">{$item->getProcessedAt()|datetimeFormat:'d. m. H:i'}</span>
+						{else}
+							—
+						{/if}
+					</div>
+					<div class="text-right text-xs tabular-nums md:text-left md:text-sm" title="{$item->getCreatedAt()|datetimeFormat}">
+						{$item->getCreatedAt()|dateFormat}
+						<span class="mt-0.5 block text-xs text-gray-500">{$item->getCreatedAt()|datetimeFormat:'H:i'}</span>
+					</div>
+					{if $item->canBeDeleted()}
+						<a href="{plink StockAiAnalysis:delete, id: $item->getId()->toString()}" class="relative -m-2 p-2 text-red-600" aria-label="Smazat analýzu">
+							{renderSvg App\UI\Icon\SvgIcon::BIN->value, ['class' => 'size-4']}
+						</a>
+					{else}
+						{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 -rotate-90 text-gray-400']}
+					{/if}
+				</li>
+			{else}
+				<li class="p-8 text-center text-sm text-gray-600">Žádná analýza neodpovídá výběru.</li>
+			{/foreach}
+		</ul>
+	{/snippet}
+	{snippet pagination}
+		{include '../../../../UI/Control/Datagrid/pagination.latte'}
+	{/snippet}
+</div>

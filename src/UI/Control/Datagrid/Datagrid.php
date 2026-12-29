@@ -82,6 +82,8 @@ class Datagrid extends BaseControl
 
 	private RowRenderer|null $rowRenderer = null;
 
+	private string $templateFile = __DIR__ . '/datagrid.latte';
+
 	private bool $columnSelectionEnabled = false;
 
 	private bool $rowDetails = false;
@@ -590,8 +592,13 @@ class Datagrid extends BaseControl
 		$template->items = $data;
 		$template->datasource = $this->datasource;
 
-		$template->setFile(__DIR__ . '/datagrid.latte');
+		$template->setFile($this->templateFile);
 		$template->render();
+	}
+
+	public function setTemplateFile(string $templateFile): void
+	{
+		$this->templateFile = $templateFile;
 	}
 
 	public function setLimit(int $limit): void

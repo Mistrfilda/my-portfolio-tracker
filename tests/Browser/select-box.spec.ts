@@ -16,6 +16,7 @@ test('AI analysis selects submit the prompt type and prefill the chosen stock', 
 	const frontendErrors = watchFrontendErrors(page);
 	try {
 		await page.goto('stock-ai-analysis/');
+		await page.getByRole('button', { name: 'Nová analýza' }).click();
 		const prompt = page.getByRole('combobox', { name: 'Typ promptu' });
 		await expect(prompt).toHaveValue('Komplexní zhodnocení portfolia');
 		await expect(prompt).toHaveAttribute('aria-describedby', 'portfolio-prompt-help');
@@ -26,6 +27,7 @@ test('AI analysis selects submit the prompt type and prefill the chosen stock', 
 			new FormData(input.form!).getAll('portfolioPromptType'),
 		)).toEqual(['daily_brief']);
 
+		await page.getByRole('button', { name: 'Jedna akcie' }).click();
 		const stock = page.getByRole('region', { name: 'Analýza jedné akcie' });
 		const input = stock.getByRole('combobox', { name: 'Předvyplnit z existující akcie' });
 		const control = stock.locator('select[name="existingAsset"]');

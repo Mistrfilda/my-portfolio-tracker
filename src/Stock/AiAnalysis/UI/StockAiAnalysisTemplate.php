@@ -21,6 +21,17 @@ class StockAiAnalysisTemplate extends BaseAdminPresenterTemplate
 
 	public bool $pdfExport = false;
 
+	public StockAiAnalysisOverview $overview;
+
+	/** @var array<string, string> */
+	public array $portfolioTabs = [];
+
+	/** @var list<StockAiAnalysisStockResult> */
+	public array $companyResults = [];
+
+	/** @var array<string, StockAiAnalysisValuationRange|null> */
+	public array $valuationRanges = [];
+
 	public string $generatedPromptForDisplay = '';
 
 	public string $codexStartPrompt = '';

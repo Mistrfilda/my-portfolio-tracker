@@ -4,14 +4,10 @@ declare(strict_types = 1);
 
 namespace App\Stock\AiAnalysis\UI;
 
-use App\Stock\AiAnalysis\StockAiAnalysisRun;
 use App\Stock\AiAnalysis\StockAiAnalysisRunRepository;
-use App\UI\Control\Datagrid\Action\DatagridActionParameter;
+use App\Stock\AiAnalysis\StockAiAnalysisStockResultRepository;
 use App\UI\Control\Datagrid\Datagrid;
 use App\UI\Control\Datagrid\DatagridFactory;
-use App\UI\Control\Datagrid\Datasource\DoctrineDataSource;
-use App\UI\Icon\SvgIcon;
-use App\UI\Tailwind\TailwindColorConstant;
 
 class StockAiAnalysisGridFactory
 {
@@ -19,71 +15,35 @@ class StockAiAnalysisGridFactory
 	public function __construct(
 		private DatagridFactory $datagridFactory,
 		private StockAiAnalysisRunRepository $stockAiAnalysisRunRepository,
+		private StockAiAnalysisStockResultRepository $stockAiAnalysisStockResultRepository,
 	)
 	{
 	}
 
 	public function create(): Datagrid
 	{
-		$grid = $this->datagridFactory->create(
-			new DoctrineDataSource(
-				$this->stockAiAnalysisRunRepository->createQueryBuilder(),
-			),
-		);
-
+		$grid = $this->datagridFactory->create(new StockAiAnalysisDataSource(
+			$this->stockAiAnalysisRunRepository,
+			$this->stockAiAnalysisStockResultRepository,
+		));
+		$grid->setTemplateFile(__DIR__ . '/templates/analysisGrid.latte');
 		$grid->setLimit(10);
-
-		$grid->addColumnDatetime('createdAt', 'Vytvořeno')->setSortable();
-
-		$grid->addColumnText(
-			'scope',
-			'Rozsah analýzy',
-			static fn (StockAiAnalysisRun $run): string => $run->getScopeLabel(),
-		);
-
-		$grid->addColumnText(
-			'status',
-			'Stav',
-			static function (StockAiAnalysisRun $run): string {
-				if ($run->getProcessedAt() !== null) {
-					return 'Zpracováno';
-				}
-
-				if ($run->getRawResponse() !== null) {
-					return 'Odpověď nahrána';
-				}
-
-				return 'Čeká na odpověď';
-			},
-		);
-
 		$grid->addColumnDatetime('processedAt', 'Zpracováno')->setSortable();
-
-		$grid->addColumnText(
-			'processingSource',
-			'Zdroj',
-			static fn (StockAiAnalysisRun $run): string => $run->getProcessingSource()?->getLabel() ?? '—',
+		$grid->addColumnDatetime('createdAt', 'Vytvořeno')->setSortable();
+		$grid->addFilterSelect(
+			'scope',
+			'Typ analýzy',
+			'scope',
+			['portfolio' => 'Portfolio', 'stock' => 'Akcie', 'pending' => 'Čekající'],
+			"CASE WHEN stockAiAnalysisRun.processedAt IS NULL THEN 'pending'
+				WHEN stockAiAnalysisRun.stockTicker IS NOT NULL THEN 'stock' ELSE 'portfolio' END",
 		);
-
-		$grid->addAction(
-			'detail',
-			'Detail',
-			'StockAiAnalysis:detail',
-			[
-				new DatagridActionParameter('id', 'id'),
-			],
-			SvgIcon::EYE,
-			TailwindColorConstant::BLUE,
+		$grid->addFilterText(
+			'search',
+			'Název nebo ticker',
+			'search',
+			"CONCAT(COALESCE(stockAiAnalysisRun.stockName, ''), ' ', COALESCE(stockAiAnalysisRun.stockTicker, ''))",
 		);
-
-		$grid->addAction(
-			'delete',
-			'Smazat',
-			'StockAiAnalysis:delete',
-			[new DatagridActionParameter('id', 'id')],
-			SvgIcon::BIN,
-			TailwindColorConstant::RED,
-		)->setConditionCallback(static fn (StockAiAnalysisRun $run): bool => $run->canBeDeleted());
 
 		return $grid;
 	}

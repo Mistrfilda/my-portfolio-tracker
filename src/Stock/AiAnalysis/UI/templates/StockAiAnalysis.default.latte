@@ -1,15 +1,15 @@
 {templateType App\Stock\AiAnalysis\UI\StockAiAnalysisTemplate}
 
 {block #headingButtons}
-	<a n:href="StockBrokerAccount:default" class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+	<a n:href="StockBrokerAccount:default" class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-2 py-2 text-xs sm:px-4 sm:text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
 		Brokeři
 	</a>
-	<a n:href="StockAiInvestmentPlan:default" class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+	<a n:href="StockAiInvestmentPlan:default" class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-2 py-2 text-xs sm:px-4 sm:text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
 		Investiční plán
 	</a>
-	<a href="#new-analysis" class="inline-flex items-center justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
-		Nová analýza
-	</a>
+	<button type="button" x-data="{}" @click="document.getElementById('new-analysis').showModal()" aria-haspopup="dialog" class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 sm:px-3 sm:text-sm">
+		<span class="hidden text-lg leading-4 sm:inline" aria-hidden="true">+</span> Nová analýza
+	</button>
 {/block}
 
 {block #content}
@@ -17,17 +17,23 @@
 		{control aiAnalysisGrid}
 	</section>
 
-	<section id="new-analysis" class="mt-8 scroll-mt-6" aria-labelledby="new-analysis-heading">
-		<div class="mb-4">
-			<h2 id="new-analysis-heading" class="text-base font-semibold text-gray-900">Nová analýza</h2>
-			<p class="mt-1 text-sm text-gray-500">Sestavte prompt pro celé portfolio nebo vybranou akcii.</p>
+	<dialog id="new-analysis" class="m-auto max-h-[90dvh] w-[94vw] max-w-xl rounded-2xl bg-white shadow-xl backdrop:bg-gray-950/40"
+			aria-labelledby="new-analysis-heading"
+			data-initial-form="{$presenter['singleStockAnalysisForm']->hasErrors() ? 'stock' : ($presenter['portfolioAnalysisForm']->hasErrors() ? 'portfolio' : '')}"
+			x-data="{ single: $el.dataset.initialForm === 'stock' }"
+			x-init="(location.hash === '#new-analysis' || $el.dataset.initialForm) && $el.showModal()">
+		<div class="flex items-center justify-between border-b border-gray-200 px-5 py-4 sm:px-6">
+			<h2 id="new-analysis-heading" class="text-lg font-semibold text-gray-900">Nová analýza</h2>
+			<button type="button" class="rounded-md p-1 text-gray-500 hover:bg-gray-100" aria-label="Zavřít" @click="$el.closest('dialog').close()">
+				{renderSvg App\UI\Icon\SvgIcon::X->value, ['class' => 'size-5']}
+			</button>
 		</div>
-
-		<div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-			<section class="flex min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs" aria-labelledby="portfolio-analysis-heading">
-				<div class="border-b border-gray-200 px-5 py-4 sm:px-6">
-					<h3 id="portfolio-analysis-heading" class="text-base font-semibold text-gray-900">Analýza portfolia</h3>
-				</div>
+		<div>
+			<div class="mx-5 mt-5 flex rounded-lg bg-gray-100 p-1 text-sm font-medium text-gray-600 sm:mx-6">
+				<button type="button" @click="single = false" :aria-pressed="!single" :class="!single && 'bg-white text-gray-950 shadow-xs'" class="flex-1 rounded-md p-2">Portfolio</button>
+				<button type="button" @click="single = true" :aria-pressed="single" :class="single && 'bg-white text-gray-950 shadow-xs'" class="flex-1 rounded-md p-2">Jedna akcie</button>
+			</div>
+			<section x-show="!single" aria-label="Analýza portfolia">
 
 				<form n:name="portfolioAnalysisForm" class="flex flex-1 flex-col">
 					<div class="flex-1 space-y-5 p-5 sm:p-6">
@@ -65,14 +71,11 @@
 				</form>
 			</section>
 
-			<script>
-				var stockAssetsData = {$stockAssetsDataJson|noescape};
-			</script>
 			<section
-				class="flex min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs"
-				aria-labelledby="single-stock-analysis-heading"
+				aria-label="Analýza jedné akcie" x-show="single" x-cloak
+				data-assets="{$stockAssetsDataJson}"
 				x-data="{
-					assets: stockAssetsData,
+					assets: JSON.parse($el.dataset.assets),
 					selectedAsset: '',
 					updateFields() {
 						if (this.selectedAsset && this.assets[this.selectedAsset]) {
@@ -84,10 +87,6 @@
 					}
 				}"
 			>
-				<div class="border-b border-gray-200 px-5 py-4 sm:px-6">
-					<h3 id="single-stock-analysis-heading" class="text-base font-semibold text-gray-900">Analýza jedné akcie</h3>
-				</div>
-
 				<form n:name="singleStockAnalysisForm" class="flex flex-1 flex-col">
 					<div class="flex-1 space-y-5 p-5 sm:p-6">
 						<div>
@@ -114,9 +113,9 @@
 				</form>
 			</section>
 		</div>
-	</section>
+	</dialog>
 
-	<div class="mt-8 space-y-4">
+	<div class="mt-5 space-y-3">
 		<details n:attr="open: $presenter['settingsForm']->hasErrors()" class="group overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
 			<summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-600 sm:px-6 [&::-webkit-details-marker]:hidden">
 				<h2 class="text-base font-semibold text-gray-900">Profil investora a společná pravidla</h2>

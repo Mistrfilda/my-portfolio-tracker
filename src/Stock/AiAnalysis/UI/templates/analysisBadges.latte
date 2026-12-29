@@ -1,0 +1,100 @@
+{templateType App\Stock\AiAnalysis\UI\StockAiAnalysisTemplate}
+
+{define actionBadge App\Stock\AiAnalysis\StockAiAnalysisActionSuggestionEnum|null $action, bool $compact}
+	<span n:class="'inline-flex shrink-0 items-center rounded-md font-semibold ring-1 ring-inset',
+		$compact ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-sm',
+		$action === App\Stock\AiAnalysis\StockAiAnalysisActionSuggestionEnum::ADD_MORE ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+		$action === App\Stock\AiAnalysis\StockAiAnalysisActionSuggestionEnum::CONSIDER_BUYING ? 'bg-teal-50 text-teal-700 ring-teal-600/20',
+		$action === App\Stock\AiAnalysis\StockAiAnalysisActionSuggestionEnum::CONSIDER_SELLING ? 'bg-rose-50 text-rose-700 ring-rose-600/20',
+		$action === App\Stock\AiAnalysis\StockAiAnalysisActionSuggestionEnum::HOLD ? 'bg-blue-50 text-blue-700 ring-blue-600/20',
+		$action === App\Stock\AiAnalysis\StockAiAnalysisActionSuggestionEnum::WATCH_CLOSELY ? 'bg-violet-50 text-violet-700 ring-violet-600/20',
+		$action === App\Stock\AiAnalysis\StockAiAnalysisActionSuggestionEnum::WAIT ? 'bg-gray-100 text-gray-700 ring-gray-600/10',
+		$action === App\Stock\AiAnalysis\StockAiAnalysisActionSuggestionEnum::NOT_INTERESTING || $action === null ? 'bg-gray-100 text-gray-600 ring-gray-600/10'">
+		{$action?->getLabel() ?? 'Bez doporučení'}
+	</span>
+{/define}
+
+{define confidenceBadge App\Stock\AiAnalysis\StockAiAnalysisConfidenceLevelEnum|null $confidence}
+	{if $confidence !== null}
+		<span n:class="'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset',
+			$confidence === App\Stock\AiAnalysis\StockAiAnalysisConfidenceLevelEnum::HIGH ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+			$confidence === App\Stock\AiAnalysis\StockAiAnalysisConfidenceLevelEnum::MEDIUM ? 'bg-amber-50 text-amber-700 ring-amber-600/20',
+			$confidence === App\Stock\AiAnalysis\StockAiAnalysisConfidenceLevelEnum::LOW ? 'bg-rose-50 text-rose-700 ring-rose-600/20'">
+			Jistota: {if $confidence === App\Stock\AiAnalysis\StockAiAnalysisConfidenceLevelEnum::HIGH}vysoká{elseif $confidence === App\Stock\AiAnalysis\StockAiAnalysisConfidenceLevelEnum::MEDIUM}střední{else}nízká{/if}
+		</span>
+	{/if}
+{/define}
+
+{define resultTypeLabel App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum $type}
+	{if $type === App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum::PORTFOLIO}Portfolio
+	{elseif $type === App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum::WATCHLIST}Watchlist
+	{elseif $type === App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum::SIMPLE_WATCHLIST}Jednoduchý watchlist
+	{else}Samostatná analýza{/if}
+{/define}
+
+{define sentimentBadge string $sentiment}
+	<span n:class="'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
+		$sentiment === 'positive' ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+		$sentiment === 'negative' ? 'bg-rose-50 text-rose-700 ring-rose-600/20',
+		$sentiment === 'mixed' ? 'bg-amber-50 text-amber-700 ring-amber-600/20',
+		$sentiment === 'neutral' ? 'bg-gray-100 text-gray-600 ring-gray-600/10'">
+		{if $sentiment === 'positive'}Pozitivní{elseif $sentiment === 'negative'}Negativní{elseif $sentiment === 'mixed'}Smíšený dopad{else}Neutrální{/if}
+	</span>
+{/define}
+
+{define riskImpactBadge string $impact}
+	<span n:class="'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
+		$impact === 'high' ? 'bg-rose-50 text-rose-700',
+		$impact === 'medium' ? 'bg-amber-50 text-amber-700',
+		$impact === 'low' ? 'bg-gray-100 text-gray-600'">
+		{if $impact === 'high'}Vysoký dopad{elseif $impact === 'medium'}Střední dopad{else}Nízký dopad{/if}
+	</span>
+{/define}
+
+{define valuationBadge string $assessment}
+	<span n:class="'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
+		$assessment === 'undervalued' ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+		$assessment === 'fairly_valued' ? 'bg-blue-50 text-blue-700 ring-blue-600/20',
+		$assessment === 'overvalued' ? 'bg-rose-50 text-rose-700 ring-rose-600/20',
+		$assessment === 'uncertain' ? 'bg-gray-100 text-gray-600 ring-gray-600/10'">
+		{if $assessment === 'undervalued'}Podhodnocená{elseif $assessment === 'fairly_valued'}Férově oceněná{elseif $assessment === 'overvalued'}Nadhodnocená{else}Nejisté ocenění{/if}
+	</span>
+{/define}
+
+{define marketSentimentBadge string $sentiment}
+	<span n:class="'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset',
+		$sentiment === 'bullish' ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+		$sentiment === 'bearish' ? 'bg-rose-50 text-rose-700 ring-rose-600/20',
+		$sentiment === 'neutral' ? 'bg-gray-100 text-gray-600 ring-gray-600/10'">
+		{if $sentiment === 'bullish'}Růstový{elseif $sentiment === 'bearish'}Poklesový{else}Neutrální{/if}
+	</span>
+{/define}
+
+{define directionBadge string $direction}
+	<span n:class="'inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium',
+		$direction === 'positive' ? 'bg-emerald-50 text-emerald-700',
+		$direction === 'negative' ? 'bg-rose-50 text-rose-700',
+		$direction === 'mixed' ? 'bg-amber-50 text-amber-700',
+		$direction === 'neutral' ? 'bg-gray-100 text-gray-600'">
+		{if $direction === 'positive'}Pozitivní{elseif $direction === 'negative'}Negativní{elseif $direction === 'mixed'}Smíšený dopad{else}Neutrální{/if}
+	</span>
+{/define}
+
+{define priorityBadge string $priority}
+	<span n:class="'inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium',
+		$priority === 'high' ? 'bg-rose-50 text-rose-700',
+		$priority === 'medium' ? 'bg-amber-50 text-amber-700',
+		$priority === 'low' ? 'bg-gray-100 text-gray-600'">
+		{if $priority === 'high'}Vysoká{elseif $priority === 'medium'}Střední{else}Nízká{/if}
+	</span>
+{/define}
+
+{define dailyActionBadge string $action}
+	<span n:class="'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset',
+		$action === 'none' ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+		$action === 'monitor' ? 'bg-amber-50 text-amber-700 ring-amber-600/20',
+		$action === 'review_positions' ? 'bg-rose-50 text-rose-700 ring-rose-600/20',
+		$action === 'review_watchlist' ? 'bg-purple-50 text-purple-700 ring-purple-600/20'">
+		{if $action === 'none'}Bez akce{elseif $action === 'monitor'}Sledovat{elseif $action === 'review_positions'}Prověřit pozice{else}Prověřit watchlist{/if}
+	</span>
+{/define}

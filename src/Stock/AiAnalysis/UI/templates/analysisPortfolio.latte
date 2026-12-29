@@ -1,0 +1,170 @@
+{templateType App\Stock\AiAnalysis\UI\StockAiAnalysisTemplate}
+{import 'analysisBadges.latte'}
+
+{var $runData = $run->getStructuredData()}
+<div x-data="stockAiAnalysisDetail($el)" data-initial-tab="{array_key_first($portfolioTabs)}"
+		@hashchange.window="openLinkedAnalysis()" class="rounded-xl border border-gray-200 bg-white shadow-xs">
+	{if $companyResults}
+		<section id="recommendations-summary" class="grid scroll-mt-6 items-center gap-6 p-5 sm:p-7 lg:grid-cols-[1.25fr_1fr] lg:gap-10">
+			<div>
+				<p class="text-xs font-semibold tracking-wider text-gray-500 uppercase">Souhrn doporučení</p>
+				<h2 class="mt-3 text-xl font-bold tracking-tight text-gray-950">
+					{if $overview->summary}{$overview->summary}{else}Přehled firem podle doporučení{/if}
+				</h2>
+				<p class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
+					<span n:if="$portfolioResults">Portfolio <b class="text-gray-900">{count($portfolioResults)}</b></span>
+					<span n:if="$watchlistResults">Watchlist <b class="text-gray-900">{count($watchlistResults)}</b></span>
+					<span n:if="$simpleWatchlistResults">Jednoduchý watchlist <b class="text-gray-900">{count($simpleWatchlistResults)}</b></span>
+				</p>
+			</div>
+			<div class="flex items-center justify-evenly gap-4 border-t border-gray-200 pt-5 sm:gap-7 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+				<div class="grid size-24 shrink-0 place-items-center rounded-full sm:size-32"
+						n:attr="style: 'background: conic-gradient(' . $overview->gradient . ')'">
+					<div class="grid size-3/4 place-content-center rounded-full bg-white text-center">
+						<strong class="text-2xl font-semibold text-gray-950">{$overview->total}</strong>
+						<span class="text-xs text-gray-500">{$overview->total === 1 ? 'firma' : ($overview->total < 5 ? 'firmy' : 'firem')}</span>
+					</div>
+				</div>
+				<div class="max-w-60 flex-1 space-y-0.5">
+					{foreach $overview->segments as $segment}
+						<button type="button" value="{$segment['key']}" @click="setAction(action === $el.value ? '' : $el.value)"
+								:aria-pressed="action === $el.value" n:attr="disabled: $pdfExport"
+								class="flex w-full items-center gap-2 rounded-md p-1 text-left text-xs text-gray-700 hover:bg-gray-50 aria-pressed:bg-blue-50 aria-pressed:text-blue-800 sm:px-2 sm:text-sm">
+							<span class="size-2 shrink-0 rounded-full" n:attr="style: 'background: ' . $segment['color']"></span>
+							{$segment['label']} <b class="ml-auto tabular-nums">{$segment['count']}</b>
+						</button>
+					{/foreach}
+				</div>
+			</div>
+		</section>
+	{/if}
+
+	<nav n:if="!$pdfExport && count($portfolioTabs) > 1" class="flex flex-wrap gap-x-4 border-y border-gray-200 px-4 sm:gap-x-8 sm:px-7" aria-label="Části analýzy">
+		{foreach $portfolioTabs as $key => $label}
+			<button type="button" value="{$key}" @click="tab = $el.value" :aria-pressed="tab === $el.value"
+					class="border-b-2 border-transparent py-4 text-xs font-semibold text-gray-500 hover:text-blue-600 aria-pressed:border-blue-600 aria-pressed:text-blue-700 sm:text-sm">{$label}</button>
+		{/foreach}
+	</nav>
+
+	{if $companyResults}
+		<section :hidden="tab !== 'companies'" aria-label="Doporučení pro firmy">
+			<div n:if="!$pdfExport" class="grid grid-cols-2 gap-2 p-4 sm:flex sm:items-center sm:px-6">
+				<label class="relative col-span-2 min-w-0 sm:mr-auto sm:max-w-72 sm:flex-1">
+					{renderSvg App\UI\Icon\SvgIcon::MAGNIFYING_GLASS->value, ['class' => 'pointer-events-none absolute top-3 left-3 size-4 text-gray-400']}
+					<input type="search" aria-label="Firma nebo ticker" placeholder="Firma nebo ticker" class="w-full rounded-lg border-gray-300 pl-9 text-sm" @input="search = $el.value; filter()" :value="search">
+				</label>
+				<select aria-label="Skupina firem" :value="group" @change="group = $el.value; filter()" class="min-w-0 rounded-lg border-gray-300 pr-7 pl-2 text-xs sm:text-sm">
+					<option value="">Všechny skupiny</option>
+					<option n:if="$portfolioResults" value="portfolio">Portfolio ({count($portfolioResults)})</option>
+					<option n:if="$watchlistResults" value="watchlist">Watchlist ({count($watchlistResults)})</option>
+					<option n:if="$simpleWatchlistResults" value="simple_watchlist">Jednoduchý ({count($simpleWatchlistResults)})</option>
+				</select>
+				<select aria-label="Doporučení" :value="action" @change="action = $el.value; filter()" class="min-w-0 rounded-lg border-gray-300 pr-7 pl-2 text-xs sm:text-sm">
+					<option value="">Všechny akce</option>
+					{foreach $overview->segments as $segment}
+						<option value="{$segment['key']}">{$segment['label']} ({$segment['count']})</option>
+					{/foreach}
+				</select>
+			</div>
+			<div n:if="!$pdfExport" x-cloak x-show="action || search || group" class="flex flex-wrap items-center justify-between gap-3 px-4 pb-4 text-sm text-gray-600 sm:px-6">
+				<p aria-live="polite">
+					<span x-show="visibleIds.size">Zobrazeno <span x-text="visibleIds.size"></span> z {count($companyResults)}</span>
+					<span x-show="!visibleIds.size">Žádná firma neodpovídá výběru.</span>
+				</p>
+				<button type="button" @click="setAction('')" class="font-medium text-blue-700">Zrušit filtry</button>
+			</div>
+			{var $columns = 'grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-2 px-4 sm:px-6 md:grid-cols-[minmax(10rem,1fr)_8rem_minmax(0,1.9fr)_1rem]'}
+			<div n:if="!$pdfExport" class="{$columns} hidden border-t border-gray-200 bg-gray-50 py-2.5 text-xs font-semibold text-gray-600 md:grid">
+				<span>Společnost</span><span>Doporučení</span><span>Zdůvodnění</span>
+			</div>
+			{foreach $companyResults as $result}
+				<details id="analysis-{$result->getId()}" data-analysis-row data-group="{$result->getType()->value}"
+						data-action="{$result->getActionSuggestion()?->value ?? 'unknown'}" data-company="{$result->getStockTicker()} {$result->getStockName()}"
+						class="group scroll-mt-4 border-t border-gray-200 open:bg-blue-50" n:attr="open: $pdfExport"
+						{if !$pdfExport}x-cloak :hidden="!visibleIds.has($el.id)"{/if}>
+					<summary class="{$columns} cursor-pointer list-none py-3.5 text-sm text-gray-700 hover:bg-gray-50 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
+						<span class="min-w-0">
+							<strong class="block font-semibold wrap-anywhere text-gray-950">{$result->getStockName() ?? $result->getStockTicker()}</strong>
+							<span class="mt-0.5 block text-xs text-gray-500">{$result->getStockTicker()} · {include #resultTypeLabel, type: $result->getType()}</span>
+						</span>
+						<span>{include #actionBadge, action: $result->getActionSuggestion(), compact: true}</span>
+						<span class="col-span-full row-start-2 leading-5 md:col-span-1 md:row-auto">{$quickSummaries[$result->getId()->toString()]}</span>
+						<span n:if="!$pdfExport">{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 -rotate-90 text-gray-400 group-open:rotate-180']}</span>
+					</summary>
+					{include 'analysisCompany.latte', result: $result}
+				</details>
+			{/foreach}
+		</section>
+	{/if}
+
+	{if isset($runData['dailyBrief'])}
+		{var $dailyBrief = $runData['dailyBrief']}
+		<section x-show="tab === 'brief'" {if !$pdfExport}x-cloak{/if} class="min-w-0 wrap-anywhere">
+			<div class="border-b border-gray-100 bg-white px-6 py-4"><div class="flex items-center justify-between"><h2 class="text-lg font-semibold text-gray-950">Denní briefing</h2>{include #dailyActionBadge, action: $dailyBrief['actionNeeded']}</div></div>
+			<div class="space-y-5 px-6 py-5">
+				<p class="max-w-3xl text-sm leading-6 text-gray-700">{$dailyBrief['summary']}</p>
+				<p class="max-w-3xl text-sm leading-6 text-gray-700">{$dailyBrief['marketPulse']}</p>
+				{if count($dailyBrief['alerts']) > 0}
+					<ul role="list" class="divide-y divide-gray-100 rounded-md border border-gray-200">
+						{foreach $dailyBrief['alerts'] as $alert}
+						<li class="px-4 py-3 text-sm"><div class="flex items-center justify-between gap-3"><span class="font-medium text-gray-900">{$alert['title']}</span>{include #priorityBadge, priority: $alert['severity']}</div><p class="mt-1 text-gray-600">{$alert['detail']}</p></li>
+						{/foreach}
+					</ul>
+				{/if}
+				{if count($dailyBrief['checklist']) > 0}
+					<div><h3 class="mb-2 text-sm font-semibold text-gray-900">Akční checklist</h3><ul role="list" class="space-y-2">
+						{foreach $dailyBrief['checklist'] as $item}
+						<li class="rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm"><div class="flex items-center justify-between gap-3"><span class="font-medium text-gray-900">{$item['action']}</span>{include #priorityBadge, priority: $item['priority']}</div><p class="mt-1 text-gray-600">{$item['reason']}</p></li>
+						{/foreach}
+					</ul></div>
+				{/if}
+			</div>
+		</section>
+	{/if}
+
+	{if isset($runData['portfolioEvaluation'])}
+		{var $portfolioEvaluation = $runData['portfolioEvaluation']}
+		<section x-show="tab === 'portfolio'" {if !$pdfExport}x-cloak{/if} class="min-w-0 wrap-anywhere">
+			<div class="border-b border-gray-100 bg-white px-6 py-4"><h2 class="text-lg font-semibold text-gray-950">Zhodnocení portfolia</h2></div>
+			<div class="space-y-4 px-6 py-5">
+				<p class="max-w-3xl text-sm leading-6 text-gray-700">{$portfolioEvaluation['summary']}</p>
+				<p class="max-w-3xl text-sm leading-6 text-gray-700">{$portfolioEvaluation['performance7DaysSummary']}</p>
+				{if count($portfolioEvaluation['concentrationRisks']) > 0}
+					<ul role="list" class="divide-y divide-gray-100 rounded-md border border-gray-200">
+						{foreach $portfolioEvaluation['concentrationRisks'] as $risk}
+							<li class="px-4 py-3 text-sm"><span class="font-medium text-gray-900">{$risk['sector']} ({$risk['allocationPercent']|percentage})</span><p class="mt-1 text-gray-600">{$risk['assessment']}</p></li>
+						{/foreach}
+					</ul>
+				{/if}
+			</div>
+		</section>
+	{/if}
+
+	{if isset($runData['marketOverview'])}
+		{var $marketOverview = $runData['marketOverview']}
+		<section x-show="tab === 'market'" {if !$pdfExport}x-cloak{/if} class="min-w-0 wrap-anywhere">
+			<div class="border-b border-gray-100 px-6 py-4">
+				<div class="flex items-center justify-between gap-4">
+					<h2 class="text-lg font-semibold text-gray-900">Přehled trhu</h2>
+					{include #marketSentimentBadge, sentiment: $marketOverview['sentiment']}
+				</div>
+			</div>
+			<div class="space-y-5 px-6 py-5">
+				<p class="max-w-3xl text-sm leading-6 text-gray-700">{$marketOverview['summary']}</p>
+				{if count($marketOverview['keyDrivers']) > 0}
+					<div>
+						<h3 class="mb-2 text-sm font-semibold text-gray-900">Klíčové faktory</h3>
+						<ul role="list" class="divide-y divide-gray-100 rounded-md border border-gray-200">
+							{foreach $marketOverview['keyDrivers'] as $driver}
+								<li class="px-4 py-3 text-sm">
+							<div class="flex items-center justify-between gap-3"><span class="font-medium text-gray-900">{$driver['title']}</span>{include #directionBadge, direction: $driver['direction']}</div>
+									<p class="mt-1 text-gray-600">{$driver['impact']}</p>
+								</li>
+							{/foreach}
+						</ul>
+					</div>
+				{/if}
+			</div>
+		</section>
+	{/if}
+</div>
