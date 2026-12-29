@@ -4,8 +4,8 @@ import { Link } from 'react-router';
 import type { PortfolioGoal } from '../../../../shared/dashboard';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { date, dateTime, money, percent } from './format';
-import { goalPeriod, labels } from './goal-period';
+import { date, dateTime, percent } from './format';
+import { goalPeriod, goalValue, labels, repetition } from './goal-period';
 import { DataIssue, Empty, Panel } from './section';
 import type { DashboardSection } from './use-dashboard';
 
@@ -20,15 +20,15 @@ function GoalCard({
 	detail: boolean;
 	today?: string;
 }) {
-	const label = labels[goal.type];
+	const label = goal.name ?? labels[goal.type];
 	const completion = percent(goal.completionPercent, false);
 	const progress = Math.min(100, Math.max(0, goal.completionPercent));
 	const done = goal.completionPercent >= 100;
-	const amount = (value: number) => money(value, goal.currency);
+	const amount = (value: number) => goalValue(goal, value);
 	return (
 		<article className="min-w-0 space-y-2 rounded-xl bg-muted/55 px-3.5 py-3 tabular-nums">
 			<div className="flex items-center justify-between gap-2">
-				<h4 className="text-sm font-semibold">{label}</h4>
+				<h4 className="wrap-anywhere text-sm font-semibold">{label}</h4>
 				<strong
 					className={cn(
 						'flex shrink-0 items-center gap-1 text-sm',
@@ -71,15 +71,16 @@ function GoalCard({
 					{goal.remainingAmount === 0
 						? 'Cíl splněn'
 						: (goal.remainingAmount < 0 ? 'Nad cílem ' : 'Zbývá ') +
-							amount(Math.abs(goal.remainingAmount))}
+							goalValue(goal, Math.abs(goal.remainingAmount), true)}
 				</span>
 			</div>
 			{detail && (
 				<div className="space-y-2 border-t pt-2 text-xs text-muted-foreground">
 					<p>
 						{date(goal.startDate)} – {date(goal.endDate)}
-						{goal.repeatable === 'weekly' && ' · Týdenní cíl'}
+						{goal.repeatable && ' · ' + repetition[goal.repeatable]}
 					</p>
+					{goal.name && <p>{labels[goal.type]}</p>}
 					{today && (
 						<p>
 							Konec období{' '}
@@ -103,6 +104,15 @@ function GoalCard({
 							</dd>
 						</div>
 					</dl>
+					{goal.pace && (
+						<p>
+							Plán k dnešku {amount(goal.pace.plannedValue)} · uplynulo{' '}
+							{percent(goal.pace.elapsedPercent, false, 1)} období
+						</p>
+					)}
+					{goal.pace?.projectedValue != null && (
+						<p>Odhad za rok {amount(goal.pace.projectedValue)}</p>
+					)}
 					<p>Aktualizováno {dateTime(goal.updatedAt)}</p>
 				</div>
 			)}

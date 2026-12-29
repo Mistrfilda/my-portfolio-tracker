@@ -58,11 +58,11 @@ final readonly class PortfolioGoalOverview
 			}
 
 			if ($goal->getRepeatable() === PortfolioGoalRepeatableEnum::MONTHLY) {
-				$monthly[$goal->getType()->format()][(int) $goal->getEndDate()->format('n')][] = $goal;
-			} elseif (
-				$goal->getStartDate()->format('Y-m-d') === $this->year . '-01-01'
-				&& $goal->getEndDate()->format('m-d') === '12-31'
-			) {
+				$series = $goal->getName() !== null
+					? $goal->getName() . ' · ' . $goal->getType()->format()
+					: $goal->getType()->format();
+				$monthly[$series][$goal->getEndDate()->getMonth()][] = $goal;
+			} elseif ($goal->isCalendarYear()) {
 				$annual[] = $goal;
 			}
 		}

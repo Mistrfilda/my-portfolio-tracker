@@ -22,12 +22,15 @@ class PortfolioGoalFacade
 	{
 	}
 
+	/** @param array<string, int|float>|null $scenario */
 	public function create(
 		ImmutableDateTime $startDate,
 		ImmutableDateTime $endDate,
 		PortfolioGoalTypeEnum $type,
 		float $goal,
 		PortfolioGoalRepeatableEnum|null $repeatable,
+		string|null $name = null,
+		array|null $scenario = null,
 	): void
 	{
 		$portfolioGoal = new PortfolioGoal(
@@ -38,6 +41,8 @@ class PortfolioGoalFacade
 			$goal,
 			$repeatable,
 			$this->datetimefactory->createNow(),
+			$name,
+			$scenario,
 		);
 
 		$this->entityManager->persist($portfolioGoal);
@@ -50,6 +55,7 @@ class PortfolioGoalFacade
 		ImmutableDateTime $endDate,
 		float $goal,
 		PortfolioGoalRepeatableEnum|null $repeatable,
+		string|null $name = null,
 	): void
 	{
 		$portfolioGoal = $this->portfolioGoalRepository->getById($id);
@@ -59,48 +65,32 @@ class PortfolioGoalFacade
 			$goal,
 			$repeatable,
 			$this->datetimefactory->createNow(),
+			$name,
 		);
 		$this->entityManager->flush();
 	}
 
-	public function createNewMonthGoal(PortfolioGoal $portfolioGoal): PortfolioGoal
+	public function createRecurringGoal(PortfolioGoal $previous, PortfolioGoalRepeatableEnum $repeat): PortfolioGoal
 	{
 		$now = $this->datetimefactory->createNow();
-
-		$newPortfolioGoal = new PortfolioGoal(
-			$portfolioGoal->getAppAdmin(),
-			$now->modify('first day of this month'),
-			$now->modify('last day of this month'),
-			$portfolioGoal->getType(),
-			$portfolioGoal->getGoal(),
-			$portfolioGoal->getRepeatable(),
-			$this->datetimefactory->createNow(),
+		[$start, $end] = $repeat->periodContaining($now);
+		// A custom first period may end in the middle of a calendar period.
+		$start = max($start, $previous->getEndDate()->modify('+1 second'));
+		$next = new PortfolioGoal(
+			$previous->getAppAdmin(),
+			$start,
+			$end,
+			$previous->getType(),
+			$previous->getGoal(),
+			$repeat,
+			$now,
+			$previous->getName(),
+			$previous->getScenario(),
 		);
 
-		$this->entityManager->persist($newPortfolioGoal);
-		$newPortfolioGoal->start(0, 0, $now);
+		$this->entityManager->persist($next);
 		$this->entityManager->flush();
-		return $newPortfolioGoal;
-	}
-
-	public function createNewWeeklyGoal(PortfolioGoal $portfolioGoal): PortfolioGoal
-	{
-		$now = $this->datetimefactory->createNow();
-
-		$newPortfolioGoal = new PortfolioGoal(
-			$portfolioGoal->getAppAdmin(),
-			$now->modify('monday this week'),
-			$now->modify('sunday this week'),
-			$portfolioGoal->getType(),
-			$portfolioGoal->getGoal(),
-			$portfolioGoal->getRepeatable(),
-			$this->datetimefactory->createNow(),
-		);
-
-		$this->entityManager->persist($newPortfolioGoal);
-		$newPortfolioGoal->start(0, 0, $now);
-		$this->entityManager->flush();
-		return $newPortfolioGoal;
+		return $next;
 	}
 
 }

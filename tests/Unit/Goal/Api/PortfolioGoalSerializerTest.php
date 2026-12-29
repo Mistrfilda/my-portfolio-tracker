@@ -27,7 +27,7 @@ class PortfolioGoalSerializerTest extends TestCase
 	{
 		$now = new ImmutableDateTime('2026-10-25T12:00:00+01:00');
 		$goal = new PortfolioGoal(
-			$this->createStub(AppAdmin::class),
+			self::createStub(AppAdmin::class),
 			new ImmutableDateTime('2026-10-01'),
 			new ImmutableDateTime('2026-10-31'),
 			PortfolioGoalTypeEnum::TOTAL_INVESTED_AMOUNT,
@@ -40,6 +40,14 @@ class PortfolioGoalSerializerTest extends TestCase
 		self::assertSame([
 			'id' => $goal->getId()->toString(),
 			'type' => 'total_invested_amount',
+			'name' => null,
+			'unit' => 'currency',
+			'pace' => [
+				'elapsedPercent' => 25 / 31 * 100,
+				'plannedValue' => 200 + 800 * 25 / 31,
+				'requiredMonthly' => $remaining > 0 ? $remaining : null,
+				'projectedValue' => null,
+			],
 			'currency' => 'CZK',
 			'startDate' => '2026-10-01',
 			'endDate' => '2026-10-31',

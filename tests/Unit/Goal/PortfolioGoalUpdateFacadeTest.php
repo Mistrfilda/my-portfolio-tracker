@@ -20,6 +20,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
@@ -37,9 +38,9 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 
 	private DatetimeFactory&MockObject $datetimeFactory;
 
-	private PortfolioGoalFacade $portfolioGoalFacade;
+	private PortfolioGoalFacade&MockObject $portfolioGoalFacade;
 
-	private NotificationFacade $notificationFacade;
+	private NotificationFacade&MockObject $notificationFacade;
 
 	private AppAdmin $legacyOwner;
 
@@ -50,7 +51,7 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 		$this->datetimeFactory = $this->createMock(DatetimeFactory::class);
 		$this->portfolioGoalFacade = $this->createMock(PortfolioGoalFacade::class);
 		$this->notificationFacade = $this->createMock(NotificationFacade::class);
-		$this->legacyOwner = $this->createStub(AppAdmin::class);
+		$this->legacyOwner = self::createStub(AppAdmin::class);
 
 		$resolver = $this->createMock(PortfolioGoalResolver::class);
 		$resolver->method('canResolveType')->willReturn(true);
@@ -176,6 +177,39 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 		$portfolioGoalUpdateFacade->updateGoal($portfolioGoalId);
 	}
 
+	public function testMissingMeasurementKeepsLastValueAndDoesNotTriggerWarnings(): void
+	{
+		$now = new ImmutableDateTime('2027-10-01');
+		$goal = new PortfolioGoal(
+			$this->legacyOwner,
+			new ImmutableDateTime('2027-01-01'),
+			new ImmutableDateTime('2027-12-31'),
+			PortfolioGoalTypeEnum::ANNUAL_PERFORMANCE,
+			8,
+			null,
+			$now,
+		);
+		$goal->start(0, -2, $now->modify('-1 day'));
+		$this->datetimeFactory->method('createNow')->willReturn($now);
+		$this->portfolioGoalRepository->method('getById')->willReturn($goal);
+		$this->notificationFacade->expects(self::never())->method('createForRecipient');
+		$resolver = self::createStub(PortfolioGoalResolver::class);
+		$resolver->method('canResolveType')->willReturn(true);
+		$resolver->method('resolve')->willReturn(null);
+		$updates = new PortfolioGoalUpdateFacade(
+			[$resolver],
+			$this->portfolioGoalRepository,
+			$this->entityManager,
+			$this->datetimeFactory,
+			$this->portfolioGoalFacade,
+			$this->notificationFacade,
+		);
+		$updates->updateGoal($goal->getId());
+		self::assertTrue($goal->isActive());
+		self::assertSame(-2.0, $goal->getCurrentValue());
+		self::assertSame(['2027-09-30' => -2.0], $goal->getStatistics());
+	}
+
 	public function testUpdateGoalThrowsExceptionIfPortfolioGoalNotFound(): void
 	{
 		$portfolioGoalId = Uuid::uuid4();
@@ -187,119 +221,107 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 			->willThrowException(new RuntimeException('Portfolio goal not found'));
 
 		$this->expectException(RuntimeException::class);
-		$this->expectExceptionMessage('Portfolio goal not found');
+		$this->expectExceptionMessageIs('Portfolio goal not found');
 
 		$this->portfolioGoalUpdateFacade->updateGoal($portfolioGoalId);
 	}
 
-	public function testUpdateGoalCreatesNewMonthlyGoalWhenCurrentGoalEnds(): void
+	#[TestWith([PortfolioGoalRepeatableEnum::WEEKLY])]
+	#[TestWith([PortfolioGoalRepeatableEnum::MONTHLY])]
+	#[TestWith([PortfolioGoalRepeatableEnum::QUARTERLY])]
+	#[TestWith([PortfolioGoalRepeatableEnum::YEARLY])]
+	public function testUpdateGoalRollsOverAndStartsTheSuccessor(PortfolioGoalRepeatableEnum $repeat): void
 	{
-		$portfolioGoalId = Uuid::uuid4();
-		$portfolioGoal = $this->createMock(PortfolioGoal::class);
-		$now = new ImmutableDateTime();
+		$now = new ImmutableDateTime('2027-01-01');
+		$this->datetimeFactory->method('createNow')->willReturn($now);
+		$goal = new PortfolioGoal(
+			$this->legacyOwner,
+			new ImmutableDateTime('2026-01-01'),
+			new ImmutableDateTime('2026-12-31'),
+			PortfolioGoalTypeEnum::OWN_CONTRIBUTIONS,
+			1000,
+			$repeat,
+			$now,
+		);
+		$goal->start(0, 0, $goal->getStartDate());
+		$next = new PortfolioGoal(
+			$this->legacyOwner,
+			$now,
+			$now->modify('+1 day'),
+			$goal->getType(),
+			$goal->getGoal(),
+			$repeat,
+			$now,
+		);
+		$this->portfolioGoalRepository->method('getById')->willReturn($goal);
+		$this->portfolioGoalFacade->expects(self::once())->method('createRecurringGoal')
+			->with($goal, $repeat)->willReturn($next);
+		$this->entityManager->method('wrapInTransaction')->willReturnCallback(
+			static fn (callable $run): mixed => $run(),
+		);
 
-		$this->datetimeFactory
-			->method('createNow')
-			->willReturn($now);
+		$this->portfolioGoalUpdateFacade->updateGoal($goal->getId());
 
-		$portfolioGoal
-			->method('getEndDate')
-			->willReturn(new ImmutableDateTime('-1 day'));
-		$portfolioGoal->method('isActive')->willReturn(true);
-
-		$portfolioGoal
-			->method('getRepeatable')
-			->willReturn(PortfolioGoalRepeatableEnum::MONTHLY);
-
-		$portfolioGoal
-			->expects($this->once())
-			->method('updateCurrentValue')
-			->with(100.0, $now);
-
-		$portfolioGoal
-			->expects($this->once())
-			->method('endWithCurrentValue')
-			->with($now);
-
-		$newPortfolioGoalId = Uuid::uuid4();
-		$newPortfolioGoal = $this->createMock(PortfolioGoal::class);
-		$newPortfolioGoal->method('isActive')->willReturn(true);
-		$newPortfolioGoal->method('getId')->willReturn($newPortfolioGoalId);
-		$newPortfolioGoal->method('getEndDate')->willReturn(new ImmutableDateTime('+1 month'));
-
-		$this->portfolioGoalFacade
-			->expects($this->once())
-			->method('createNewMonthGoal')
-			->with($portfolioGoal)
-			->willReturn($newPortfolioGoal);
-
-		$this->portfolioGoalRepository
-			->method('getById')
-			->willReturnMap([
-				[$portfolioGoalId, $portfolioGoal],
-				[$newPortfolioGoalId, $newPortfolioGoal],
-			]);
-
-		$this->entityManager
-			->expects($this->exactly(3))
-			->method('flush');
-
-		$this->portfolioGoalUpdateFacade->updateGoal($portfolioGoalId);
+		self::assertFalse($goal->isActive());
+		self::assertSame(100.0, $goal->getValueAtEnd());
+		self::assertSame('2026-12-31', array_key_last($goal->getStatistics()));
+		self::assertTrue($next->isActive());
+		self::assertSame(0.0, $next->getValueAtStart());
+		self::assertSame(100.0, $next->getCurrentValue());
 	}
 
-	public function testUpdateGoalCreatesNewWeeklyGoalWhenCurrentGoalEnds(): void
+	public function testAnotherJobAlreadyClosedTheRecurringGoal(): void
 	{
-		$portfolioGoalId = Uuid::uuid4();
-		$portfolioGoal = $this->createMock(PortfolioGoal::class);
-		$now = new ImmutableDateTime();
+		$now = new ImmutableDateTime('2027-01-01');
+		$goal = new PortfolioGoal(
+			$this->legacyOwner,
+			new ImmutableDateTime('2026-01-01'),
+			new ImmutableDateTime('2026-12-31'),
+			PortfolioGoalTypeEnum::OWN_CONTRIBUTIONS,
+			1000,
+			PortfolioGoalRepeatableEnum::YEARLY,
+			$now,
+		);
+		$goal->start(0, 0, $goal->getStartDate());
+		$this->datetimeFactory->method('createNow')->willReturn($now);
+		$this->portfolioGoalRepository->method('getById')->willReturn($goal);
+		$this->entityManager->method('wrapInTransaction')->willReturnCallback(
+			static fn (callable $run): mixed => $run(),
+		);
+		$this->entityManager->expects(self::once())->method('refresh')
+			->with($goal, LockMode::PESSIMISTIC_WRITE)
+			->willReturnCallback(static function () use ($goal, $now): void {
+				$goal->endWithCurrentValue($now);
+			});
+		$this->portfolioGoalFacade->expects(self::never())->method('createRecurringGoal');
+		$this->portfolioGoalUpdateFacade->updateGoal($goal->getId());
+	}
 
-		$this->datetimeFactory
-			->method('createNow')
-			->willReturn($now);
-
-		$portfolioGoal
-			->method('getEndDate')
-			->willReturn(new ImmutableDateTime('-1 day'));
-		$portfolioGoal->method('isActive')->willReturn(true);
-
-		$portfolioGoal
-			->method('getRepeatable')
-			->willReturn(PortfolioGoalRepeatableEnum::WEEKLY);
-
-		$portfolioGoal
-			->expects($this->once())
-			->method('updateCurrentValue')
-			->with(100.0, $now);
-
-		$portfolioGoal
-			->expects($this->once())
-			->method('endWithCurrentValue')
-			->with($now);
-
-		$newPortfolioGoalId = Uuid::uuid4();
-		$newPortfolioGoal = $this->createMock(PortfolioGoal::class);
-		$newPortfolioGoal->method('isActive')->willReturn(true);
-		$newPortfolioGoal->method('getId')->willReturn($newPortfolioGoalId);
-		$newPortfolioGoal->method('getEndDate')->willReturn(new ImmutableDateTime('+1 week'));
-
-		$this->portfolioGoalFacade
-			->expects($this->once())
-			->method('createNewWeeklyGoal')
-			->with($portfolioGoal)
-			->willReturn($newPortfolioGoal);
-
-		$this->portfolioGoalRepository
-			->method('getById')
-			->willReturnMap([
-				[$portfolioGoalId, $portfolioGoal],
-				[$newPortfolioGoalId, $newPortfolioGoal],
-			]);
-
-		$this->entityManager
-			->expects($this->exactly(3))
-			->method('flush');
-
-		$this->portfolioGoalUpdateFacade->updateGoal($portfolioGoalId);
+	public function testSendsOnlyOneWarningWhenBehindPlanAfterHalfTime(): void
+	{
+		$now = new ImmutableDateTime('2026-08-01');
+		$this->datetimeFactory->method('createNow')->willReturn($now);
+		$goal = new PortfolioGoal(
+			$this->legacyOwner,
+			new ImmutableDateTime('2026-01-01'),
+			new ImmutableDateTime('2026-12-31'),
+			PortfolioGoalTypeEnum::OWN_CONTRIBUTIONS,
+			1000,
+			null,
+			$now,
+			'My goal',
+		);
+		$goal->start(0, 0, $goal->getStartDate());
+		$this->portfolioGoalRepository->method('getById')->willReturn($goal);
+		$this->notificationFacade->expects(self::once())->method('createForRecipient')->with(
+			$this->legacyOwner,
+			NotificationTypeEnum::GOALS_UPDATES,
+			[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
+			self::stringContains('My goal'),
+		);
+		$this->portfolioGoalUpdateFacade->updateGoal($goal->getId());
+		$this->portfolioGoalUpdateFacade->updateGoal($goal->getId());
+		self::assertTrue($goal->hasSentPaceWarning());
 	}
 
 	public function testUpdateGoalSendsNotificationWhenThresholdCrossed(): void
@@ -309,11 +331,11 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 
 		$portfolioGoal = new PortfolioGoal(
 			$this->legacyOwner,
-			$now->modify('-1 month'),
+			$now->modify('-1 day'),
 			$now->modify('+1 month'),
 			PortfolioGoalTypeEnum::TOTAL_INVESTED_AMOUNT,
 			200.0,
-			null, // yearly (1% threshold)
+			null,
 			$now,
 		);
 		$portfolioGoal->start(100.0, 100.0, $now); // percentage 0%
@@ -328,11 +350,11 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 			->method('createNow')
 			->willReturn($now);
 
-		// First update: to 100.5 (0.5% - no notification for 1% threshold)
+		// Below the first milestone.
 		$resolver = $this->createMock(PortfolioGoalResolver::class);
 		$resolver->method('canResolveType')->willReturn(true);
 
-		$value = 100.5;
+		$value = 124.5;
 		$resolver->method('resolve')->willReturnCallback(static function () use (&$value) {
 			return $value;
 		});
@@ -351,17 +373,16 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 			$this->legacyOwner,
 			NotificationTypeEnum::GOALS_UPDATES,
 			[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
-			$this->stringContains('Milník cíle portfolia'),
+			self::stringContains('Milník cíle portfolia'),
 		);
 		$this->portfolioGoalUpdateFacade->updateGoal($portfolioGoalId);
 
-		$this->assertEquals(0.0, $portfolioGoal->getLastNotifiedPercentage());
+		self::assertEquals(0.0, $portfolioGoal->getLastNotifiedPercentage());
 
-		// Second update: to 101.0 (1% -> notify!)
-		$value = 101.0;
+		// Hitting the first milestone sends exactly one notification.
+		$value = 125.0;
 		$this->portfolioGoalUpdateFacade->updateGoal($portfolioGoalId);
-		$this->assertEquals(1.0, (float) $value - 100);
-		$this->assertEquals(1.0, $portfolioGoal->getLastNotifiedPercentage());
+		self::assertSame(25.0, $portfolioGoal->getLastNotifiedPercentage());
 	}
 
 }

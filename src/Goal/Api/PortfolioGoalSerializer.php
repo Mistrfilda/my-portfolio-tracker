@@ -40,12 +40,16 @@ class PortfolioGoalSerializer
 			ksort($statistics);
 			$history = [];
 			foreach ($statistics as $date => $value) {
-				$history[] = ['date' => $date, 'value' => $value];
+				$history[] = [
+					'date' => $date,
+					'value' => $value,
+					'plannedValue' => $goal->getPace(new ImmutableDateTime($date))->plannedValue,
+				];
 			}
 
 			$closed = PortfolioGoalResults::isClosed($goal);
 			$items[] = [
-				'goal' => $this->serialize($goal),
+				'goal' => $this->serialize($goal, $now),
 				'status' => $goal->isActive() ? 'active' : ($closed ? 'closed' : 'planned'),
 				'finalValue' => $closed ? $goal->getValueAtEnd() : null,
 				'history' => $history,
@@ -76,11 +80,14 @@ class PortfolioGoalSerializer
 	}
 
 	/** @return array<string, mixed> */
-	public function serialize(PortfolioGoal $goal): array
+	public function serialize(PortfolioGoal $goal, ImmutableDateTime|null $now = null): array
 	{
 		return [
 			'id' => $goal->getId()->toString(),
 			'type' => $goal->getType()->value,
+			'name' => $goal->getName(),
+			'unit' => $goal->getType()->isPercentage() ? 'percent' : 'currency',
+			'pace' => $goal->isActive() ? (array) $goal->getPace($now ?? $goal->getUpdatedAt()) : null,
 			'currency' => $goal->getCurrency()->value,
 			'startDate' => $goal->getStartDate()->format('Y-m-d'),
 			'endDate' => $goal->getEndDate()->format('Y-m-d'),

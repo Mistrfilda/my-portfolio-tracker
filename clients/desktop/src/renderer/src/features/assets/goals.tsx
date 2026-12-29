@@ -10,8 +10,13 @@ import {
 import type { GoalOverview, GoalProgress } from '../../../../shared/assets';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { date, dateTime, money, months, percent } from '../dashboard/format';
-import { goalPeriod, labels } from '../dashboard/goal-period';
+import { date, dateTime, months, percent } from '../dashboard/format';
+import {
+	goalPeriod,
+	goalValue,
+	labels,
+	repetition,
+} from '../dashboard/goal-period';
 import { Empty, Panel, Segments } from '../dashboard/section';
 import { Metric } from '../dashboard/totals';
 import { ReportLayout } from '../reports/report-layout';
@@ -339,7 +344,7 @@ function GoalRow({
 			className="space-y-2 rounded-xl border p-3 text-left tabular-nums hover:bg-muted/70 focus-visible:outline-offset-[-3px] aria-pressed:border-primary/50 aria-pressed:bg-primary/5"
 		>
 			<span className="flex items-center justify-between gap-2 text-sm font-semibold">
-				{labels[goal.type]}
+				<span className="wrap-anywhere">{goal.name ?? labels[goal.type]}</span>
 				<span className={cn('rounded-md px-2 py-1 text-xs', state.color)}>
 					{state.label}
 				</span>
@@ -350,7 +355,7 @@ function GoalRow({
 				</span>
 				<strong className="text-foreground">
 					{item.status === 'planned'
-						? money(goal.targetValue, goal.currency)
+						? goalValue(goal, goal.targetValue)
 						: percent(goal.completionPercent, false, 1)}
 				</strong>
 			</span>
@@ -377,14 +382,21 @@ function GoalRow({
 
 function GoalDetail({ item }: { item: GoalProgress }) {
 	const { goal, finalValue } = item;
-	const amount = (value: number) => money(value, goal.currency);
+	const amount = (value: number) => goalValue(goal, value);
+	const { pace } = goal;
+	const gap = pace ? goal.currentValue - pace.plannedValue : 0;
+	const estimate =
+		pace?.projectedValue == null
+			? null
+			: pace.projectedValue - goal.targetValue;
+	const plan = item.history.map((point) => point.plannedValue);
 	const planned = item.status === 'planned';
 	const remaining =
 		finalValue === null ? goal.remainingAmount : goal.targetValue - finalValue;
 	const state = states[status(item)];
 	return (
 		<Panel
-			title={labels[goal.type]}
+			title={goal.name ?? labels[goal.type]}
 			caption={
 				<span className={cn('rounded-md px-2 py-1 font-medium', state.color)}>
 					{state.label}
@@ -394,11 +406,8 @@ function GoalDetail({ item }: { item: GoalProgress }) {
 				date(goal.startDate) +
 				' – ' +
 				date(goal.endDate) +
-				(goal.repeatable === 'weekly'
-					? ' · Týdenní cíl'
-					: goal.repeatable === 'monthly'
-						? ' · Měsíční cíl'
-						: '')
+				(goal.repeatable ? ' · ' + repetition[goal.repeatable] : '') +
+				(goal.name ? ' · ' + labels[goal.type] : '')
 			}
 		>
 			<Figures
@@ -415,10 +424,70 @@ function GoalDetail({ item }: { item: GoalProgress }) {
 							: finalValue !== null
 								? 'Chybělo'
 								: 'Zbývá',
-						planned ? '—' : amount(Math.abs(remaining)),
+						planned ? '—' : goalValue(goal, Math.abs(remaining), true),
 					],
 				]}
 			/>
+			{!planned && (
+				<ol
+					aria-label="Milníky plnění"
+					className="mt-4 grid grid-cols-4 gap-1.5 text-center text-xs tabular-nums"
+				>
+					{[25, 50, 75, 100].map((step) => (
+						<li
+							key={step}
+							className={cn(
+								'rounded-md border-t-4 py-1.5 font-semibold',
+								goal.completionPercent >= step
+									? 'border-positive bg-positive/10 text-positive'
+									: 'border-border text-muted-foreground',
+							)}
+						>
+							<span className="sr-only">
+								{goal.completionPercent >= step ? 'Splněno' : 'Zbývá'}
+							</span>
+							{step} %
+						</li>
+					))}
+				</ol>
+			)}
+			{pace && (
+				<div className="mt-4 space-y-1.5 rounded-lg bg-muted/50 p-3 text-sm tabular-nums">
+					<div className="flex flex-wrap justify-between gap-2">
+						<strong>Plán k dnešku {amount(pace.plannedValue)}</strong>
+						<span className="text-muted-foreground">
+							Uplynulo {percent(pace.elapsedPercent, false, 1)} období
+						</span>
+					</div>
+					<p className={gap >= 0 ? 'text-positive' : 'text-negative'}>
+						{Math.abs(gap) < 0.005
+							? 'Podle plánu'
+							: goalValue(goal, Math.abs(gap), true) +
+								(gap > 0 ? ' před plánem' : ' za plánem')}
+					</p>
+					{pace.requiredMonthly !== null && (
+						<p>
+							Potřeba měsíčně včetně tohoto měsíce ·{' '}
+							{amount(pace.requiredMonthly)}
+						</p>
+					)}
+					{pace.projectedValue !== null && estimate !== null && (
+						<>
+							<p>
+								Očekávané zbývající dividendy ·{' '}
+								{amount(pace.projectedValue - goal.currentValue)}
+							</p>
+							<p>
+								Odhad za rok · <strong>{amount(pace.projectedValue)}</strong> ·{' '}
+								{Math.abs(estimate) < 0.005
+									? 'Přesně na cíli'
+									: amount(Math.abs(estimate)) +
+										(estimate < 0 ? ' pod cílem' : ' nad cílem')}
+							</p>
+						</>
+					)}
+				</div>
+			)}
 			<div className="mt-4">
 				{planned ? (
 					<Empty>Plnění se začne sledovat po aktivaci cíle.</Empty>
@@ -430,9 +499,11 @@ function GoalDetail({ item }: { item: GoalProgress }) {
 							investedAmount: goal.targetValue,
 						}))}
 						currency={goal.currency}
+						percentage={goal.unit === 'percent'}
+						plan={plan.every((v) => v !== undefined) ? plan : undefined}
 						label="Hodnota"
 						reference="Cíl"
-						description={'Vývoj plnění · ' + labels[goal.type]}
+						description={'Vývoj plnění · ' + (goal.name ?? labels[goal.type])}
 					/>
 				)}
 			</div>

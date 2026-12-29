@@ -21,6 +21,12 @@
         <filter name="assetPriceFormat"/>
         <filter name="summaryPriceFormat"/>
         <filter name="percentage"/>
+        <filter name="goalValue" inputType="float|int" returnType="string">
+            <filterArguments>
+                <filterArgument name="goal" type="App\Goal\PortfolioGoal"/>
+                <filterArgument name="difference" type="bool" defaultValue="false"/>
+            </filterArguments>
+        </filter>
         <filter name="ruleOfThree"/>
         <filter name="expensePriceFormat"/>
         <filter name="nullableCurrencyConvert"/>

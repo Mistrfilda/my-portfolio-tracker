@@ -1652,6 +1652,36 @@ class ApiDataIsolationTest extends ApiTestCase
 		}
 	}
 
+	public function testAnnualTwrGoalIncludesThePlanAndNoPrivateScenarioInputs(): void
+	{
+		$now = $this->createDatetime();
+		$owner = $this->em->find(AppAdmin::class, $this->owners[0]->getId());
+		self::assertNotNull($owner);
+		$goal = new PortfolioGoal(
+			$owner,
+			$now->modify('first day of January'),
+			$now->modify('last day of December'),
+			PortfolioGoalTypeEnum::ANNUAL_PERFORMANCE,
+			8,
+			PortfolioGoalRepeatableEnum::YEARLY,
+			$now,
+			'Annual return',
+		);
+		$goal->start(0, -2, $now);
+		$this->em->persist($goal);
+		$this->em->flush();
+		$token = $this->getUserOAuthAccessToken($owner, ['portfolio:read']);
+		$overview = $this->data($this->api('GET', '/portfolio/goals/overview', $token));
+		$item = $overview['items'][0];
+		self::assertSame('annual_performance', $item['goal']['type']);
+		self::assertSame('Annual return', $item['goal']['name']);
+		self::assertSame('percent', $item['goal']['unit']);
+		self::assertSame('yearly', $item['goal']['repeatable']);
+		self::assertSame(-25.0, $item['goal']['completionPercent']);
+		self::assertSame($item['goal']['pace']['plannedValue'], $item['history'][0]['plannedValue']);
+		self::assertArrayNotHasKey('scenario', $item['goal']);
+	}
+
 	public function testActiveGoalsFollowTokenOwnerAndExcludeInactiveOrFutureGoals(): void
 	{
 		$now = $this->createDatetime();

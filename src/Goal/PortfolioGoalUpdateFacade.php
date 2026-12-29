@@ -53,9 +53,38 @@ class PortfolioGoalUpdateFacade
 			return;
 		}
 
+		$now = $this->datetimeFactory->createNow();
+		if ($portfolioGoal->getEndDate() >= $now->setTime(0, 0)) {
+			$this->measureGoal($portfolioGoal);
+			return;
+		}
+
+		// Only the job that closes this goal may create its successor.
+		$next = $this->entityManager->wrapInTransaction(function () use ($portfolioGoal, $now): PortfolioGoal|null {
+			$this->entityManager->refresh($portfolioGoal, LockMode::PESSIMISTIC_WRITE);
+			if (!$portfolioGoal->isActive() || $portfolioGoal->getEndDate() >= $now->setTime(0, 0)) {
+				return null;
+			}
+
+			$this->measureGoal($portfolioGoal);
+			$portfolioGoal->endWithCurrentValue($now);
+			$repeat = $portfolioGoal->getRepeatable();
+			return $repeat !== null ? $this->portfolioGoalFacade->createRecurringGoal($portfolioGoal, $repeat) : null;
+		});
+		if ($next !== null) {
+			$this->startLoadedGoal($next, automatic: true, recurring: true);
+		}
+	}
+
+	private function measureGoal(PortfolioGoal $portfolioGoal): void
+	{
 		foreach ($this->resolvers as $resolver) {
 			if ($resolver->canResolveType($portfolioGoal)) {
 				$value = $resolver->resolve($portfolioGoal);
+				if ($value === null) {
+					break;
+				}
+
 				$portfolioGoal->updateCurrentValue(
 					$value,
 					$this->datetimeFactory->createNow(),
@@ -64,37 +93,21 @@ class PortfolioGoalUpdateFacade
 				$this->checkGoalNotification($portfolioGoal);
 
 				$this->entityManager->flush();
-			}
-		}
-
-		$now = $this->datetimeFactory->createNow();
-		if ($portfolioGoal->getEndDate() < $now->setTime(0, 0)) {
-			$portfolioGoal->endWithCurrentValue($now);
-			$this->entityManager->flush();
-
-			$newPortfolioGoal = null;
-			if ($portfolioGoal->getRepeatable() === PortfolioGoalRepeatableEnum::MONTHLY) {
-				$newPortfolioGoal = $this->portfolioGoalFacade->createNewMonthGoal($portfolioGoal);
-			}
-
-			if ($portfolioGoal->getRepeatable() === PortfolioGoalRepeatableEnum::WEEKLY) {
-				$newPortfolioGoal = $this->portfolioGoalFacade->createNewWeeklyGoal($portfolioGoal);
-			}
-
-			if ($newPortfolioGoal !== null) {
-				$this->updateLoadedGoal($newPortfolioGoal);
+				return;
 			}
 		}
 	}
 
-	public function startGoal(UuidInterface $id): void
+	public function startGoal(UuidInterface $id): bool
 	{
-		$this->startLoadedGoal($this->portfolioGoalRepository->getById($id), automatic: false);
+		$goal = $this->portfolioGoalRepository->getById($id);
+		$this->startLoadedGoal($goal, automatic: false);
+		return $goal->isActive();
 	}
 
-	private function startLoadedGoal(PortfolioGoal $portfolioGoal, bool $automatic): void
+	private function startLoadedGoal(PortfolioGoal $portfolioGoal, bool $automatic, bool $recurring = false): void
 	{
-		$this->entityManager->wrapInTransaction(function () use ($portfolioGoal, $automatic): void {
+		$this->entityManager->wrapInTransaction(function () use ($portfolioGoal, $automatic, $recurring): void {
 			// A scheduled update and an owner-specific job can both pick up the same goal.
 			$this->entityManager->refresh($portfolioGoal, LockMode::PESSIMISTIC_WRITE);
 			$now = $this->datetimeFactory->createNow();
@@ -105,7 +118,16 @@ class PortfolioGoalUpdateFacade
 			foreach ($this->resolvers as $resolver) {
 				if ($resolver->canResolveType($portfolioGoal)) {
 					$value = $resolver->resolve($portfolioGoal);
-					$portfolioGoal->start($value, $value, $now);
+					if ($value === null) {
+						return;
+					}
+
+					$baseline = match ($portfolioGoal->getType()) {
+						PortfolioGoalTypeEnum::ANNUAL_PERFORMANCE, PortfolioGoalTypeEnum::OWN_CONTRIBUTIONS => 0.0,
+						PortfolioGoalTypeEnum::PORTFOLIO_VALUE, PortfolioGoalTypeEnum::AVERAGE_MONTHLY_DIVIDEND => $value,
+						default => $recurring ? 0.0 : $value,
+					};
+					$portfolioGoal->start($baseline, $value, $now);
 					return;
 				}
 			}
@@ -118,6 +140,11 @@ class PortfolioGoalUpdateFacade
 		foreach ($this->resolvers as $resolver) {
 			if ($resolver->canResolveType($portfolioGoal)) {
 				$value = $resolver->resolve($portfolioGoal);
+				if ($value === null) {
+					$portfolioGoal->endWithCurrentValue($this->datetimeFactory->createNow());
+					break;
+				}
+
 				$portfolioGoal->end(
 					$value,
 					$this->datetimeFactory->createNow(),
@@ -138,25 +165,48 @@ class PortfolioGoalUpdateFacade
 			return;
 		}
 
-		$threshold = $portfolioGoal->getRepeatable() === null ? 1 : 3;
-
-		$currentStep = floor($currentPercentage / $threshold);
-		$lastStep = floor($lastNotifiedPercentage / $threshold);
-
-		if ($currentStep > $lastStep) {
-			$this->notificationFacade->createForRecipient(
-				$portfolioGoal->getAppAdmin(),
-				NotificationTypeEnum::GOALS_UPDATES,
-				[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
-				sprintf(
-					"**Milník cíle portfolia dosažen!**\nCíl: **%s**\nAktuální progress: **%s %%**",
-					$portfolioGoal->getType()->format(),
-					round($currentPercentage, 2),
-				),
-			);
-
+		$milestone = min(100, floor($currentPercentage / 25) * 25);
+		$title = str_replace(['@', '*', "\r", "\n"], ['＠', '', ' ', ' '], $portfolioGoal->getTitle());
+		if ($milestone > 0 && $milestone > $lastNotifiedPercentage) {
 			$portfolioGoal->setLastNotifiedPercentage($currentPercentage);
+			$message = sprintf(
+				"**Milník cíle portfolia · %d %%**\n%s\nSplněno %.2f %%",
+				$milestone,
+				$title,
+				$currentPercentage,
+			);
+		} else {
+			if ($portfolioGoal->hasSentPaceWarning()) {
+				return;
+			}
+
+			$pace = $portfolioGoal->getPace($this->datetimeFactory->createNow());
+			if (!$pace->isAtRisk($portfolioGoal)) {
+				return;
+			}
+
+			$portfolioGoal->markPaceWarningSent();
+			$message = $pace->projectedValue !== null
+				? sprintf(
+					"**Predikce dividend je pod cílem**\n%s\nOdhad %.2f Kč z %.2f Kč",
+					$title,
+					$pace->projectedValue,
+					$portfolioGoal->getGoal(),
+				)
+				: sprintf(
+					"**Cíl portfolia zaostává za plánem**\n%s\nSplněno %.2f %% · uplynulo %.2f %% období",
+					$title,
+					$currentPercentage,
+					$pace->elapsedPercent,
+				);
 		}
+
+		$this->notificationFacade->createForRecipient(
+			$portfolioGoal->getAppAdmin(),
+			NotificationTypeEnum::GOALS_UPDATES,
+			[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
+			$message,
+		);
 	}
 
 }

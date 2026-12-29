@@ -59,8 +59,12 @@ class PortfolioGoalPresenter extends BaseAdminPresenter
 
 	public function handleStartGoal(string $id): void
 	{
-		$this->flashMessage('Cíl byl zahájen');
-		$this->portfolioGoalUpdateFacade->startGoal($this->processParameterRequiredUuid());
+		if ($this->portfolioGoalUpdateFacade->startGoal($this->processParameterRequiredUuid())) {
+			$this->flashMessage('Cíl byl zahájen');
+		} else {
+			$this->flashMessage('Pro zahájení cíle zatím chybí data.', FlashMessageType::WARNING);
+		}
+
 		$this->redirect('this');
 	}
 
@@ -77,7 +81,7 @@ class PortfolioGoalPresenter extends BaseAdminPresenter
 			$portfolioGoal = $this->portfolioGoalRepository->getById($this->processParameterRequiredUuid());
 			$this->template->heading = sprintf(
 				'Úprava cíle %s',
-				$portfolioGoal->getType()->format(),
+				$portfolioGoal->getTitle(),
 			);
 		} else {
 			$this->template->heading = 'Přidání nového cíle';
@@ -88,14 +92,14 @@ class PortfolioGoalPresenter extends BaseAdminPresenter
 	{
 		$id = $this->processParameterUuid();
 
-		$onSuccess = function () use ($id): void {
+		$onSuccess = function (int $year) use ($id): void {
 			if ($id === null) {
 				$this->flashMessage('Cíl úspěšně vytvořen', FlashMessageType::SUCCESS);
 			} else {
 				$this->flashMessage('Cíl úspěšně upraven', FlashMessageType::SUCCESS);
 			}
 
-			$this->redirect('PortfolioGoal:default');
+			$this->redirect('PortfolioGoal:default', ['year' => $year]);
 		};
 
 		return $this->portfolioGoalFormFactory->create($id, $onSuccess);

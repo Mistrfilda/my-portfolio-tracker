@@ -54,7 +54,13 @@ interface PriceRange {
 }
 
 interface BalanceRange extends HistoryRange {
-	series?: { currency: Currency; label: string; reference: string };
+	series?: {
+		currency: Currency;
+		label: string;
+		reference: string;
+		percentage?: boolean;
+		plan?: number[] | undefined;
+	};
 }
 
 function draw(canvas: HTMLCanvasElement, range: BalanceRange | PriceRange) {
@@ -115,6 +121,17 @@ function draw(canvas: HTMLCanvasElement, range: BalanceRange | PriceRange) {
 						return gradient;
 					},
 				},
+				...(series?.plan
+					? [
+							{
+								label: 'Plán',
+								data: series.plan,
+								borderWidth: 2,
+								borderColor: styles.getPropertyValue('--chart-2'),
+								backgroundColor: styles.getPropertyValue('--chart-2'),
+							},
+						]
+					: []),
 				...('currency' in range
 					? []
 					: [
@@ -147,7 +164,9 @@ function draw(canvas: HTMLCanvasElement, range: BalanceRange | PriceRange) {
 							'  ' +
 							(currency
 								? unitPrice(item.parsed.y!, currency)
-								: money(item.parsed.y!, series?.currency, series ? 2 : 0)),
+								: series?.percentage
+									? percent(item.parsed.y!, false)
+									: money(item.parsed.y!, series?.currency, series ? 2 : 0)),
 					},
 				},
 			},
@@ -179,7 +198,9 @@ function draw(canvas: HTMLCanvasElement, range: BalanceRange | PriceRange) {
 								? Number(v).toLocaleString('cs-CZ', {
 										maximumSignificantDigits: 5,
 									})
-								: axis.format(Number(v)),
+								: series?.percentage
+									? percent(Number(v), false)
+									: axis.format(Number(v)),
 					},
 				},
 			},

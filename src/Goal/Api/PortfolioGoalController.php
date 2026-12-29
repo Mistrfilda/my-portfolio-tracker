@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Goal\Api;
 
 use App\Admin\CurrentAppAdminGetter;
+use App\Goal\PortfolioGoal;
 use App\Goal\PortfolioGoalOverview;
 use App\Goal\PortfolioGoalRepository;
 use App\OAuth2\Http\OAuthResponses;
@@ -29,9 +30,10 @@ class PortfolioGoalController
 
 	public function list(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
 	{
-		$items = $this->goals->findActive($this->datetimeFactory->createNow(), $this->currentUser->getAppAdmin());
+		$now = $this->datetimeFactory->createNow();
+		$items = $this->goals->findActive($now, $this->currentUser->getAppAdmin());
 		$response->getBody()->write(Json::encode([
-			'items' => array_map($this->serializer->serialize(...), $items),
+			'items' => array_map(fn (PortfolioGoal $goal): array => $this->serializer->serialize($goal, $now), $items),
 		]));
 		return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
 	}

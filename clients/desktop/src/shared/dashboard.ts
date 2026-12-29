@@ -108,15 +108,27 @@ export interface ExchangeRate {
 
 export interface PortfolioGoal {
 	id: string;
+	name: string | null;
+	unit: 'currency' | 'percent';
+	pace: {
+		elapsedPercent: number;
+		plannedValue: number;
+		requiredMonthly: number | null;
+		projectedValue: number | null;
+	} | null;
 	type:
 		| 'total_invested_amount'
 		| 'total_income'
 		| 'total_dividend_amount'
-		| 'monthly_income';
+		| 'monthly_income'
+		| 'portfolio_value'
+		| 'annual_performance'
+		| 'own_contributions'
+		| 'average_monthly_dividend';
 	currency: Currency;
 	startDate: string;
 	endDate: string;
-	repeatable: 'monthly' | 'weekly' | null;
+	repeatable: 'monthly' | 'weekly' | 'quarterly' | 'yearly' | null;
 	valueAtStart: number;
 	currentValue: number;
 	targetValue: number;

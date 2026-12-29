@@ -9,7 +9,8 @@ use App\Goal\PortfolioGoal;
 interface PortfolioGoalResolver
 {
 
-	public function resolve(PortfolioGoal $portfolioGoal): float;
+	// Null means the measurement is unavailable. Keep the last known value.
+	public function resolve(PortfolioGoal $portfolioGoal): float|null;
 
 	public function canResolveType(PortfolioGoal $portfolioGoal): bool;
 

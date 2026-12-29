@@ -72,7 +72,7 @@ export default function portfolioGoals(root: HTMLElement, renderer: ChartRendere
 			const data = charts[id];
 			if (!data) return;
 
-			const [values, target] = data.datasets;
+			const [values, target, plan] = data.datasets;
 			chart = new Chart(canvas, {
 				type: 'line',
 				data: {
@@ -83,6 +83,10 @@ export default function portfolioGoals(root: HTMLElement, renderer: ChartRendere
 							backgroundColor: 'rgba(37, 99, 235, .07)', fill: 'start',
 							pointBackgroundColor: '#2563eb',
 							pointRadius: ({dataIndex}: {dataIndex: number}) => dataIndex === data.labels.length - 1 ? 3 : 0,
+						},
+						{
+							...plan, borderColor: '#0d9488', backgroundColor: '#0d9488',
+							borderWidth: 2, pointRadius: data.labels.length === 1 ? 3 : 0,
 						},
 						{
 							...target, borderColor: '#64748b', backgroundColor: '#64748b',

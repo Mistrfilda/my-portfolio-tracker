@@ -8,26 +8,48 @@ use App\Admin\AppAdmin;
 use App\Admin\AppAdminNotLoggedInException;
 use App\Admin\CurrentAppAdminGetter;
 use App\Cash\Income\WorkMonthlyIncome\WorkMonthlyIncome;
+use App\Currency\CurrencyConversion;
+use App\Currency\CurrencyConversionRepository;
 use App\Currency\CurrencyEnum;
+use App\Currency\CurrencySourceEnum;
+use App\Dashboard\DashboardValueGroupEnum;
 use App\Doctrine\NoEntityFoundException;
+use App\FinancialIndependence\FinancialIndependenceCalculationInput;
 use App\Goal\PortfolioGoal;
 use App\Goal\PortfolioGoalFacade;
 use App\Goal\PortfolioGoalRepeatableEnum;
 use App\Goal\PortfolioGoalRepository;
 use App\Goal\PortfolioGoalTypeEnum;
 use App\Goal\PortfolioGoalUpdateFacade;
+use App\Goal\Resolver\PortfolioGoalAverageDividendResolver;
 use App\Goal\Resolver\PortfolioGoalMonthlyIncomeResolver;
 use App\Goal\Resolver\PortfolioGoalTotalDividendAmountResolver;
 use App\Goal\Resolver\PortfolioGoalTotalIncomeResolver;
 use App\Goal\Resolver\PortfolioGoalTotalInvestedAmountResolver;
 use App\Notification\NotificationFacade;
+use App\Statistic\PortfolioStatistic;
+use App\Statistic\PortfolioStatisticControlTypeEnum;
+use App\Statistic\PortfolioStatisticRecord;
+use App\Statistic\PortolioStatisticType;
 use App\Stock\Dividend\Record\StockAssetDividendRecord;
 use App\Stock\Dividend\StockAssetDividend;
 use App\Test\Integration\Asset\PositionOwnershipFixture;
 use App\Test\Integration\IntegrationTestCase;
+use App\UI\Base\BaseAdminPresenter;
+use App\UI\Extension\Vite\ViteAssetsFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
+use Nette\Application\IPresenterFactory;
+use Nette\Application\Request;
+use Nette\Application\Responses\TextResponse;
+use Nette\Bootstrap\Configurator;
+use Nette\Bridges\ApplicationLatte\Template;
+use Nette\Http\IRequest;
+use Nette\Http\Request as HttpRequest;
+use Nette\Http\Session;
+use Nette\Http\SessionSection;
+use Nette\Http\UrlScript;
 use PHPUnit\Framework\Attributes\TestWith;
 
 class GoalOwnershipTest extends IntegrationTestCase
@@ -47,16 +69,22 @@ class GoalOwnershipTest extends IntegrationTestCase
 	/** @var array<AppAdmin> */
 	private array $recipients = [];
 
+	protected function configureContainer(Configurator $configurator): void
+	{
+		$configurator->addConfig(['session' => ['autoStart' => 'never']]);
+	}
+
 	protected function setUp(): void
 	{
 		parent::setUp();
 		$this->em = $this->getService(EntityManagerInterface::class);
 		$this->fixture = new PositionOwnershipFixture($this->em);
 		$this->now = new ImmutableDateTime('2026-06-15');
-		$clock = $this->createStub(DatetimeFactory::class);
+		$clock = self::createStub(DatetimeFactory::class);
 		$clock->method('createNow')->willReturnCallback(fn (): ImmutableDateTime => $this->now);
+		$clock->method('createToday')->willReturnCallback(fn (): ImmutableDateTime => $this->now->setTime(0, 0));
 		$this->replaceService(DatetimeFactory::class, $clock);
-		$notifications = $this->createStub(NotificationFacade::class);
+		$notifications = self::createStub(NotificationFacade::class);
 		$notifications->method('createForRecipient')->willReturnCallback(function (AppAdmin $owner): void {
 			$this->recipients[] = $owner;
 		});
@@ -172,6 +200,25 @@ class GoalOwnershipTest extends IntegrationTestCase
 		}
 	}
 
+	public function testQuarterlyIncomeDoesNotIncludeTheRestOfTheYear(): void
+	{
+		$owner = $this->fixture->admins[0];
+		$this->em->persist(new WorkMonthlyIncome($owner, 2026, 3, 10, 100, $this->now));
+		$this->em->persist(new WorkMonthlyIncome($owner, 2026, 4, 5, 100, $this->now));
+		$this->em->persist(new WorkMonthlyIncome($owner, 2026, 7, 10, 100, $this->now));
+		$this->em->flush();
+		$goal = new PortfolioGoal(
+			$owner,
+			new ImmutableDateTime('2026-04-01'),
+			new ImmutableDateTime('2026-06-30'),
+			PortfolioGoalTypeEnum::TOTAL_INCOME,
+			2000,
+			PortfolioGoalRepeatableEnum::QUARTERLY,
+			$this->now,
+		);
+		self::assertSame(1500.0, $this->getService(PortfolioGoalTotalIncomeResolver::class)->resolve($goal));
+	}
+
 	public function testAnnualGoalStartsAtMidnightAndKeepsItsInitialValueOnLaterUpdates(): void
 	{
 		$owner = $this->fixture->admins[0];
@@ -257,6 +304,8 @@ class GoalOwnershipTest extends IntegrationTestCase
 
 	#[TestWith([PortfolioGoalRepeatableEnum::MONTHLY])]
 	#[TestWith([PortfolioGoalRepeatableEnum::WEEKLY])]
+	#[TestWith([PortfolioGoalRepeatableEnum::QUARTERLY])]
+	#[TestWith([PortfolioGoalRepeatableEnum::YEARLY])]
 	public function testRepeatingGoalPreservesOwnerAndRetryDoesNotCreateAnotherGoal(
 		PortfolioGoalRepeatableEnum $repeat,
 	): void
@@ -272,6 +321,9 @@ class GoalOwnershipTest extends IntegrationTestCase
 		self::assertCount(2, $active);
 		foreach ($active as $newGoal) {
 			self::assertSame($owner, $newGoal->getAppAdmin());
+			if ($newGoal->getRepeatable() !== null) {
+				self::assertGreaterThan($goal->getEndDate(), $newGoal->getStartDate());
+			}
 		}
 
 		$updates->updateAllActive($owner->getId());
@@ -279,6 +331,219 @@ class GoalOwnershipTest extends IntegrationTestCase
 			2,
 			$this->getService(PortfolioGoalRepository::class)->findActive($this->now->modify('+1 day'), $owner),
 		);
+	}
+
+	public function testPeriodMeasurementsUseTheOpeningSnapshotAndOwnerWithoutAnActiveSession(): void
+	{
+		$this->now = new ImmutableDateTime('2027-01-03');
+		$currency = self::createStub(CurrencyConversionRepository::class);
+		$currency->method('findCurrencyPairConversionForClosestDate')->willReturn(new CurrencyConversion(
+			CurrencyEnum::USD,
+			CurrencyEnum::CZK,
+			22,
+			CurrencySourceEnum::CNB,
+			$this->now,
+			$this->now,
+		));
+		$this->replaceService(CurrencyConversionRepository::class, $currency);
+		$start = new ImmutableDateTime('2027-01-01');
+		$end = new ImmutableDateTime('2027-12-31');
+		$measurements = [];
+		foreach ($this->fixture->admins as $i => $owner) {
+			$this->snapshot($owner, '2026-12-31 22:00', 1000, 1000);
+			$this->snapshot($owner, '2027-01-01 22:00', 1200 + 200 * $i, 1090 + 430 * $i);
+			$this->snapshot($owner, '2027-01-04 22:00', 9999, 9999);
+			foreach ([PortfolioGoalTypeEnum::ANNUAL_PERFORMANCE, PortfolioGoalTypeEnum::OWN_CONTRIBUTIONS] as $type) {
+				$goal = new PortfolioGoal($owner, $start, $end, $type, 500, null, $this->now, 'Annual target');
+				$this->em->persist($goal);
+				$measurements[$i][] = $goal;
+			}
+		}
+
+		$this->em->flush();
+		$this->getService(PortfolioGoalUpdateFacade::class)->updateAllActive();
+		foreach ($measurements as $i => [$performance, $contributions]) {
+			self::assertTrue($performance->isActive());
+			self::assertSame(0.0, $performance->getValueAtStart());
+			self::assertEqualsWithDelta($i === 0 ? -10.0 : 10.0, $performance->getCurrentValue(), 0.00001);
+			self::assertSame(0.0, $contributions->getValueAtStart());
+			self::assertSame(200.0 + 200 * $i, $contributions->getCurrentValue());
+			self::assertSame('Annual target', $contributions->getTitle());
+		}
+	}
+
+	public function testValueGoalPersistsTheScenarioAndStopsAtTheLastValuationOfThePeriod(): void
+	{
+		$owner = $this->fixture->admins[0];
+		$this->currentAdmin->setApiAppAdmin($owner);
+		$scenario = ['targetMonthlyExpensesCzk' => 1000, 'withdrawalRatePercentage' => 3.5];
+		$this->getService(PortfolioGoalFacade::class)->create(
+			$this->now,
+			new ImmutableDateTime('2026-06-30'),
+			PortfolioGoalTypeEnum::PORTFOLIO_VALUE,
+			2000,
+			PortfolioGoalRepeatableEnum::QUARTERLY,
+			'My first milestone',
+			$scenario,
+		);
+		$updates = $this->getService(PortfolioGoalUpdateFacade::class);
+		$updates->updateAllActive($owner->getId());
+		$repository = $this->getService(PortfolioGoalRepository::class);
+		$goal = $repository->findFirstActiveByType(PortfolioGoalTypeEnum::PORTFOLIO_VALUE);
+		self::assertNotNull($goal);
+		self::assertSame(1200.0, $goal->getValueAtStart());
+		$this->snapshot($owner, '2026-06-30 20:00', 1100, 1300);
+		$this->snapshot($owner, '2026-07-01 10:00', 1100, 1800);
+		$this->em->flush();
+		$this->now = new ImmutableDateTime('2026-07-01 11:00');
+		$updates->updateAllActive($owner->getId());
+		self::assertSame(1300.0, $goal->getValueAtEnd());
+		$next = $repository->findFirstActiveByType(PortfolioGoalTypeEnum::PORTFOLIO_VALUE);
+		self::assertNotNull($next);
+		$this->em->refresh($next);
+		self::assertSame('My first milestone', $next->getTitle());
+		self::assertSame($scenario, $next->getScenario());
+		self::assertSame('2026-09-30', $next->getEndDate()->format('Y-m-d'));
+	}
+
+	public function testMonthlyDividendAverageUsesPaymentDateAndTwelveCompletedMonths(): void
+	{
+		$owner = $this->fixture->admins[0];
+		$dividend = new StockAssetDividend(
+			$this->fixture->stock,
+			new ImmutableDateTime('2025-05-25'),
+			new ImmutableDateTime('2025-06-01'),
+			null,
+			CurrencyEnum::CZK,
+			10,
+			$this->now,
+		);
+		$this->em->persist($dividend);
+		$this->em->persist(new StockAssetDividendRecord(
+			$dividend,
+			12,
+			120,
+			CurrencyEnum::CZK,
+			null,
+			null,
+			$this->now,
+			$owner,
+		));
+		$this->em->flush();
+		$resolver = $this->getService(PortfolioGoalAverageDividendResolver::class);
+		self::assertSame(10.0, $resolver->resolve($this->goals[0]));
+		self::assertSame(0.0, $resolver->resolve($this->goals[1]));
+		$this->now = new ImmutableDateTime('2026-07-01');
+		self::assertSame(100 / 12, $resolver->resolve($this->goals[0]));
+		self::assertSame(200 / 12, $resolver->resolve($this->goals[1]));
+	}
+
+	private function snapshot(AppAdmin $owner, string $date, int $invested, int $value): void
+	{
+		$time = new ImmutableDateTime($date);
+		$record = new PortfolioStatisticRecord($owner, $time);
+		$this->em->persist($record);
+		foreach ([
+			PortolioStatisticType::TOTAL_INVESTED_IN_CZK->value => $invested,
+			PortolioStatisticType::TOTAL_VALUE_IN_CZK->value => $value,
+		] as $type => $amount) {
+			$this->em->persist(new PortfolioStatistic(
+				$record,
+				$time,
+				DashboardValueGroupEnum::TOTAL_VALUES,
+				$type,
+				(string) $amount,
+				'blue',
+				null,
+				null,
+				PortolioStatisticType::from($type),
+				PortfolioStatisticControlTypeEnum::SIMPLE_VALUE,
+				null,
+			));
+		}
+	}
+
+	public function testPortfolioGoalPageRendersNamesUnitsPlanAndCalculatorLink(): void
+	{
+		$owner = $this->fixture->admins[0];
+		$start = new ImmutableDateTime('2026-01-01');
+		$end = new ImmutableDateTime('2026-12-31');
+		$performance = new PortfolioGoal(
+			$owner,
+			$start,
+			$end,
+			PortfolioGoalTypeEnum::ANNUAL_PERFORMANCE,
+			8,
+			PortfolioGoalRepeatableEnum::YEARLY,
+			$this->now,
+			'My annual return',
+		);
+		$performance->start(0, -2, $this->now);
+		$this->em->persist($performance);
+		$this->em->persist(new PortfolioGoal(
+			$owner,
+			$start,
+			$end,
+			PortfolioGoalTypeEnum::PORTFOLIO_VALUE,
+			30000,
+			null,
+			$this->now,
+			'My scenario',
+			(array) new FinancialIndependenceCalculationInput(1000, 100, 50, 6, 2, 0.3, 4, 1990, 80),
+		));
+		$this->em->flush();
+
+		$html = $this->renderPage('PortfolioGoal', 'default');
+		self::assertStringContainsString('My annual return', $html);
+		self::assertStringContainsString('10,00 p. b.', $html);
+		self::assertStringContainsString('Tempo plnění', $html);
+		self::assertStringContainsString('Otevřít scénář v kalkulačce', $html);
+		self::assertStringNotContainsString($this->goals[1]->getId()->toString(), $html);
+	}
+
+	public function testGoalFormRendersNewTypesAndRepetitions(): void
+	{
+		$html = $this->renderPage('PortfolioGoal', 'edit');
+		foreach (PortfolioGoalTypeEnum::cases() as $type) {
+			self::assertStringContainsString($type->format(), $html);
+		}
+
+		self::assertStringContainsString('Čtvrtletně', $html);
+		self::assertStringContainsString('Ročně', $html);
+	}
+
+	public function testCalculatorRendersPrefilledGoalForm(): void
+	{
+		$html = $this->renderPage('FinancialIndependence', 'default', [
+			'targetMonthlyExpensesCzk' => 100,
+			'monthlyContributionCzk' => 1000,
+			'withdrawalRatePercentage' => 4,
+		]);
+		self::assertStringContainsString('Vytvořit cíl z tohoto scénáře', $html);
+		self::assertStringContainsString('name="goal"', $html);
+		self::assertStringContainsString('value="30000"', $html);
+	}
+
+	/** @param array<string, int> $parameters */
+	private function renderPage(string $name, string $action, array $parameters = []): string
+	{
+		$this->currentAdmin->setApiAppAdmin($this->fixture->admins[0]);
+		$this->replaceService(ViteAssetsFactory::class, self::createStub(ViteAssetsFactory::class));
+		$session = self::createStub(Session::class);
+		$session->method('getSection')->willReturn(self::createStub(SessionSection::class));
+		$this->replaceService(Session::class, $session);
+		$this->replaceService(
+			IRequest::class,
+			new HttpRequest(new UrlScript('http://localhost/'), headers: ['Sec-Fetch-Site' => 'same-origin']),
+		);
+		$presenter = $this->getService(IPresenterFactory::class)->createPresenter('Admin:' . $name);
+		self::assertInstanceOf(BaseAdminPresenter::class, $presenter);
+		$presenter->autoCanonicalize = false;
+		$response = $presenter->run(new Request('Admin:' . $name, 'GET', ['action' => $action] + $parameters));
+		self::assertInstanceOf(TextResponse::class, $response);
+		$template = $response->getSource();
+		self::assertInstanceOf(Template::class, $template);
+		return $template->renderToString();
 	}
 
 	public function testMissingCurrentUserDoesNotReadAllGoals(): void
@@ -307,7 +572,6 @@ class GoalOwnershipTest extends IntegrationTestCase
 		try {
 			$attempt();
 		} catch (NoEntityFoundException) {
-			self::assertTrue(true);
 			return;
 		}
 

@@ -113,7 +113,7 @@
 									x-show="filter === 'all' || filter === $el.dataset.status" @click="select($el, $event)"
 									:aria-current="selected === $el.dataset.goal ? 'true' : null"
 									class="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 rounded-xl border border-gray-200 px-3 py-2 text-xs tabular-nums transition-colors hover:border-blue-300 hover:bg-blue-50/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 aria-[current=true]:border-blue-600 aria-[current=true]:bg-blue-50 sm:gap-y-2 sm:py-3">
-									<span class="text-[13px] font-semibold text-gray-900 sm:text-sm">{$goal->getType()->format()}</span>
+									<span class="wrap-anywhere text-[13px] font-semibold text-gray-900 sm:text-sm">{$goal->getTitle()}</span>
 									<span class="flex justify-end" :class="filter === 'active' && 'max-sm:sr-only'">{include goalStatus, $goal}</span>
 									<span class="text-gray-500" :class="filter === 'active' && 'max-sm:sr-only'">
 										{$goal->getStartDate()|datetimeFormat:'j. n. Y'} – {$goal->getEndDate()|datetimeFormat:'j. n. Y'}
@@ -121,7 +121,7 @@
 									{if $goal->isActive() || $closed}
 										<strong n:class="'text-right', $goal->getRemainingAmount() <= 0 ? 'text-emerald-700' : ($closed ? 'text-red-700' : 'text-blue-700')">{$progress|number:1,',',' '} %</strong>
 									{else}
-										<strong class="text-right text-gray-900">{$goal->getGoal()|currency:$goal->getCurrency()}</strong>
+										<strong class="text-right text-gray-900">{$goal->getGoal()|goalValue:$goal}</strong>
 									{/if}
 									<span n:if="$goal->isActive() || $closed" class="relative col-span-2 my-0.5 h-1.5 rounded-full bg-gray-200" aria-hidden="true">
 										<span n:class="'block h-full rounded-full', $goal->isActive() ? 'bg-blue-600' : ($goal->getValueAtEnd() >= $goal->getGoal() ? 'bg-emerald-600' : 'bg-red-500')" style="width: {round(min(100, max(0, $progress / 1.5)))}%"></span>
@@ -142,11 +142,13 @@
 								{var $remaining = $goal->getRemainingAmount()}
 								<div x-cloak x-show="selected === '{$id}'">
 									<div class="flex flex-wrap items-center gap-2">
-										<h2 class="text-lg font-semibold tracking-tight text-gray-900">{$goal->getType()->format()}</h2>
+										<h2 class="wrap-anywhere text-lg font-semibold tracking-tight text-gray-900">{$goal->getTitle()}</h2>
 										{include goalStatus, $goal}
 									</div>
+									<p n:if="$goal->getName() !== null" class="mt-1 text-sm text-gray-600">{$goal->getType()->format()}</p>
 									<p class="mt-1 text-xs text-gray-500">
 										{$goal->getStartDate()|datetimeFormat:'j. n. Y'} – {$goal->getEndDate()|datetimeFormat:'j. n. Y'}
+										{if $goal->getRepeatable()} · {$goal->getRepeatable()->format()}{/if}
 										{if $goal->isActive() && $goal->getEndDate() >= $now}
 											{var $days = $goal->getRemainingDays($now)}
 											· {if !$days}Končí dnes{elseif $days === 1}Zbývá 1 den{elseif $days < 5}Zbývají {$days} dny{else}Zbývá {$days} dní{/if}
@@ -155,30 +157,68 @@
 									<dl class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-3 text-xs text-gray-500 tabular-nums @min-[620px]:grid-cols-4 @max-[315px]:[&_dd]:text-xs">
 										<div>
 											<dt>Na začátku</dt>
-											<dd class="mt-1 text-sm font-semibold text-gray-900">{if $started}{$goal->getValueAtStart()|currency:$goal->getCurrency()}{else}—{/if}</dd>
+											<dd class="mt-1 text-sm font-semibold text-gray-900">{if $started}{$goal->getValueAtStart()|goalValue:$goal}{else}—{/if}</dd>
 										</div>
 										<div>
 											<dt>{if $closed}Výsledek{else}Aktuálně{/if}</dt>
-											<dd class="mt-1 text-sm font-semibold text-gray-900">{if $started}{($closed ? $goal->getValueAtEnd() : $goal->getCurrentValue())|currency:$goal->getCurrency()}{else}—{/if}</dd>
+											<dd class="mt-1 text-sm font-semibold text-gray-900">{if $started}{($closed ? $goal->getValueAtEnd() : $goal->getCurrentValue())|goalValue:$goal}{else}—{/if}</dd>
 										</div>
 										<div>
 											<dt>Cíl</dt>
-											<dd class="mt-1 text-sm font-semibold text-gray-900">{$goal->getGoal()|currency:$goal->getCurrency()}</dd>
+											<dd class="mt-1 text-sm font-semibold text-gray-900">{$goal->getGoal()|goalValue:$goal}</dd>
 										</div>
 										<div>
 											<dt>{if $remaining < 0}Nad cílem{elseif $closed}Chybělo{else}Zbývá{/if}</dt>
 											<dd n:class="'mt-1 text-sm font-semibold', $remaining <= 0 ? 'text-emerald-700' : ($closed ? 'text-red-700' : 'text-gray-900')">
-												{if $started}{abs($remaining)|currency:$goal->getCurrency()}{else}—{/if}
+												{if $started}{abs($remaining)|goalValue:$goal, true}{else}—{/if}
 											</dd>
 										</div>
 									</dl>
+									{if $started}
+										{var $progress = $goal->getCompletionPercentage()}
+										<ol aria-label="Milníky plnění" class="mt-4 grid grid-cols-4 gap-1.5 text-center text-xs tabular-nums">
+											<li n:foreach="[25, 50, 75, 100] as $milestone" n:class="'rounded-md border-t-4 py-1.5 font-semibold', $progress >= $milestone ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-gray-200 text-gray-500'">
+												<span class="sr-only">{$progress >= $milestone ? 'Splněno' : 'Zbývá'}</span>{$milestone} %
+											</li>
+										</ol>
+									{/if}
+									{if $goal->isActive()}
+										{var $pace = $goal->getPace($now)}
+										{var $gap = $goal->getCurrentValue() - $pace->plannedValue}
+										<div class="mt-4 space-y-2 border-t border-gray-100 pt-4 text-sm tabular-nums">
+											<div class="flex flex-wrap items-baseline justify-between gap-2">
+												<h3 class="font-semibold text-gray-900">Tempo plnění</h3>
+												<span class="text-xs text-gray-500">Uplynulo {$pace->elapsedPercent|number:1,',',' '} % období</span>
+											</div>
+											<div class="flex flex-wrap justify-between gap-1">
+												<span class="text-gray-600">Plán k dnešku</span>
+												<b>{$pace->plannedValue|goalValue:$goal}</b>
+											</div>
+											<p n:class="'rounded-lg px-3 py-2 font-semibold', $gap >= 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'">
+												{if abs($gap) < 0.005}Podle plánu{else}{abs($gap)|goalValue:$goal, true} {$gap > 0 ? 'před plánem' : 'za plánem'}{/if}
+											</p>
+											<p n:if="$pace->requiredMonthly !== null" class="text-xs text-gray-600">Do konce období zbývá v průměru <strong>{$pace->requiredMonthly|goalValue:$goal} měsíčně</strong> včetně tohoto měsíce.</p>
+											{if $pace->projectedValue !== null}
+												{var $estimate = $pace->projectedValue - $goal->getGoal()}
+												<p class="text-xs text-gray-600">Zbývající čisté dividendy podle výchozí predikce <strong>{($pace->projectedValue - $goal->getCurrentValue())|goalValue:$goal}</strong></p>
+												<p class="font-semibold">Odhad za rok {$pace->projectedValue|goalValue:$goal}</p>
+												<p n:class="'text-xs', $estimate >= 0 ? 'text-emerald-700' : 'text-amber-800'">{if $estimate == 0}Přesně na cíli{else}{abs($estimate)|goalValue:$goal} {$estimate > 0 ? 'nad cílem' : 'pod cílem'}{/if}</p>
+											{/if}
+										</div>
+									{/if}
+									{var $scenario = $goal->getScenario()}
+									<details n:if="$scenario !== null" class="mt-3 text-xs text-gray-600">
+										<summary class="cursor-pointer font-semibold text-blue-700">Původní předpoklady scénáře</summary>
+										<p class="my-2">Měsíční výdaje {$scenario['targetMonthlyExpensesCzk']|goalValue:$goal} · měsíční příspěvek {$scenario['monthlyContributionCzk']|goalValue:$goal} · míra výběru {$scenario['withdrawalRatePercentage']|percentage}</p>
+										<a n:href="FinancialIndependence:default, ...$scenario" class="font-semibold text-blue-700 hover:underline">Otevřít scénář v kalkulačce</a>
+									</details>
 									<p n:if="!$goal->getStatistics()" class="mt-4 text-sm text-gray-500">
 										{if $started}
 											Pro tento cíl zatím nejsou uložené denní hodnoty.
 										{elseif $goal->getEndDate() < $now}
 											Období cíle skončilo bez zahájení.
 										{else}
-											Cíl se spustí automaticky při prvním přepočtu v zadaném období. Tehdy se uloží i výchozí hodnota.
+											Cíl se spustí při prvním přepočtu s dostupnými daty v zadaném období.
 										{/if}
 									</p>
 								</div>
@@ -191,7 +231,7 @@
 									aria-label="Obnovit původní měřítko grafu" @click="resetZoom()">Obnovit měřítko</button>
 							</div>
 							<div class="relative mt-2 h-60 sm:h-80">
-								<canvas id="portfolio-goal-history" x-effect="draw($el, selected)" role="img" aria-label="Vývoj dosažené hodnoty a cílová částka"></canvas>
+								<canvas id="portfolio-goal-history" x-effect="draw($el, selected)" role="img" aria-label="Vývoj skutečné hodnoty, plánu a cíle"></canvas>
 							</div>
 						</div>
 					</section>

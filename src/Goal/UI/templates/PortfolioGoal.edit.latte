@@ -1,5 +1,14 @@
 {templateType App\Goal\UI\PortfolioGoalPresenterTemplate}
 
 {block #content}
-    {control portfolioGoalForm}
+	<div x-data="{ type: '' }" x-init="type = $el.querySelector('select[name=type]').value" @change="if ($event.target.name === 'type') type = $event.target.value">
+		<div x-cloak x-show="['annual_performance', 'own_contributions', 'average_monthly_dividend', 'portfolio_value'].includes(type)"
+			class="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900" aria-live="polite">
+			<p x-show="type === 'annual_performance'">Zvolte celý kalendářní rok od 1. 1. do 31. 12. Pro výnos 8 % zadejte 8. Časově vážený výnos (TWR) zohledňuje vklady a může být záporný.</p>
+			<p x-show="type === 'own_contributions'">Odhad vlastních peněz vložených za celé období vychází ze statistik výkonnosti. Zohledňuje dostupnou hotovost, realizované zisky a čisté dividendy.</p>
+			<p x-show="type === 'average_monthly_dividend'">Průměr čistých dividend za posledních 12 uzavřených měsíců. Používá se datum výplaty, případně ex-date. Měsíce bez výplaty se počítají jako nula.</p>
+			<p x-show="type === 'portfolio_value'">Aktuální tržní hodnota všech otevřených pozic v akciích, Portu a kryptoměnách v Kč.</p>
+		</div>
+		{control portfolioGoalForm}
+	</div>
 {/block}

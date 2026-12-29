@@ -9,6 +9,7 @@ use App\FinancialIndependence\FinancialIndependenceCalculationResult;
 use App\FinancialIndependence\FinancialIndependenceCalculator;
 use App\FinancialIndependence\FinancialIndependenceDefaults;
 use App\FinancialIndependence\FinancialIndependenceDefaultsProvider;
+use App\Goal\UI\PortfolioGoalFormFactory;
 use App\UI\Base\BaseAdminPresenter;
 use App\UI\Control\Chart\ChartControl;
 use App\UI\Control\Chart\ChartControlFactory;
@@ -41,6 +42,7 @@ class FinancialIndependencePresenter extends BaseAdminPresenter
 		private readonly FinancialIndependenceDefaultsProvider $defaultsProvider,
 		private readonly FinancialIndependenceCalculator $calculator,
 		private readonly FinancialIndependenceFormFactory $formFactory,
+		private readonly PortfolioGoalFormFactory $goalFormFactory,
 		private readonly ChartControlFactory $chartControlFactory,
 		private readonly DatetimeFactory $datetimeFactory,
 	)
@@ -136,6 +138,24 @@ class FinancialIndependencePresenter extends BaseAdminPresenter
 					'plannedLifespanAge' => $input->plannedLifespanAge,
 				]);
 			},
+		);
+	}
+
+	protected function createComponentPortfolioGoalForm(): AdminForm
+	{
+		if ($this->calculationInput === null || $this->result === null) {
+			$this->error('Financial independence model is not initialized.');
+		}
+
+		return $this->goalFormFactory->create(
+			null,
+			function (int $year): void {
+				$this->flashMessage('Cíl s předpoklady scénáře byl vytvořen.', FlashMessageType::SUCCESS);
+				$this->redirect('PortfolioGoal:default', ['year' => $year]);
+			},
+			$this->calculationInput,
+			$this->result->targetPortfolioValueCzk,
+			$this->resolveTargetDate($this->result->monthsToTarget),
 		);
 	}
 

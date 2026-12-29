@@ -346,6 +346,7 @@ services:
 			- addFilter(currency, [@currencyFilter, format])
 			- addFilter(summaryPriceFormat, [@summaryPriceFilter, format])
 			- addFilter(percentage, [@percentageFilter, format])
+			- addFilter(goalValue, [@goalValueFilter, format])
 			- addFilter(ruleOfThree, [@ruleOfThreeFilter, getPercentage])
 			- addFilter(currencyConvert, [@currencyConversionFilter, convert])
 			- addFilter(expensePriceFormat, [@expensePriceFilter, format])
@@ -362,6 +363,7 @@ services:
 	currencyFilter: App\UI\Filter\CurrencyFilter
 	summaryPriceFilter: App\UI\Filter\SummaryPriceFilter
 	percentageFilter: App\UI\Filter\PercentageFilter
+	goalValueFilter: App\UI\Filter\GoalValueFilter
 	ruleOfThreeFilter: App\UI\Filter\RuleOfThreeFilter
 	currencyConversionFilter: App\UI\Filter\CurrencyConversionFilter
 	expensePriceFilter: App\UI\Filter\CashPriceFilter
@@ -769,6 +771,9 @@ services:
 	- App\Goal\UI\Control\PortfolioGoalControlFactory
 	- App\Goal\Resolver\PortfolioGoalTotalDividendAmountResolver
 	- App\Goal\Resolver\PortfolioGoalMonthlyIncomeResolver
+	- App\Goal\Resolver\PortfolioGoalValueResolver
+	- App\Goal\Resolver\PortfolioGoalPerformanceResolver
+	- App\Goal\Resolver\PortfolioGoalAverageDividendResolver
 
 	#Stock valuation
 	- App\Stock\Valuation\Command\ValuationJsonDataSourceProviderCommand

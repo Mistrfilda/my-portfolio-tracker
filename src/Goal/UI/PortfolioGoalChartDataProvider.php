@@ -20,16 +20,20 @@ final readonly class PortfolioGoalChartDataProvider implements ChartDataProvider
 	public function getChartData(): ChartDataSet
 	{
 		$values = new ChartData('Dosažená hodnota', false);
-		$target = new ChartData('Cílová částka', false);
+		$target = new ChartData('Cíl', false);
+		$plan = new ChartData('Plán', false);
 		$statistics = $this->goal->getStatistics();
 		ksort($statistics);
 		foreach ($statistics as $date => $value) {
-			$label = (new ImmutableDateTime($date))->format('j. n. Y');
+			$day = new ImmutableDateTime($date);
+			$label = $day->format('j. n. Y');
 			$values->add($label, $value);
 			$target->add($label, $this->goal->getGoal());
+			$plan->add($label, $this->goal->getPace($day)->plannedValue);
 		}
 
-		return new ChartDataSet([$values, $target], ' ' . $this->goal->getCurrency()->value);
+		$unit = $this->goal->getType()->isPercentage() ? '%' : $this->goal->getCurrency()->value;
+		return new ChartDataSet([$values, $target, $plan], ' ' . $unit);
 	}
 
 	/** @param array<string, string> $parameters */

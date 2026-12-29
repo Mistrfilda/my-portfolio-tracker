@@ -62,6 +62,21 @@ class PortfolioGoal implements Entity
 	#[ORM\Column(type: Types::STRING, enumType: PortfolioGoalRepeatableEnum::class, nullable: true)]
 	private PortfolioGoalRepeatableEnum|null $repeatable;
 
+	#[ORM\Column(type: Types::STRING, length: 100, nullable: true)]
+	private string|null $name;
+
+	/** @var array<string, int|float>|null */
+	#[ORM\Column(type: Types::JSON, nullable: true)]
+	private array|null $scenario;
+
+	/** @var array{months: list<float>, remaining: float}|null */
+	#[ORM\Column(type: Types::JSON, nullable: true)]
+	private array|null $dividendPlan = null;
+
+	#[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
+	private bool $paceWarningSent = false;
+
+	/** @param array<string, int|float>|null $scenario */
 	public function __construct(
 		AppAdmin $appAdmin,
 		ImmutableDateTime $startDate,
@@ -70,9 +85,13 @@ class PortfolioGoal implements Entity
 		float $goal,
 		PortfolioGoalRepeatableEnum|null $repeatable,
 		ImmutableDateTime $now,
+		string|null $name = null,
+		array|null $scenario = null,
 	)
 	{
 		$this->id = Uuid::uuid4();
+		$this->name = $name;
+		$this->scenario = $scenario;
 		$this->appAdmin = $appAdmin;
 		$this->startDate = $startDate->setTime(0, 0);
 		$this->endDate = $endDate->setTime(23, 59, 59);
@@ -100,8 +119,20 @@ class PortfolioGoal implements Entity
 		float $goal,
 		PortfolioGoalRepeatableEnum|null $repeatable,
 		ImmutableDateTime $now,
+		string|null $name = null,
 	): void
 	{
+		if (
+			$this->goal !== $goal
+			|| $this->startDate->format('Y-m-d') !== $startDate->format('Y-m-d')
+			|| $this->endDate->format('Y-m-d') !== $endDate->format('Y-m-d')
+		) {
+			$this->paceWarningSent = false;
+			$this->dividendPlan = null;
+			$this->lastNotifiedPercentage = null;
+		}
+
+		$this->name = $name;
 		$this->startDate = $startDate->setTime(0, 0);
 		$this->endDate = $endDate->setTime(23, 59, 59);
 		$this->goal = $goal;
@@ -143,7 +174,7 @@ class PortfolioGoal implements Entity
 	{
 		$this->currentValue = $currentValue;
 		$this->valueAtEnd = $currentValue;
-		$this->statistics[$now->format('Y-m-d')] = $currentValue;
+		$this->statistics[min($now, $this->getEndDate())->format('Y-m-d')] = $currentValue;
 		$this->updatedAt = $now;
 	}
 
@@ -151,7 +182,7 @@ class PortfolioGoal implements Entity
 	{
 		$totalGoal = $this->goal - $this->valueAtStart;
 		if ($totalGoal <= 0) {
-			return 0;
+			return $this->goal > 0 ? $this->currentValue / $this->goal * 100 : 0;
 		}
 
 		return ($this->currentValue - $this->valueAtStart) / $totalGoal * 100;
@@ -160,6 +191,50 @@ class PortfolioGoal implements Entity
 	public function getRemainingAmount(): float
 	{
 		return $this->goal - $this->currentValue;
+	}
+
+	public function getName(): string|null
+	{
+		return $this->name;
+	}
+
+	public function getTitle(): string
+	{
+		return $this->name ?? $this->type->format();
+	}
+
+	/** @return array<string, int|float>|null */
+	public function getScenario(): array|null
+	{
+		return $this->scenario;
+	}
+
+	/** @param array{months: list<float>, remaining: float}|null $plan */
+	public function setDividendPlan(array|null $plan): void
+	{
+		$this->dividendPlan = $plan;
+	}
+
+	public function getPace(ImmutableDateTime $date): PortfolioGoalPace
+	{
+		return new PortfolioGoalPace($this, $date, $this->dividendPlan);
+	}
+
+	public function hasSentPaceWarning(): bool
+	{
+		return $this->paceWarningSent;
+	}
+
+	public function markPaceWarningSent(): void
+	{
+		$this->paceWarningSent = true;
+	}
+
+	public function isCalendarYear(): bool
+	{
+		return $this->startDate->format('m-d') === '01-01'
+			&& $this->endDate->format('m-d') === '12-31'
+			&& $this->startDate->getYear() === $this->endDate->getYear();
 	}
 
 	public function getCurrency(): CurrencyEnum

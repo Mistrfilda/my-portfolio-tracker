@@ -151,7 +151,21 @@ test('crypto, Portu and goals', async () => {
 			main.getByRole('img', { name: 'Vývoj plnění · Investovaná částka' }),
 		).toBeVisible();
 		await expect(main.getByText(/Nejdelší série/)).toContainText('4 z 12');
+		await expect(main.getByText(/Plán k dnešku/)).toBeVisible();
+		await expect(
+			main.getByRole('list', { name: 'Milníky plnění' }),
+		).toBeVisible();
 		await screenshot('goals');
+		await main.getByRole('button', { name: /Můj roční výnos/ }).click();
+		await expect(
+			main.getByRole('img', { name: 'Vývoj plnění · Můj roční výnos' }),
+		).toBeVisible();
+		await expect(main.locator('dd').last()).toContainText('10 p. b.');
+		await expect(main.getByText('8,4 p. b. za plánem')).toBeVisible();
+		await main
+			.getByRole('img', { name: 'Vývoj plnění · Můj roční výnos' })
+			.scrollIntoViewIfNeeded();
+		await screenshot('goals-twr');
 		await button('Měsíční příjem z práce · Bře · Nesplněno').click();
 		await expect(main.getByText('Chybělo')).toBeVisible();
 		await expect(main.locator('dd').last()).toContainText('18 000');

@@ -161,6 +161,9 @@ function monthly(month: number, value: number): GoalProgress {
 			id: prefix + 'goal',
 			type: 'monthly_income',
 			currency: 'CZK',
+			name: null,
+			unit: 'currency',
+			pace: null,
 			repeatable: 'monthly',
 			startDate: prefix + '01',
 			endDate,
@@ -194,6 +197,7 @@ export function goalsFixture(year = 2026): GoalOverview {
 		.map((value, index) => ({
 			date: year + '-' + String(index + 1).padStart(2, '0') + '-24',
 			value,
+			plannedValue: 650000 + ((index + 1) / 12) * 350000,
 		}));
 	const value = history.at(-1)!.value;
 	const annual: GoalProgress = {
@@ -201,6 +205,16 @@ export function goalsFixture(year = 2026): GoalOverview {
 			id: 'annual-' + year,
 			type: 'total_invested_amount',
 			currency: 'CZK',
+			name: null,
+			unit: 'currency',
+			pace: current
+				? {
+						elapsedPercent: 80,
+						plannedValue: 930000,
+						requiredMonthly: (1000000 - value) / 3,
+						projectedValue: null,
+					}
+				: null,
 			repeatable: null,
 			startDate: year + '-01-01',
 			endDate: year + '-12-31',
@@ -215,9 +229,36 @@ export function goalsFixture(year = 2026): GoalOverview {
 		finalValue: current ? null : value,
 		history,
 	};
+	const performance: GoalProgress = {
+		goal: {
+			...annual.goal,
+			id: 'twr-' + year,
+			type: 'annual_performance',
+			name: 'Můj roční výnos',
+			unit: 'percent',
+			repeatable: 'yearly',
+			valueAtStart: 0,
+			currentValue: -2,
+			targetValue: 8,
+			remainingAmount: 10,
+			completionPercent: -25,
+			pace: {
+				elapsedPercent: 80,
+				plannedValue: 6.4,
+				requiredMonthly: null,
+				projectedValue: null,
+			},
+		},
+		status: 'active',
+		finalValue: null,
+		history: [
+			{ date: year + '-01-01', value: 0, plannedValue: 0 },
+			{ date: year + '-10-24', value: -2, plannedValue: 6.4 },
+		],
+	};
 	const annualResults = current
 		? {
-				active: 1,
+				active: 2,
 				activeAboveTarget: 0,
 				successful: 0,
 				closed: 0,
@@ -245,7 +286,7 @@ export function goalsFixture(year = 2026): GoalOverview {
 		year,
 		years: [2025, 2026],
 		annualResults,
-		results: current ? { ...results, active: 2 } : annualResults,
+		results: current ? { ...results, active: 3 } : annualResults,
 		monthly: current
 			? [
 					{
@@ -256,6 +297,6 @@ export function goalsFixture(year = 2026): GoalOverview {
 					},
 				]
 			: [],
-		items: current ? [annual, ...series.reverse()] : [annual],
+		items: current ? [annual, performance, ...series.reverse()] : [annual],
 	};
 }

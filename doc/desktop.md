@@ -213,9 +213,9 @@ After login, the overview loads six GET endpoints.
 - `/api/v1/portfolio/dividends?limit=8` provides personal entitlements in the record currency and announced payment dates.
 - `/api/v1/stock-dividends` supplies **Před rokem**. As on the web, this shows the first eight company events from 380 days ago, sorted by ex-date. Gross and net amounts are per share.
 - `/api/v1/exchange-rates` returns twelve shared currency pairs with their effective dates and sources.
-- `/api/v1/portfolio/goals` provides active goals and their stored progress. **Detail cílů** shows dates, starting values and targets.
+- `/api/v1/portfolio/goals` provides active goals and their stored progress. **Detail cílů** shows dates, starting values, targets, the plan to date and any available annual dividend forecast.
 
-The goals panel groups full calendar-year goals under **Roční cíle**, monthly recurring goals and full calendar-month goals under **Měsíční cíle**, and weekly or custom periods under **Další cíle portfolia**. It uses the server's completion percentage relative to the starting amount; only the visual progress bar is limited to 0–100%, so exceeded or negative progress stays visible in the text. Empty and unavailable goals have distinct states. The light and dark themes share the web application's blue accent; gains and losses retain their semantic colors.
+The goals panel groups annual goals under **Roční cíle**, monthly recurring goals and full calendar-month goals under **Měsíční cíle**, and quarterly, weekly or custom periods under **Další cíle portfolia**. Only the progress bar is limited to 0–100%. The text retains the full completion percentage calculated by the server. Empty and unavailable goals have distinct states. The light and dark themes share the web application's blue accent; gains and losses retain their semantic colors.
 
 The dashboard uses `portfolio:read market:read`. The desktop also requests [the Finance and portfolio write permissions](#upgrading-an-existing-desktop-registration) at login. `src/main/dashboard/` validates numeric responses against the selected shapes in [OpenAPI](openapi.yaml) and returns only explicitly selected fields. HTTP stays in main with bounded response size, timeouts, no redirects/cookies/cache and token-free errors. `SessionService.readAuthenticated` serializes reads with rotating refresh and logout, permits at most one 401 retry and discards responses when logout starts. Overlapping dashboard loads share one in-flight request.
 
@@ -273,7 +273,9 @@ Deploy these four GET endpoints with the desktop update. They require a user tok
 
 **Portu** loads `/api/v1/portfolio/portu`. The summary covers all positions in CZK. Each position shows its own currency, contribution settings and current balance. The chart and table use saved balances and invested amounts through the latest record. The current balance can differ from that record.
 
-**Cíle portfolia** loads `/api/v1/portfolio/goals/overview` by end year. Omitting `year` selects the server's current year. The web and desktop share the same results and streak calculation. Only completed goals count toward success rates. Select a month to inspect its recurring goals, or filter by status and choose an individual goal to compare recorded progress with its target.
+**Cíle portfolia** loads `/api/v1/portfolio/goals/overview` by end year. Omitting `year` selects the server's current year. The web and desktop share the same results and streak calculation. Only completed goals count toward success rates. Select a month to inspect its recurring goals, or filter by status and choose an individual goal to compare recorded progress with its plan and target. The detail shows milestones at 25%, 50%, 75% and 100%. For active goals it shows the gap to the plan and the required monthly amount or projected net dividend income when applicable.
+
+Create and edit goals in the web application. Portfolio value follows current market prices. Calendar-year time-weighted return uses percentages and expresses differences in percentage points. Own contributions are estimated from portfolio performance records. Average monthly dividend income uses net payments over the last 12 complete calendar months, including months with no payments.
 
 ## Watchlists and stock research
 

@@ -164,6 +164,11 @@
 					</div>
 				</dl>
 
+				<details n:if="$result->targetPortfolioValueCzk > 0" n:attr="open: $presenter['portfolioGoalForm']->hasErrors()" class="border-b border-gray-100 px-5 py-4 sm:px-6">
+					<summary class="cursor-pointer text-sm font-semibold text-blue-700 hover:text-blue-900">Vytvořit cíl z tohoto scénáře</summary>
+					<p class="my-3 text-sm text-gray-600">Cíl bude sledovat skutečnou hodnotu portfolia. Předpoklady právě vypočteného scénáře se uloží s cílem.</p>
+					{control portfolioGoalForm}
+				</details>
 				<div class="bg-gray-50/70 px-5 py-5 sm:px-6">
 					<p class="text-sm text-gray-600">
 						Reálný roční výnos po inflaci a nákladech: <strong class="font-semibold text-gray-900">{$result->netRealAnnualReturnPercentage|percentage}</strong>

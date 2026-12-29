@@ -38,17 +38,27 @@ class PortfolioPerformanceProvider
 		AppAdmin|null $appAdmin = null,
 	): PortfolioPerformanceSummary|null
 	{
+		return $this->portfolioPerformanceCalculator->calculateSummary(
+			$this->getMonthsBetween($start, $end, $appAdmin),
+		);
+	}
+
+	/** @return array<PortfolioPerformanceMonth> */
+	public function getMonthsBetween(
+		ImmutableDateTime $start,
+		ImmutableDateTime $end,
+		AppAdmin|null $appAdmin = null,
+	): array
+	{
 		$appAdmin ??= $this->currentAppAdminGetter->getAppAdmin();
 		$cashAtStart = $this->resolveCashAtStart($start, $appAdmin);
-		$months = $this->portfolioPerformanceReconstructor->reconstruct(
+		return $this->portfolioPerformanceReconstructor->reconstruct(
 			$appAdmin,
 			$start,
 			$end,
 			$cashAtStart,
 			$this->datetimeFactory->createNow(),
 		);
-
-		return $this->portfolioPerformanceCalculator->calculateSummary($months);
 	}
 
 	public function getIncomeBetween(

@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import type { Currency, HistoryRange } from '../../../../shared/dashboard';
-import { date, money } from '../dashboard/format';
+import { date, money, percent } from '../dashboard/format';
 import { Empty } from '../dashboard/section';
 
 const HistoryChart = lazy(async () => ({
@@ -13,12 +13,16 @@ export function BalanceChart({
 	description,
 	label,
 	reference,
+	percentage = false,
+	plan,
 }: {
 	points: HistoryRange['points'];
 	currency: Currency;
 	description: string;
 	label: string;
 	reference: string;
+	percentage?: boolean;
+	plan?: number[] | undefined;
 }) {
 	const first = points[0];
 	const last = points.at(-1);
@@ -28,7 +32,9 @@ export function BalanceChart({
 		return (
 			<Empty>
 				Jediný záznam z {date(first.date)} ·{' '}
-				{money(first.currentValue, currency, 2)}
+				{percentage
+					? percent(first.currentValue, false)
+					: money(first.currentValue, currency, 2)}
 			</Empty>
 		);
 	return (
@@ -37,11 +43,17 @@ export function BalanceChart({
 				<span>
 					{date(first.date)} – {date(last.date)}
 				</span>
-				<div className="flex items-center gap-4">
+				<div className="flex flex-wrap items-center gap-4">
 					<span className="flex items-center gap-2">
 						<span className="h-1 w-5 rounded bg-chart-1" />
-						{label} ({currency})
+						{label} ({percentage ? '%' : currency})
 					</span>
+					{plan && (
+						<span className="flex items-center gap-2">
+							<span className="h-0.5 w-5 rounded bg-chart-2" />
+							Plán
+						</span>
+					)}
 					<span className="flex items-center gap-2">
 						<span className="w-5 border-t-2 border-dashed border-muted-foreground" />
 						{reference}
@@ -59,7 +71,7 @@ export function BalanceChart({
 						label: 'Vše',
 						timeWeightedReturnPercent: null,
 						points,
-						series: { currency, label, reference },
+						series: { currency, label, reference, percentage, plan },
 					}}
 				/>
 			</Suspense>

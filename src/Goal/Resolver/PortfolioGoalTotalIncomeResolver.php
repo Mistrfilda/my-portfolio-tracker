@@ -22,13 +22,21 @@ class PortfolioGoalTotalIncomeResolver implements PortfolioGoalResolver
 
 	public function resolve(PortfolioGoal $portfolioGoal): float
 	{
-		$incomeRows = $this->workMonthlyIncomeRepository->findAllForAppAdmin(
-			$portfolioGoal->getAppAdmin(),
-			$portfolioGoal->getStartDate()->getYear(),
-		);
+		$start = $portfolioGoal->getStartDate();
+		$end = $portfolioGoal->getEndDate();
 		$totalSummaryPrice = new SummaryPrice(CurrencyEnum::CZK);
-		foreach ($incomeRows as $incomeRow) {
-			$totalSummaryPrice->addSummaryPrice($incomeRow->getSummaryPrice());
+		for ($year = $start->getYear(); $year <= $end->getYear(); $year++) {
+			$incomeRows = $this->workMonthlyIncomeRepository->findAllForAppAdmin($portfolioGoal->getAppAdmin(), $year);
+			foreach ($incomeRows as $incomeRow) {
+				if (
+					($year === $start->getYear() && $incomeRow->getMonth() < $start->getMonth())
+					|| ($year === $end->getYear() && $incomeRow->getMonth() > $end->getMonth())
+				) {
+					continue;
+				}
+
+				$totalSummaryPrice->addSummaryPrice($incomeRow->getSummaryPrice());
+			}
 		}
 
 		return $totalSummaryPrice->getPrice();

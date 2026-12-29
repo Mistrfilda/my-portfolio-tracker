@@ -9,7 +9,11 @@ use App\Currency\CurrencyConversionFacade;
 use App\Currency\CurrencyEnum;
 use App\Goal\PortfolioGoal;
 use App\Goal\PortfolioGoalTypeEnum;
+use App\Stock\Dividend\Forecast\StockAssetDividendForecastCashflowProvider;
+use App\Stock\Dividend\Forecast\StockAssetDividendForecastRepository;
+use App\Stock\Dividend\Forecast\StockAssetDividendRemainingForecastProvider;
 use App\Stock\Dividend\Record\StockAssetDividendRecordRepository;
+use Doctrine\ORM\NoResultException;
 
 class PortfolioGoalTotalDividendAmountResolver implements PortfolioGoalResolver
 {
@@ -17,6 +21,9 @@ class PortfolioGoalTotalDividendAmountResolver implements PortfolioGoalResolver
 	public function __construct(
 		private StockAssetDividendRecordRepository $stockAssetDividendRecordRepository,
 		private CurrencyConversionFacade $currencyConversionFacade,
+		private StockAssetDividendForecastRepository $forecasts,
+		private StockAssetDividendForecastCashflowProvider $cashflow,
+		private StockAssetDividendRemainingForecastProvider $remaining,
 	)
 	{
 
@@ -43,7 +50,43 @@ class PortfolioGoalTotalDividendAmountResolver implements PortfolioGoalResolver
 			$totalDividendIncome->addSummaryPrice($recordPrice);
 		}
 
+		$portfolioGoal->setDividendPlan($this->getPlan($portfolioGoal));
 		return $totalDividendIncome->getPrice();
+	}
+
+	/** @return array{months: list<float>, remaining: float}|null */
+	private function getPlan(PortfolioGoal $goal): array|null
+	{
+		if (!$goal->isCalendarYear()) {
+			return null;
+		}
+
+		$year = $goal->getStartDate()->getYear();
+		$owner = $goal->getAppAdmin();
+		$forecast = $this->forecasts->findByDefaultForYear($year, $owner);
+		if ($forecast === null) {
+			return null;
+		}
+
+		try {
+			$remaining = $this->remaining->getForYear($year, $owner);
+		} catch (NoResultException) {
+			return null;
+		}
+
+		if ($remaining === null) {
+			return null;
+		}
+
+		$months = [];
+		foreach ($this->cashflow->getMonths($forecast) as $month) {
+			$months[] = $month->getNetAmountInCzk();
+		}
+
+		return [
+			'months' => $months,
+			'remaining' => $remaining->getSummaryPriceWithoutTax()->getPrice(),
+		];
 	}
 
 	public function canResolveType(PortfolioGoal $portfolioGoal): bool

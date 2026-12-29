@@ -12,7 +12,7 @@ use App\UI\Control\Datagrid\Datagrid;
 use App\UI\Control\Datagrid\DatagridFactory;
 use App\UI\Control\Datagrid\Datasource\DoctrineDataSource;
 use App\UI\Control\Datagrid\Sort\SortDirectionEnum;
-use App\UI\Filter\CurrencyFilter;
+use App\UI\Filter\GoalValueFilter;
 use App\UI\Icon\SvgIcon;
 use App\UI\Tailwind\TailwindColorConstant;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
@@ -39,7 +39,7 @@ class PortfolioGoalGridFactory
 		$grid->setActionsInDropdown();
 		$grid->setLimit(30);
 
-		$grid->addColumnText('type', 'Typ cíle');
+		$grid->addColumnText('type', 'Cíl', static fn (PortfolioGoal $goal): string => $goal->getTitle());
 		$grid->addColumnDate('startDate', 'Začátek')->setFormat('j.n.Y');
 		$grid->addColumnDate('endDate', 'Konec')->setFormat('j.n.Y')->setSortable(SortDirectionEnum::DESC);
 		$grid->addColumnDatetime('updatedAt', 'Aktualizováno')->setDefaultVisible(false)->setMobileVisible(false);
@@ -63,33 +63,24 @@ class PortfolioGoalGridFactory
 
 		$grid->addColumnText(
 			'goal',
-			'Cílová částka',
-			static fn (PortfolioGoal $goal): string => CurrencyFilter::format($goal->getGoal(), $goal->getCurrency()),
+			'Cílová hodnota',
+			static fn (PortfolioGoal $goal): string => GoalValueFilter::format($goal->getGoal(), $goal),
 		);
 		$grid->addColumnText(
 			'currentValue',
 			'Dosaženo',
-			static fn (PortfolioGoal $goal): string => CurrencyFilter::format(
-				$goal->getCurrentValue(),
-				$goal->getCurrency(),
-			),
+			static fn (PortfolioGoal $goal): string => GoalValueFilter::format($goal->getCurrentValue(), $goal),
 		);
 		$grid->addColumnText('repeatable', 'Opakování')->setDefaultVisible(false)->setMobileVisible(false);
 		$grid->addColumnText(
 			'valueAtStart',
 			'Hodnota na začátku',
-			static fn (PortfolioGoal $goal): string => CurrencyFilter::format(
-				$goal->getValueAtStart(),
-				$goal->getCurrency(),
-			),
+			static fn (PortfolioGoal $goal): string => GoalValueFilter::format($goal->getValueAtStart(), $goal),
 		)->setDefaultVisible(false)->setMobileVisible(false);
 		$grid->addColumnText(
 			'valueAtEnd',
 			'Hodnota na konci',
-			static fn (PortfolioGoal $goal): string => CurrencyFilter::format(
-				$goal->getValueAtEnd(),
-				$goal->getCurrency(),
-			),
+			static fn (PortfolioGoal $goal): string => GoalValueFilter::format($goal->getValueAtEnd(), $goal),
 		)->setDefaultVisible(false)->setMobileVisible(false);
 
 		$grid->addAction(

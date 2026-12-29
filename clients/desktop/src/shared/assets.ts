@@ -78,7 +78,7 @@ export interface GoalProgress {
 	goal: PortfolioGoal;
 	status: 'active' | 'closed' | 'planned';
 	finalValue: number | null;
-	history: { date: string; value: number }[];
+	history: { date: string; value: number; plannedValue?: number }[];
 }
 
 export interface GoalOverview {

@@ -190,7 +190,12 @@ export function parseGoalOverview(
 				goal,
 				status,
 				finalValue,
-				history: history(entry.history, (p) => ({ value: number(p.value) })),
+				history: history(entry.history, (p) => ({
+					value: number(p.value),
+					...(p.plannedValue === undefined
+						? {}
+						: { plannedValue: number(p.plannedValue) }),
+				})),
 			};
 		},
 		10000,

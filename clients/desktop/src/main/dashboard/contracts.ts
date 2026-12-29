@@ -225,17 +225,41 @@ export function parseGoal(value: unknown): PortfolioGoal {
 			'total_income',
 			'total_dividend_amount',
 			'monthly_income',
+			'portfolio_value',
+			'annual_performance',
+			'own_contributions',
+			'average_monthly_dividend',
 		].includes(type) ||
 		(data.repeatable !== null &&
 			data.repeatable !== 'monthly' &&
+			data.repeatable !== 'quarterly' &&
+			data.repeatable !== 'yearly' &&
 			data.repeatable !== 'weekly')
 	)
 		return invalid();
 	const startDate = date(data.startDate);
 	const endDate = date(data.endDate);
 	if (endDate < startDate) return invalid();
+	const unit = type === 'annual_performance' ? 'percent' : 'currency';
+	if (data.unit !== undefined && data.unit !== unit) return invalid();
+	const name = nullable(data.name ?? null, string);
+	if (name !== null && [...name].length > 100) return invalid();
+	const pace = nullable(data.pace ?? null, (value) => {
+		const item = object(value);
+		const elapsedPercent = number(item.elapsedPercent);
+		if (elapsedPercent < 0 || elapsedPercent > 100) return invalid();
+		return {
+			elapsedPercent,
+			plannedValue: number(item.plannedValue),
+			requiredMonthly: nullable(item.requiredMonthly, number),
+			projectedValue: nullable(item.projectedValue, number),
+		};
+	});
 	return {
 		id: string(data.id),
+		name,
+		unit,
+		pace,
 		type: type as PortfolioGoal['type'],
 		currency: currency(data.currency),
 		startDate,

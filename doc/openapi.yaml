@@ -2919,10 +2919,11 @@ components:
         GoalPoint:
             type: object
             additionalProperties: false
-            required: [date, value]
+            required: [date, value, plannedValue]
             properties:
                 date: {type: string, format: date}
                 value: {type: number}
+                plannedValue: {type: number}
         GoalGroup:
             type: object
             additionalProperties: false
@@ -2942,12 +2943,18 @@ components:
         PortfolioGoal:
             type: object
             additionalProperties: false
-            required: [id, type, currency, startDate, endDate, repeatable, valueAtStart, currentValue, targetValue, completionPercent, remainingAmount, updatedAt]
+            description: |
+                Annual performance is calendar-year TWR in percent, with differences in percentage points.
+                Own contributions are estimated external funding for the selected period. Average monthly
+                dividends use 12 completed calendar months of net payments. Currency is the base currency.
+            required: [id, type, name, unit, currency, startDate, endDate, repeatable, valueAtStart, currentValue, targetValue, completionPercent, remainingAmount, updatedAt, pace]
             properties:
                 id: {type: string, format: uuid}
+                name: {type: string, maxLength: 100, nullable: true}
+                unit: {type: string, enum: [currency, percent]}
                 type:
                     type: string
-                    enum: [total_invested_amount, total_income, total_dividend_amount, monthly_income]
+                    enum: [total_invested_amount, total_income, total_dividend_amount, monthly_income, portfolio_value, annual_performance, own_contributions, average_monthly_dividend]
                 currency:
                     $ref: '#/components/schemas/ApiCurrency'
                 startDate: {type: string, format: date}
@@ -2955,13 +2962,23 @@ components:
                 repeatable:
                     type: string
                     nullable: true
-                    enum: [monthly, weekly, null]
+                    enum: [monthly, weekly, quarterly, yearly, null]
                 valueAtStart: {type: number}
                 currentValue: {type: number}
                 targetValue: {type: number}
                 completionPercent: {type: number}
                 remainingAmount: {type: number}
                 updatedAt: {type: string, format: date-time}
+                pace:
+                    type: object
+                    nullable: true
+                    additionalProperties: false
+                    required: [elapsedPercent, plannedValue, requiredMonthly, projectedValue]
+                    properties:
+                        elapsedPercent: {type: number, minimum: 0, maximum: 100}
+                        plannedValue: {type: number}
+                        requiredMonthly: {type: number, nullable: true}
+                        projectedValue: {type: number, nullable: true, description: Annual net dividends including the remaining default forecast.}
         PortfolioAmounts:
             type: object
             additionalProperties: false
