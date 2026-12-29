@@ -26,6 +26,7 @@ use App\Goal\Resolver\PortfolioGoalMonthlyIncomeResolver;
 use App\Goal\Resolver\PortfolioGoalTotalDividendAmountResolver;
 use App\Goal\Resolver\PortfolioGoalTotalIncomeResolver;
 use App\Goal\Resolver\PortfolioGoalTotalInvestedAmountResolver;
+use App\Goal\UI\Control\PortfolioGoalControl;
 use App\Notification\NotificationFacade;
 use App\Statistic\PortfolioStatistic;
 use App\Statistic\PortfolioStatisticControlTypeEnum;
@@ -50,6 +51,7 @@ use Nette\Http\Request as HttpRequest;
 use Nette\Http\Session;
 use Nette\Http\SessionSection;
 use Nette\Http\UrlScript;
+use Nette\Utils\Helpers;
 use PHPUnit\Framework\Attributes\TestWith;
 
 class GoalOwnershipTest extends IntegrationTestCase
@@ -463,6 +465,22 @@ class GoalOwnershipTest extends IntegrationTestCase
 		}
 	}
 
+	public function testDashboardLinksToTheActiveGoalOfTheCurrentUser(): void
+	{
+		$presenter = $this->createPresenter('Dashboard');
+		$presenter->run(new Request('Admin:Dashboard', 'GET', ['action' => 'default']));
+		$control = $presenter->getComponent('portfolioGoalControl');
+		self::assertInstanceOf(PortfolioGoalControl::class, $control);
+
+		$html = Helpers::capture($control->render(...));
+		$link = $presenter->link('PortfolioGoal:default#vyvoj', [
+			'year' => 2026,
+			'goalId' => $this->goals[0]->getId()->toString(),
+		]);
+		self::assertStringContainsString('href="' . htmlspecialchars($link) . '"', $html);
+		self::assertStringNotContainsString($this->goals[1]->getId()->toString(), $html);
+	}
+
 	public function testPortfolioGoalPageRendersNamesUnitsPlanAndCalculatorLink(): void
 	{
 		$owner = $this->fixture->admins[0];
@@ -527,6 +545,16 @@ class GoalOwnershipTest extends IntegrationTestCase
 	/** @param array<string, int> $parameters */
 	private function renderPage(string $name, string $action, array $parameters = []): string
 	{
+		$presenter = $this->createPresenter($name);
+		$response = $presenter->run(new Request('Admin:' . $name, 'GET', ['action' => $action] + $parameters));
+		self::assertInstanceOf(TextResponse::class, $response);
+		$template = $response->getSource();
+		self::assertInstanceOf(Template::class, $template);
+		return $template->renderToString();
+	}
+
+	private function createPresenter(string $name): BaseAdminPresenter
+	{
 		$this->currentAdmin->setApiAppAdmin($this->fixture->admins[0]);
 		$this->replaceService(ViteAssetsFactory::class, self::createStub(ViteAssetsFactory::class));
 		$session = self::createStub(Session::class);
@@ -539,11 +567,7 @@ class GoalOwnershipTest extends IntegrationTestCase
 		$presenter = $this->getService(IPresenterFactory::class)->createPresenter('Admin:' . $name);
 		self::assertInstanceOf(BaseAdminPresenter::class, $presenter);
 		$presenter->autoCanonicalize = false;
-		$response = $presenter->run(new Request('Admin:' . $name, 'GET', ['action' => $action] + $parameters));
-		self::assertInstanceOf(TextResponse::class, $response);
-		$template = $response->getSource();
-		self::assertInstanceOf(Template::class, $template);
-		return $template->renderToString();
+		return $presenter;
 	}
 
 	public function testMissingCurrentUserDoesNotReadAllGoals(): void

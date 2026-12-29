@@ -50,7 +50,7 @@
 					<p n:if="$pace->projectedValue !== null" class="mb-2">Odhad za rok <strong>{$pace->projectedValue|goalValue:$goal}</strong></p>
 					<div class="flex flex-wrap justify-between gap-2">
 						<span>Aktualizováno {$goal->getUpdatedAt()|datetimeFormat}</span>
-						<a n:href="PortfolioGoal:default#vyvoj, year: $goal->getEndDate()->getYear(), goalId: $goal->getId()->toString()" class="font-semibold text-blue-700 hover:underline">Vývoj cíle</a>
+						<a href="{plink PortfolioGoal:default#vyvoj, year: $goal->getEndDate()->getYear(), goalId: $goal->getId()->toString()}" class="font-semibold text-blue-700 hover:underline">Vývoj cíle</a>
 					</div>
 				</div>
 			</article>
