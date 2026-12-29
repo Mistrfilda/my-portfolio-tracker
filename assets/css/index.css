@@ -3,6 +3,7 @@
 
 @import 'tailwindcss' source(none);
 @import './finance.css' layer(components);
+@import './stock-detail.css' layer(components);
 @source "../../src";
 @source "../";
 @plugin "@tailwindcss/forms";

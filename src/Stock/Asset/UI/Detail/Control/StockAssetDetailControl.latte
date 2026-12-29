@@ -1,314 +1,122 @@
-
 {templateType App\Stock\Asset\UI\Detail\Control\StockAssetDetailControlTemplate}
 
-{snippet stockAssetDetailControl}
-    <div
-            x-data="{
-            currentTab: 'chart',
-            changeTab(value) {
-                this.currentTab = value
-            }
-        }"
-    >
-        <div class="mb-4">
-            <dl class="mt-5 grid grid-cols-1 divide-y divide-gray-200 overflow-hidden rounded-lg bg-white shadow-sm md:grid-cols-3 md:divide-x md:divide-y-0">
-                <div class="px-4 py-5 sm:p-6">
-                    <dt class="text-base font-normal text-gray-900">Aktuální cena</dt>
-                    <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
-                        {var $trend = $openStockAssetDetailDTO->getStockAsset()->getTrend($now->deductDaysFromDatetime(1))}
-                        <div n:class="'flex items-baseline text-2xl font-semibold', $trend < 0 ? 'text-red-600' : 'text-green-600'">
-                            {$openStockAssetDetailDTO->getStockAsset()->getAssetCurrentPrice()|assetPriceFormat}
-                        </div>
+{var $position = $openStockAssetDetailDTO}
+{var $currency = $stockAsset->getCurrency()}
+{var $gain = $position->getCurrentPriceDiff()}
+{var $brokerGain = $position->getCurrentPriceDiffInBrokerCurrency()}
+{var $trend = $stockAsset->getTrend($now->deductDaysFromDatetime(1))}
+{var $net = $dividendTotal->getDividendRecordSummaryPrice()}
+<div class="stock-detail" x-data="stockAssetDetail" x-init="readTab()" @hashchange.window="readTab()">
+	<header class="sd-header">
+		<div class="flex min-w-0 items-center gap-3 sm:gap-4">
+			<div class="sd-mark" aria-hidden="true">{$stockAsset->getName()|slice:0,1|upper}</div>
+			<div class="min-w-0">
+				<div class="flex flex-wrap items-center gap-2">
+					<h1 class="text-2xl font-bold tracking-tight wrap-anywhere sm:text-3xl">{$stockAsset->getName()}</h1>
+					<span class="sd-tag bg-white ring-1 ring-slate-200">{$stockAsset->getTicker()}</span>
+				</div>
+				<div class="sd-muted mt-1">
+					{$stockAsset->getExchange()->format()}
+					{if $stockAsset->getIndustry() !== null} · {$stockAsset->getIndustry()->getName()}{/if}
+				</div>
+			</div>
+		</div>
+		<div class="sd-quote">
+			<div class="flex flex-wrap items-center justify-end gap-2">
+				<span class="sd-price">{$stockAsset->getAssetCurrentPrice()|assetPriceFormat}</span>
+				<span n:if="$stockAsset->getPriceDownloadedAt() !== null" n:class="sd-tag, $trend > 0 ? sd-positive : ($trend < 0 ? sd-negative : sd-neutral)">
+					{if $trend !== 0.0}
+						{renderSvg ($trend > 0 ? App\UI\Icon\SvgIcon::ARROW_TRENDING_UP : App\UI\Icon\SvgIcon::ARROW_DOWN)->value, ['class' => 'size-4']}
+					{/if}
+					{$trend > 0 ? '+'}{$trend|percentage}
+				</span>
+			</div>
+			<small class="sd-muted">
+				{if $stockAsset->getPriceDownloadedAt() !== null}
+					Denní změna · <time>{$stockAsset->getPriceDownloadedAt()|date:'j. n. Y H:i'}</time>
+				{else}
+					Cena dosud nestažena
+				{/if}
+			</small>
+		</div>
+	</header>
 
-                        <div n:class="'inline-flex items-baseline rounded-full px-2.5 py-0.5 text-sm font-medium md:mt-2 lg:mt-0', $trend < 0 ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'">
-                            {if $trend < 0}
-                                {renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN->value, ['class' => '-ml-1 mr-0.5 h-5 w-5 shrink-0 self-center text-red-600']}
-                            {else}
-                                {renderSvg App\UI\Icon\SvgIcon::ARROW_UP->value, ['class' => '-ml-1 mr-0.5 h-5 w-5 shrink-0 self-center text-green-600']}
-                            {/if}
-                            <span class="sr-only"> Increased by </span>
-                            {$trend} %
-                        </div>
-                    </dd>
-                    <div class="flex justify-start">
-                    <span class="mt-3 text-sm font-medium text-gray-500">
-                        Cena aktualizována v
-                        {if $openStockAssetDetailDTO->getStockAsset()->getPriceDownloadedAt() !== null}
-                            <time datetime="{$openStockAssetDetailDTO->getStockAsset()->getPriceDownloadedAt()?->format(App\Utils\Datetime\DatetimeConst::SYSTEM_DATETIME_FORMAT)}">{$openStockAssetDetailDTO->getStockAsset()->getPriceDownloadedAt()?->format(App\Utils\Datetime\DatetimeConst::SYSTEM_DATETIME_FORMAT)}</time>
-                        {else}
-                            Dosud nestaženo
-                        {/if}
-                    </span>
-                    </div>
-                </div>
-                <div class="px-4 py-5 sm:p-6">
-                    <dt class="text-base font-normal text-gray-900">Aktuální hodnota pozice</dt>
-                    <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
-                        <div class="flex items-baseline text-2xl font-semibold text-gray-900">
-                            {$openStockAssetDetailDTO->getCurrentAmount()|summaryPriceFormat}
-                        </div>
-                    </dd>
-                </div>
-                <div class="px-4 py-5 sm:p-6">
-                    <dt class="text-base font-normal text-gray-900">Zisk/ztráta v měně brokera</dt>
-                    <dd class="mt-1 flex items-baseline justify-between md:block lg:flex">
-                        <div
-                                n:class="'flex items-baseline text-2xl font-semibold text-gray-900', $openStockAssetDetailDTO->getCurrentPriceDiffInBrokerCurrency()->getPriceDifference() > 0 ? 'text-green-600' : 'text-red-600'"
-                        >
-                            {$openStockAssetDetailDTO->getCurrentPriceDiffInBrokerCurrency()->getPriceDifference()|currency:$openStockAssetDetailDTO->getCurrentPriceDiffInBrokerCurrency()->getCurrencyEnum()}
-                        </div>
-                    </dd>
-                </div>
-            </dl>
-        </div>
+	<nav class="sd-tabs" aria-label="Detail akcie">
+		<button type="button" @click="changeTab('overview')" :aria-pressed="currentTab === 'overview'">Přehled</button>
+		<button type="button" @click="changeTab('chart')" :aria-pressed="currentTab === 'chart'">Graf</button>
+		<button type="button" @click="changeTab('positions')" :aria-pressed="currentTab === 'positions'">Pozice</button>
+		<button type="button" @click="changeTab('dividends')" :aria-pressed="currentTab === 'dividends'">Dividendy</button>
+		<button type="button" @click="changeTab('valuation')" :aria-pressed="currentTab === 'valuation'">Valuace</button>
+		<button type="button" @click="changeTab('aiAnalysis')" :aria-pressed="currentTab === 'aiAnalysis'">AI<span class="hidden sm:inline"> analýza</span></button>
+	</nav>
 
-        <div>
-            <div class="block">
-                <nav class="isolate flex divide-x divide-gray-200 rounded-lg shadow-sm" aria-label="Tabs">
-                    <!-- Current: "text-gray-900", Default: "text-gray-500 hover:text-gray-700" -->
-                    <a
-                            x-on:click="changeTab('chart')"
-                            :class="currentTab === 'chart' ? '' : ''"
-                            href="#"
-                            class="text-gray-900 hover:text-gray-700 group relative min-w-0 flex-1 overflow-hidden bg-white py-4 px-4 text-center text-sm font-medium hover:bg-gray-50 focus:z-10"
-                    >
-                        <span>Graf</span>
-                        <span x-show="currentTab === 'chart'" aria-hidden="true"
-                              class="bg-blue-500 absolute inset-x-0 bottom-0 h-0.5"></span>
-                    </a>
-                    <a
-                            x-on:click="changeTab('positions')"
-                            :class="currentTab === 'positions' ? 'text-gray-900' : 'text-gray-500 hover:text-gray-700'"
-                            href="#"
-                            class="text-gray-900 group relative min-w-0 flex-1 overflow-hidden bg-white py-4 px-4 text-center text-sm font-medium hover:bg-gray-50 focus:z-10"
-                            aria-current="page"
-                    >
-                        <span>Pozice</span>
-                        <span x-show="currentTab === 'positions'" aria-hidden="true"
-                              class="bg-blue-500 absolute inset-x-0 bottom-0 h-0.5"></span>
-                    </a>
-                    <a
-                            x-on:click="changeTab('dividends')"
-                            :class="currentTab === 'dividends' ? '' : ''"
-                            href="#"
-                            class="text-gray-900 hover:text-gray-700 group relative min-w-0 flex-1 overflow-hidden bg-white py-4 px-4 text-center text-sm font-medium hover:bg-gray-50 focus:z-10"
-                    >
-                        <span>Dividendy</span>
-                        <span x-show="currentTab === 'dividends'" aria-hidden="true"
-                              class="bg-blue-500 absolute inset-x-0 bottom-0 h-0.5"></span>
-                    </a>
-                    <a
-                            x-on:click="changeTab('valuation')"
-                            :class="currentTab === 'valuation' ? '' : ''"
-                            href="#"
-                            class="text-gray-900 hover:text-gray-700 group relative min-w-0 flex-1 overflow-hidden bg-white py-4 px-4 text-center text-sm font-medium hover:bg-gray-50 focus:z-10"
-                    >
-                        <span>Valuace</span>
-                        <span x-show="currentTab === 'valuation'" aria-hidden="true"
-                              class="bg-blue-500 absolute inset-x-0 bottom-0 h-0.5"></span>
-                    </a>
-                    <a
-                            x-on:click="changeTab('aiAnalysis')"
-                            :class="currentTab === 'aiAnalysis' ? '' : ''"
-                            href="#"
-                            class="text-gray-900 hover:text-gray-700 group relative min-w-0 flex-1 overflow-hidden bg-white py-4 px-4 text-center text-sm font-medium hover:bg-gray-50 focus:z-10"
-                    >
-                        <span>AI analýza</span>
-                        <span x-show="currentTab === 'aiAnalysis'" aria-hidden="true"
-                              class="bg-blue-500 absolute inset-x-0 bottom-0 h-0.5"></span>
-                    </a>
-                </nav>
-            </div>
-        </div>
+	<div class="sd-stack" x-cloak>
+		<div x-show="currentTab === 'overview' || currentTab === 'chart'" :class="{ 'sd-pair': currentTab === 'overview' }">
+			{include 'priceChart.latte', position: $position, currency: $currency}
+			<section x-show="currentTab === 'overview'" class="sd-card sd-pad flex flex-col gap-4">
+				<div class="sd-between"><h2 class="sd-title">Moje pozice</h2><span class="sd-tag sd-blue">{$position->getPiecesCount()} ks</span></div>
+				{if $position->getPiecesCount() > 0}
+					<div>
+						<div class="sd-muted">Aktuální hodnota</div>
+						<div class="sd-price my-1">{$position->getCurrentAmount()|summaryPriceFormat}</div>
+						<div n:if="$currency !== App\Currency\CurrencyEnum::CZK" class="sd-muted">{$position->getCurrentPriceInCzk()|summaryPriceFormat}</div>
+					</div>
+					<div n:class="'rounded-xl px-4 py-3', $gain->getPriceDifference() > 0 ? sd-positive : ($gain->getPriceDifference() < 0 ? sd-negative : sd-neutral)">
+						<div class="mb-1 text-xs font-medium">Nerealizovaný výsledek</div>
+						<div class="sd-between font-semibold">
+							<span class="text-xl tracking-tight">{$gain->getPriceDifference() > 0 ? '+'}{$gain->getPriceDifference()|currency:$gain->getCurrencyEnum()}</span>
+							<span class="sd-tag bg-white">{$gain->getPercentageDifference() > 0 ? '+'}{$gain->getPercentageDifference()|percentage}</span>
+						</div>
+					</div>
+					<dl class="sd-facts">
+						<div><dt>Investováno</dt><dd>{$position->getTotalInvestedAmount()|summaryPriceFormat}</dd></div>
+						<div><dt>Průměrný nákup</dt><dd>{$position->getAveragePurchasePrice()|currency:$currency}</dd></div>
+						<div><dt>Čisté dividendy</dt><dd>{$net|summaryPriceFormat}</dd></div>
+						<div n:if="$brokerGain->getCurrencyEnum() !== $currency"><dt>V měně brokera</dt><dd>{$brokerGain->getPriceDifference()|currency:$brokerGain->getCurrencyEnum()}</dd></div>
+					</dl>
+					<button class="sd-button mt-auto" type="button" @click="$refs.trades.scrollIntoView({ block: 'start' })">
+						Přejít na nákupy {renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN->value, ['class' => 'size-4']}
+					</button>
+				{else}
+					<p class="sd-muted my-auto">V portfoliu nemáš otevřenou pozici v této akcii.</p>
+					<button type="button" class="sd-button" @click="changeTab('valuation')">Zobrazit valuaci</button>
+				{/if}
+			</section>
+		</div>
 
-        <div
-                x-show="currentTab === 'chart'"
-                x-transition:enter="transition-opacity ease-linear duration-300"
-                x-transition:enter-start="opacity-0"
-                x-transition:enter-end="opacity-100"
-                x-transition:leave="transition-opacity ease-linear duration-300"
-                x-transition:leave-start="opacity-100"
-                x-transition:leave-end="opacity-0"
-                class="grid grid-cols-1 gap-6 lg:grid-cols-1 mt-3">
-            <div class="bg-white overflow-hidden shadow-sm rounded-lg">
-                <div class="bg-white overflow-hidden shadow-sm rounded-lg divide-y divide-gray-200">
-                    <div class="px-4 py-5">
-                        <h3 class="text-lg leading-6 font-medium text-gray-900">
-                            Hodnota akcie za poslední měsíc
-                        </h3>
-                        <p class="mt-1 text-sm text-gray-500">
-                        </p>
-                    </div>
-                    <div class="px-4 py-5">
-                        <div>
-                            <div class="sm:block">
-                                <nav class="flex" aria-label="Tabs">
-                                    {foreach $chartOptions as $value => $label}
-                                        <a href="{plink changeDays!, currentChartDays: $value}" n:class="'rounded-md px-3 py-3 text-sm font-medium hover:text-gray-700', $value === $currentChartDays ? 'bg-blue-100 text-blue-700' : 'text-gray-500 hover:text-gray-700'">
-                                            {$label}
-                                        </a>
-                                    {/foreach}
-                                </nav>
-                            </div>
-                        </div>
-                        <div class="mt-4 h-80 sm:h-96 xl:h-[28rem]">
-                            {control stockAssetPriceChart}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+		<div x-show="currentTab === 'positions'" class="sd-card sd-pad grid grid-cols-2 gap-4 @3xl:grid-cols-4">
+			<div><span class="sd-muted">Počet akcií</span><strong class="sd-value">{$position->getPiecesCount()} ks</strong></div>
+			<div><span class="sd-muted">Investováno</span><strong class="sd-value">{$position->getTotalInvestedAmount()|summaryPriceFormat}</strong></div>
+			<div><span class="sd-muted">Hodnota</span><strong class="sd-value">{$position->getCurrentAmount()|summaryPriceFormat}</strong></div>
+			<div>
+				<span class="sd-muted">Výsledek v měně brokera</span>
+				<strong n:class="sd-value, $brokerGain->getPriceDifference() > 0 ? text-emerald-700, $brokerGain->getPriceDifference() < 0 ? text-rose-700">
+					{$brokerGain->getPriceDifference()|currency:$brokerGain->getCurrencyEnum()}
+				</strong>
+				<span class="sd-muted">{$brokerGain->getPercentageDifference()|percentage}</span>
+			</div>
+		</div>
 
-        <div
-                x-show="currentTab === 'positions'"
-                x-transition:enter="transition-opacity ease-linear duration-300"
-                x-transition:enter-start="opacity-0"
-                x-transition:enter-end="opacity-100"
-                x-transition:leave="transition-opacity ease-linear duration-300"
-                x-transition:leave-start="opacity-100"
-                x-transition:leave-end="opacity-0"
-                class="mt-6 bg-white shadow-sm rounded-lg border border-gray-200 overflow-hidden"
-                id="{$openStockAssetDetailDTO->getHtmlTarget()}"
-        >
-            {* Tabulka pozic - responzivní *}
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
-                    <tr>
-                        <th scope="col" class="py-3 pl-5 pr-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                            Pozice založena dne
-                        </th>
-                        <th scope="col" class="hidden sm:table-cell py-3 px-3 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                            Počet kusů
-                        </th>
-                        <th scope="col" class="hidden sm:table-cell py-3 px-3 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                            Nákupní cena
-                        </th>
-                        <th scope="col" class="py-3 pl-3 pr-5 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                            Aktuální / Zisk
-                        </th>
-                    </tr>
-                    </thead>
-                    <tbody class="bg-white divide-y divide-gray-100">
-                    {foreach $openStockAssetDetailDTO->getPositions() as $position}
-                        <tr class="hover:bg-gray-50 transition-colors">
-                            <td class="py-3 pl-5 pr-3 text-sm">
-                                <div class="font-medium text-gray-900">
-                                    {$position->getStockPosition()->getOrderDate()|datetimeFormat:App\Utils\Datetime\DatetimeConst::SYSTEM_DATE_FORMAT}
-                                </div>
-                                <div class="mt-0.5 text-xs text-gray-500 sm:hidden">
-                                    {$position->getStockPosition()->getOrderPiecesCount()} ks × {$position->getStockPosition()->getPricePerPiece()|assetPriceFormat}
-                                </div>
-                            </td>
-                            <td class="hidden sm:table-cell py-3 px-3 text-right text-sm text-gray-700">
-                                {$position->getStockPosition()->getOrderPiecesCount()}
-                            </td>
-                            <td class="hidden sm:table-cell py-3 px-3 text-right text-sm text-gray-700">
-                                {$position->getStockPosition()->getPricePerPiece()|assetPriceFormat}
-                            </td>
-                            <td class="py-3 pl-3 pr-5 text-right text-sm">
-                                <div class="font-medium text-gray-900 mb-1">
-                                    {$position->getStockPosition()->getCurrentTotalAmount()|assetPriceFormat}
-                                </div>
-                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-{$position->getPriceDiff()->getTrend()->getTailwindColor()}-100 text-{$position->getPriceDiff()->getTrend()->getTailwindColor()}-800 ring-1 ring-inset ring-{$position->getPriceDiff()->getTrend()->getTailwindColor()}-600/20">
-                                    {renderSvg $position->getPriceDiff()->getTrend()->getSvgIcon()->value, ['class' => 'h-3 w-3']}
-                                    {$position->getPriceDiff()->getPriceDifference()|currency:$position->getPriceDiff()->getCurrencyEnum()}
-                                </span>
-                            </td>
-                        </tr>
-                    {/foreach}
-                    </tbody>
-                </table>
-            </div>
+		<div x-ref="trades" class="scroll-mt-4" x-show="['overview','positions','dividends'].includes(currentTab)" :class="{ 'sd-pair': currentTab !== 'dividends' }">
+			{include 'purchases.latte', position: $position, currency: $currency, gain: $gain}
+			{control stockDividendDetailControl, $position, $dividendTotal}
+			<section x-show="currentTab === 'positions'" class="sd-card sd-pad flex flex-col gap-4">
+				<h2 class="sd-title">Výsledek včetně dividend</h2>
+				<div class="sd-return" n:attr="style: $priceGainShare !== null ? 'background:conic-gradient(#2e65f4 ' . $priceGainShare . '%, #10b299 0)'">
+					<strong class="sd-value">{$gainIncludingDividends|currency:$currency}</strong>
+				</div>
+				<dl class="sd-facts">
+					<div><dt><i class="sd-dot bg-blue-600"></i>Změna ceny</dt><dd>{$gain->getPriceDifference()|currency:$gain->getCurrencyEnum()}</dd></div>
+					<div><dt><i class="sd-dot bg-teal-500"></i>Čisté dividendy</dt><dd>{$net|summaryPriceFormat}</dd></div>
+				</dl>
+				<p class="sd-muted">Změna ceny otevřených pozic a všechny přijaté čisté dividendy této akcie.</p>
+				<button class="sd-button mt-auto" type="button" @click="changeTab('dividends')">Přehled dividend</button>
+			</section>
+		</div>
 
-            <div class="px-5 py-5 bg-gray-50 border-t border-gray-200">
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-                    <div class="bg-white rounded-lg border border-gray-200 p-3">
-                        <div class="text-xs font-medium text-gray-500 mb-1">Počet akcií</div>
-                        <div class="text-xl font-bold text-gray-900">{$openStockAssetDetailDTO->getPiecesCount()}</div>
-                    </div>
-
-                    <div class="bg-white rounded-lg border border-gray-200 p-3">
-                        <div class="text-xs font-medium text-gray-500 mb-1">Investováno</div>
-                        <div class="text-xl font-bold text-gray-900">{$openStockAssetDetailDTO->getTotalInvestedAmount()|summaryPriceFormat}</div>
-                    </div>
-
-                    <div class="bg-white rounded-lg border border-gray-200 p-3">
-                        <div class="text-xs font-medium text-gray-500 mb-1">Aktuální hodnota</div>
-                        <div class="text-xl font-bold text-gray-900">{$openStockAssetDetailDTO->getCurrentAmount()|summaryPriceFormat}</div>
-                    </div>
-
-                    <div class="bg-white rounded-lg border border-gray-200 p-3">
-                        <div class="text-xs font-medium text-gray-500 mb-1">Hodnota (CZK)</div>
-                        <div class="text-xl font-bold text-gray-900">{$openStockAssetDetailDTO->getCurrentPriceInCzk()|summaryPriceFormat}</div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="bg-white rounded-lg border-2 border-{$openStockAssetDetailDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor()}-200 p-4">
-                        <div class="flex items-center justify-between mb-3">
-                            <div class="text-xs font-medium text-gray-500 uppercase tracking-wider">Zisk/ztráta</div>
-                            {renderSvg $openStockAssetDetailDTO->getCurrentPriceDiff()->getTrend()->getSvgIcon()->value, ['class' => 'h-5 w-5 text-' . $openStockAssetDetailDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor() . '-600']}
-                        </div>
-                        <div class="text-2xl font-bold text-{$openStockAssetDetailDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor()}-700 mb-2">
-                            {$openStockAssetDetailDTO->getCurrentPriceDiff()->getPriceDifference()|currency:$openStockAssetDetailDTO->getCurrentPriceDiff()->getCurrencyEnum()}
-                        </div>
-                        <div class="text-sm text-{$openStockAssetDetailDTO->getCurrentPriceDiffInBrokerCurrency()->getTrend()->getTailwindColor()}-700">
-                            Měna brokera: {$openStockAssetDetailDTO->getCurrentPriceDiffInBrokerCurrency()->getPriceDifference()|currency:$openStockAssetDetailDTO->getCurrentPriceDiffInBrokerCurrency()->getCurrencyEnum()}
-                        </div>
-                    </div>
-
-                    <div class="bg-white rounded-lg border-2 border-{$openStockAssetDetailDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor()}-200 p-4">
-                        <div class="flex items-center justify-between mb-3">
-                            <div class="text-xs font-medium text-gray-500 uppercase tracking-wider">Rozdíl v %</div>
-                            {renderSvg $openStockAssetDetailDTO->getCurrentPriceDiff()->getTrend()->getSvgIcon()->value, ['class' => 'h-5 w-5 text-' . $openStockAssetDetailDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor() . '-600']}
-                        </div>
-                        <div class="text-2xl font-bold text-{$openStockAssetDetailDTO->getCurrentPriceDiff()->getTrend()->getTailwindColor()}-700 mb-2">
-                            {$openStockAssetDetailDTO->getCurrentPriceDiff()->getPercentageDifference()|percentage}
-                        </div>
-                        <div class="text-sm text-{$openStockAssetDetailDTO->getCurrentPriceDiffInBrokerCurrency()->getTrend()->getTailwindColor()}-700">
-                            Měna brokera: {$openStockAssetDetailDTO->getCurrentPriceDiffInBrokerCurrency()->getPercentageDifference()|percentage}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div
-                x-show="currentTab === 'dividends'"
-                x-transition:enter="transition-opacity ease-linear duration-300"
-                x-transition:enter-start="opacity-0"
-                x-transition:enter-end="opacity-100"
-                x-transition:leave="transition-opacity ease-linear duration-300"
-                x-transition:leave-start="opacity-100"
-                x-transition:leave-end="opacity-0"
-                class="mt-6">
-            {control stockDividendDetailControl}
-        </div>
-
-        <div
-                x-show="currentTab === 'valuation'"
-                x-transition:enter="transition-opacity ease-linear duration-300"
-                x-transition:enter-start="opacity-0"
-                x-transition:enter-end="opacity-100"
-                x-transition:leave="transition-opacity ease-linear duration-300"
-                x-transition:leave-start="opacity-100"
-                x-transition:leave-end="opacity-0"
-                class="mt-6">
-            {control stockValuationDetailControl}
-            {control stockAiValuationComparisonControl}
-        </div>
-
-        <div
-                x-show="currentTab === 'aiAnalysis'"
-                x-transition:enter="transition-opacity ease-linear duration-300"
-                x-transition:enter-start="opacity-0"
-                x-transition:enter-end="opacity-100"
-                x-transition:leave="transition-opacity ease-linear duration-300"
-                x-transition:leave-start="opacity-100"
-                x-transition:leave-end="opacity-0"
-                class="mt-6">
-            {control stockAssetAiAnalysisControl}
-        </div>
-    </div>
-{/snippet}
+		<div x-show="['overview','valuation','aiAnalysis'].includes(currentTab)" :class="{ 'sd-twin': currentTab === 'overview' }">
+			{control stockValuationDetailControl}
+			{control stockAssetAiAnalysisControl}
+		</div>
+	</div>
+</div>

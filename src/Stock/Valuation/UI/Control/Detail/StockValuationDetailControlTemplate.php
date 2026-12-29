@@ -22,11 +22,13 @@ class StockValuationDetailControlTemplate extends BaseControlTemplate
 
 	public StockValuation $stockValuation;
 
+	/** @var array<string, list<StockValuationData>> */
+	public array $dataByGroup = [];
+
 	/** @var array<StockValuationModelResponse> */
 	public array $stockValuationModelResponses;
 
-	/** @var array<StockValuationData> */
-	public array $stockValuationAnalyticsPrices;
+	public StockValuationPriceComparison $comparison;
 
 	public StockValuationModelConsensus $modelConsensus;
 

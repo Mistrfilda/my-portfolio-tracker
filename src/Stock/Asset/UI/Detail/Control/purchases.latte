@@ -1,0 +1,75 @@
+{templateType App\Stock\Asset\UI\Detail\Control\StockAssetDetailControlTemplate}
+{var $czk = App\Currency\CurrencyEnum::CZK}
+{define tradeAmount, float $value, App\Currency\CurrencyEnum $currency}
+	<span x-show="!inCzk">{$value|number:2, '.', ' '}</span>
+	<span x-show="inCzk" n:if="$currency !== App\Currency\CurrencyEnum::CZK">{$value|currencyConvert:$currency, App\Currency\CurrencyEnum::CZK|number:2, '.', ' '}</span>
+{/define}
+{define tradeGain, App\Asset\Price\PriceDiff $diff}
+	{var $amount = $diff->getPriceDifference()}
+	<td n:class="$amount > 0 ? text-emerald-700, $amount < 0 ? text-rose-700">
+		<strong>{$amount > 0 ? '+'}{include tradeAmount, $amount, $diff->getCurrencyEnum()}</strong>
+		<small class="block">{$diff->getPercentageDifference() > 0 ? '+'}{$diff->getPercentageDifference()|percentage}</small>
+	</td>
+{/define}
+<section class="sd-card sd-ledger" x-data="{ inCzk: false }" x-show="currentTab !== 'dividends'" id="{$position->getHtmlTarget()}">
+	<div class="sd-between sd-head">
+		<h2 class="sd-title">Nákupy <span class="sd-muted ml-1">({count($position->getPositions())})</span></h2>
+		<div class="sd-switch" role="group" aria-label="Měna nákupů" n:if="$position->getPiecesCount() > 0">
+			<button type="button" :aria-pressed="!inCzk" @click="inCzk = false">{$currency->format()}</button>
+			<button n:if="$currency !== $czk" type="button" :aria-pressed="inCzk" @click="inCzk = true">CZK</button>
+		</div>
+	</div>
+	{if $position->getPiecesCount() > 0}
+		<div class="overflow-x-auto">
+			<table class="sd-table">
+				<caption class="sr-only">Otevřené nákupy akcie {$stockAsset->getName()}</caption>
+				<thead>
+					<tr>
+						<th scope="col">Datum</th>
+						<th scope="col" class="sd-wide">Ks</th>
+						<th scope="col" class="sd-wide">Cena / ks</th>
+						<th scope="col">Investice</th>
+						<th scope="col" class="sd-wide">Hodnota</th>
+						<th scope="col">Zisk / ztráta</th>
+					</tr>
+				</thead>
+				<tbody>
+					{foreach $position->getPositions() as $row}
+						{var $order = $row->getStockPosition()}
+						<tr>
+							<th scope="row">
+								<i class="sd-dot"></i>{$order->getOrderDate()|dateFormat}
+								<small class="sd-narrow">{$order->getOrderPiecesCount()} ks × {include tradeAmount, $order->getPricePerPiece()->getPrice(), $currency}</small>
+							</th>
+							<td class="sd-wide">{$order->getOrderPiecesCount()}</td>
+							<td class="sd-wide">{include tradeAmount, $order->getPricePerPiece()->getPrice(), $currency}</td>
+							<td>{include tradeAmount, $order->getTotalInvestedAmount()->getPrice(), $currency}</td>
+							<td class="sd-wide">{include tradeAmount, $order->getCurrentTotalAmount()->getPrice(), $currency}</td>
+							{include tradeGain, $row->getPriceDiff()}
+						</tr>
+					{/foreach}
+				</tbody>
+				<tfoot>
+					<tr>
+						<th scope="row">
+							Celkem
+							<small class="sd-narrow">{$position->getPiecesCount()} ks × {include tradeAmount, $position->getAveragePurchasePrice(), $currency}</small>
+						</th>
+						<td class="sd-wide">{$position->getPiecesCount()}</td>
+						<td class="sd-wide">{include tradeAmount, $position->getAveragePurchasePrice(), $currency}</td>
+						<td>{include tradeAmount, $position->getTotalInvestedAmount()->getPrice(), $currency}</td>
+						<td class="sd-wide">{include tradeAmount, $position->getCurrentAmount()->getPrice(), $currency}</td>
+						{include tradeGain, $gain}
+					</tr>
+				</tfoot>
+			</table>
+		</div>
+		<p class="sd-note">
+			{renderSvg App\UI\Icon\SvgIcon::INFORMATION_CIRCLE->value, ['class' => 'size-4 shrink-0']}
+			<span x-show="!inCzk">Průměrná nákupní cena <b>{$position->getAveragePurchasePrice()|currency:$currency}</b> podle počtu akcií v jednotlivých nákupech.</span>
+			<span x-show="inCzk">Přepočet dnešním kurzem. Zisk nezahrnuje změnu kurzu od nákupu.</span>
+		</p>
+	{else}
+		<p class="sd-pad sd-muted">Žádné otevřené nákupy.</p>
+	{/if}
+</section>

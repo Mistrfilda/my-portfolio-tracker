@@ -57,12 +57,12 @@ class StockAssetDetailPriceChartProvider implements ChartDataProvider
 			$this->datetimeFactory->createNow()->deductDaysFromDatetime($this->numberOfDays),
 		);
 
-		$chartData = new ChartData($stockAsset->getName());
+		$chartData = new ChartData($stockAsset->getName(), false);
 		foreach ($priceRecords as $priceRecord) {
-				$chartData->add(
-					$priceRecord->getDate()->format('Y-m-d'),
-					$priceRecord->getAssetPrice()->getPrice(),
-				);
+			$chartData->add(
+				$priceRecord->getDate()->format('Y-m-d'),
+				$priceRecord->getAssetPrice()->getPrice(),
+			);
 		}
 
 		return new ChartDataSet(

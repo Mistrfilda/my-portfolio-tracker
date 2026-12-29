@@ -15,4 +15,17 @@ enum StockAiAnalysisActionSuggestionEnum: string
 	case WAIT = 'wait';
 	case NOT_INTERESTING = 'not_interesting';
 
+	public function getLabel(): string
+	{
+		return match ($this) {
+			self::ADD_MORE => 'Přikoupit',
+			self::CONSIDER_BUYING => 'Zvážit nákup',
+			self::CONSIDER_SELLING => 'Zvážit prodej',
+			self::HOLD => 'Držet',
+			self::WATCH_CLOSELY => 'Sledovat',
+			self::WAIT => 'Vyčkat',
+			self::NOT_INTERESTING => 'Nezajímavé',
+		};
+	}
+
 }

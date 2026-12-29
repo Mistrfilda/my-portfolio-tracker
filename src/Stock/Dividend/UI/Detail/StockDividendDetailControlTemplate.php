@@ -12,12 +12,20 @@ use App\UI\Base\BaseControlTemplate;
 class StockDividendDetailControlTemplate extends BaseControlTemplate
 {
 
-	/** @var array<int, array{'label': string, detailDTO: StockAssetDividendDetailDTO}> */
-	public array $dividendDetailDTOs;
+	/** @var array<string, StockAssetDividendDetailDTO> */
+	public array $periods;
 
-	public int $lastYear;
+	/** @var list<string> */
+	public array $periodHeaders;
 
-	public StockAssetDetailDTO $openStockAssetDetailDTO;
+	/** @var array<int, float> */
+	public array $annual;
+
+	public float $maximum;
+
+	public StockAssetDividendDetailDTO $total;
+
+	public StockAssetDetailDTO $position;
 
 	public float $currentPrice;
 

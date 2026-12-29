@@ -56,6 +56,8 @@ use Nette\Http\Request as HttpRequest;
 use Nette\Http\Session;
 use Nette\Http\SessionSection;
 use Nette\Http\UrlScript;
+use Nette\Utils\Json;
+use Nette\Utils\Strings;
 use PHPUnit\Framework\Attributes\TestWith;
 use Ramsey\Uuid\Uuid;
 
@@ -417,6 +419,20 @@ class PortfolioSummaryOwnershipTest extends IntegrationTestCase
 		if ($name === 'StockAssetDetail') {
 			self::assertStringContainsString("changeTab('aiAnalysis')", $html);
 			self::assertStringContainsString("changeTab('dividends')", $html);
+			self::assertStringContainsString('Průměrná cena z modelů', $html);
+			self::assertStringContainsString('Konsenzus modelových rodin', $html);
+			self::assertStringContainsString('Posledních 365 dní', $html);
+			self::assertStringContainsString('Letos ·', $html);
+			self::assertStringContainsString('Loni ·', $html);
+			self::assertStringContainsString('Obdrženo celkem', $html);
+			$markers = Strings::match($html, '~data-purchases="([^"]*)"~');
+			self::assertNotNull($markers);
+			$position = $this->fixture->stockPositions[1];
+			self::assertSame([[
+				'date' => $position->getOrderDate()->format('Y-m-d'),
+				'price' => $position->getPricePerPiece()->getPrice(),
+				'quantity' => $position->getOrderPiecesCount(),
+			]], Json::decode(html_entity_decode($markers[1]), forceArrays: true));
 		}
 	}
 

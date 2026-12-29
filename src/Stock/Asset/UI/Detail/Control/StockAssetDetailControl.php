@@ -4,14 +4,11 @@ declare(strict_types = 1);
 
 namespace App\Stock\Asset\UI\Detail\Control;
 
-use App\Stock\AiAnalysis\UI\Control\StockAiValuationComparisonControl;
-use App\Stock\AiAnalysis\UI\Control\StockAiValuationComparisonControlFactory;
 use App\Stock\AiAnalysis\UI\Control\StockAssetAiAnalysisControl;
 use App\Stock\AiAnalysis\UI\Control\StockAssetAiAnalysisControlFactory;
-use App\Stock\Asset\StockAssetRepository;
-use App\Stock\Asset\UI\Detail\List\StockAssetListDetailControlEnum;
 use App\Stock\Dividend\UI\Detail\StockDividendDetailControl;
 use App\Stock\Dividend\UI\Detail\StockDividendDetailControlFactory;
+use App\Stock\Dividend\UI\StockAssetDividendDetailService;
 use App\Stock\Position\StockPositionFacade;
 use App\Stock\Valuation\UI\Control\Detail\StockValuationDetailControl;
 use App\Stock\Valuation\UI\Control\Detail\StockValuationDetailControlFactory;
@@ -20,26 +17,27 @@ use App\UI\Control\Chart\ChartControl;
 use App\UI\Control\Chart\ChartControlFactory;
 use App\UI\Control\Chart\ChartType;
 use Mistrfilda\Datetime\DatetimeFactory;
+use Nette\Utils\Json;
 use Ramsey\Uuid\UuidInterface;
 use function assert;
 
 class StockAssetDetailControl extends BaseControl
 {
 
-	private const CHART_OPTIONS = [
-		365 => '365 dní',
-		180 => '180 dní',
-		90 => '90 dní',
-		60 => '60 dní',
-		30 => '30 dní',
-		5 => '5 dní',
-		1 => '1 den',
+	private const array CHART_OPTIONS = [
+		1 => '1D',
+		5 => '5D',
+		30 => '1M',
+		60 => '2M',
+		90 => '3M',
+		180 => '6M',
+		365 => '1R',
 	];
 
 	public function __construct(
 		private UuidInterface $id,
 		private int $currentChartDays,
-		private StockAssetRepository $stockAssetRepository,
+		private StockAssetDividendDetailService $dividendService,
 		private StockPositionFacade $stockPositionFacade,
 		private StockAssetDetailPriceChartProvider $stockAssetDetailPriceChartProvider,
 		private DatetimeFactory $datetimeFactory,
@@ -47,7 +45,6 @@ class StockAssetDetailControl extends BaseControl
 		private StockDividendDetailControlFactory $stockDividendDetailControlFactory,
 		private StockValuationDetailControlFactory $stockValuationDetailControlFactory,
 		private StockAssetAiAnalysisControlFactory $stockAssetAiAnalysisControlFactory,
-		private StockAiValuationComparisonControlFactory $stockAiValuationComparisonControlFactory,
 	)
 	{
 	}
@@ -57,15 +54,31 @@ class StockAssetDetailControl extends BaseControl
 		$template = $this->createTemplate(StockAssetDetailControlTemplate::class);
 		assert($template instanceof StockAssetDetailControlTemplate);
 
-		$template->stockAsset = $this->stockAssetRepository->getById($this->id);
-		$template->openStockAssetDetailDTO = $this->stockPositionFacade->getStockAssetDetailDTO($this->id);
-		$template->closedStockAssetDetailDTO = $this->stockPositionFacade->getStockAssetDetailDTO(
-			$this->id,
-			StockAssetListDetailControlEnum::CLOSED_POSITIONS,
-		);
+		$detail = $this->stockPositionFacade->getStockAssetDetailDTO($this->id);
+		$template->openStockAssetDetailDTO = $detail;
+		$template->stockAsset = $detail->getStockAsset();
+		$template->dividendTotal = $this->dividendService->getDetailDTOTotal($template->stockAsset);
+		$net = $template->dividendTotal->getDividendRecordSummaryPrice()->getPrice();
+		$gain = $detail->getCurrentPriceDiff()->getPriceDifference();
+		$template->gainIncludingDividends = $gain + $net;
+		$template->priceGainShare = $gain >= 0 && $net >= 0 && $gain + $net > 0 ? 100 * $gain / ($gain + $net) : null;
+
+		$purchases = [];
+		foreach ($detail->getPositions() as $position) {
+			$order = $position->getStockPosition();
+			$purchases[] = [
+				'date' => $order->getOrderDate()->format('Y-m-d'),
+				'price' => $order->getPricePerPiece()->getPrice(),
+				'quantity' => $order->getOrderPiecesCount(),
+			];
+		}
+
+		$template->purchases = Json::encode($purchases);
 		$template->now = $this->datetimeFactory->createNow();
 		$template->chartOptions = self::CHART_OPTIONS;
-		$template->currentChartDays = $this->currentChartDays;
+		$template->currentChartDays = isset(self::CHART_OPTIONS[$this->currentChartDays])
+			? $this->currentChartDays
+			: 365;
 		$template->setFile(__DIR__ . '/StockAssetDetailControl.latte');
 		$template->render();
 	}
@@ -74,11 +87,11 @@ class StockAssetDetailControl extends BaseControl
 	{
 		$chartProvider = clone $this->stockAssetDetailPriceChartProvider;
 		$chartProvider->setId($this->id);
-		$chartProvider->setNumberOfDays($this->currentChartDays);
+		$chartProvider->setNumberOfDays(365);
 
 		return $this->chartControlFactory->create(
 			ChartType::LINE,
-			$this->stockAssetDetailPriceChartProvider,
+			$chartProvider,
 		);
 	}
 
@@ -95,11 +108,6 @@ class StockAssetDetailControl extends BaseControl
 	protected function createComponentStockAssetAiAnalysisControl(): StockAssetAiAnalysisControl
 	{
 		return $this->stockAssetAiAnalysisControlFactory->create($this->id);
-	}
-
-	protected function createComponentStockAiValuationComparisonControl(): StockAiValuationComparisonControl
-	{
-		return $this->stockAiValuationComparisonControlFactory->create($this->id);
 	}
 
 }

@@ -17,7 +17,7 @@ class StockAssetDetailPresenter extends BaseAdminPresenter
 {
 
 	#[Persistent]
-	public int $currentChartDays = 90;
+	public int $currentChartDays = 365;
 
 	public function __construct(
 		private StockAssetRepository $stockAssetRepository,
@@ -27,7 +27,7 @@ class StockAssetDetailPresenter extends BaseAdminPresenter
 		parent::__construct();
 	}
 
-	public function renderDetail(string $id, int $currentChartDays = 120): void
+	public function renderDetail(string $id): void
 	{
 		$stockAsset = $this->stockAssetRepository->getById($this->processParameterRequiredUuid());
 		$this->template->stockAsset = $stockAsset;
@@ -44,7 +44,7 @@ class StockAssetDetailPresenter extends BaseAdminPresenter
 	{
 		return $this->stockAssetDetailControlFactory->create(
 			$this->processParameterRequiredUuid(),
-			$this->processParameterInt('currentChartDays') ?? 90,
+			$this->currentChartDays,
 		);
 	}
 

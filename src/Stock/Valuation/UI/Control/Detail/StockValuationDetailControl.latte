@@ -1,494 +1,221 @@
-
 {templateType App\Stock\Valuation\UI\Control\Detail\StockValuationDetailControlTemplate}
+{var $consensus = $modelConsensus->getPrice()}
+{var $mean = $modelConsensus->getArithmeticMeanPrice()}
+{var $confidence = $modelConsensus->getConfidence()}
+{var $market = $stockAsset->getAssetCurrentPrice()}
+{define priceDifference, ?float $delta}
+	<span n:if="$delta !== null" n:class="sd-tag, $delta > 0 ? sd-positive : ($delta < 0 ? sd-negative : sd-neutral)">
+		{$delta > 0 ? '+'}{$delta|percentage}
+	</span>
+{/define}
+<button type="button" class="sd-card sd-pad sd-recap" x-show="currentTab === 'overview'" @click="changeTab('valuation')">
+	<span class="sd-between">
+		<span class="sd-title">
+			<span class="sd-icon sd-blue">{renderSvg App\UI\Icon\SvgIcon::CHART_BAR_SQUARE->value, ['class' => 'size-5']}</span>
+			Valuace
+		</span>
+		{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 -rotate-90 text-slate-500']}
+	</span>
+	{if $consensus !== null}
+		<span class="sd-between">
+			<strong class="sd-value">{$consensus|assetPriceFormat}</strong>
+			{include priceDifference, $modelConsensus->getPercentage()}
+		</span>
+		<span class="sd-muted">Konsenzus modelových rodin · {$confidence->getLabel()|lower}</span>
+	{else}
+		<span class="sd-muted">Pro odhad ceny chybí podklady.</span>
+	{/if}
+	<span class="sd-tail"><span>Aritmetický průměr modelů</span><strong>{if $mean !== null}{$mean|assetPriceFormat}{else}—{/if}</strong></span>
+</button>
 
-<div class="mb-6">
-    <h2 class="text-xl font-semibold text-gray-900 mb-4">Valuační modely</h2>
-</div>
+<div x-show="currentTab === 'valuation'" class="min-w-0">
+	<div class="sd-twin mb-5">
+		<section class="sd-card sd-pad">
+			<h2 class="sd-title">Průměrná cena z modelů</h2>
+			<div class="sd-between my-3">
+				<strong class="sd-price text-blue-700">
+					{if $mean !== null}{$mean|assetPriceFormat}{else}Bez odhadu{/if}
+				</strong>
+				{if $mean !== null}{include priceDifference, $comparison->difference($mean->getPrice(), $mean->getCurrency())}{/if}
+			</div>
+			<p class="sd-muted">Aritmetický průměr dostupných cenových modelů. Každý použitý model má stejnou váhu.</p>
+		</section>
+		<section class="sd-card sd-pad">
+			<h2 class="sd-title">Konsenzus modelových rodin</h2>
+			<div class="sd-between my-3">
+				<strong class="sd-price">{if $consensus !== null}{$consensus|assetPriceFormat}{else}Bez odhadu{/if}</strong>
+				{include priceDifference, $modelConsensus->getPercentage()}
+			</div>
+			<p class="sd-muted">Medián odhadů jednotlivých rodin. Každá rodina má stejnou váhu bez ohledu na počet modelů.</p>
+		</section>
+	</div>
+	<div class="sd-pair mb-5">
+		<section class="sd-card sd-pad">
+			<div class="sd-between">
+				<h2 class="sd-title">Odhady ceny</h2>
+				<span class="sd-tag ring-1 {$confidence->getBadgeClasses()}">{$confidence->getLabel()}</span>
+			</div>
+			{if $comparison->getRows() !== []}
+				<div class="sd-estimates">
+					<div class="sd-estimate sd-muted">
+						<span>Zdroj</span><span class="text-center">Trh {$market->getPrice()|number:2, '.', ' '}</span><span>Odhad</span><span>Rozdíl</span>
+					</div>
+					{foreach $comparison->getRows() as $row}
+						{var $delta = $row['difference']}
+						<div class="sd-estimate">
+							<span>{$row['label']}</span>
+							{if $delta !== null}
+								<div n:class="sd-track, match ($row['label']) {
+									'Průměr modelů' => 'text-blue-600',
+									'Konsenzus' => 'text-violet-500',
+									default => $delta < 0 ? 'text-rose-500' : 'text-emerald-600',
+								}" n:attr="style: '--offset:' . $comparison->getOffset($delta) . '%'" aria-hidden="true"><i></i></div>
+							{else}
+								<span></span>
+							{/if}
+							<strong>{$row['value']|currency:$row['currency']}</strong>
+							<span n:class="$delta > 0 ? text-emerald-700, $delta < 0 ? text-rose-700">
+								{if $delta !== null}{$delta > 0 ? '+'}{$delta|percentage}{else}—{/if}
+							</span>
+						</div>
+					{/foreach}
+				</div>
+				<p class="sd-muted mt-4">Rozdíl vůči tržní ceně {$market|assetPriceFormat} uvádíme jen pro stejnou měnu. Odhady analytiků a AI nevstupují do průměru ani konsenzu.</p>
+			{else}
+				<p class="sd-muted mt-4">Pro tuto akcii zatím nejsou dostupné cenové odhady.</p>
+			{/if}
+		</section>
+		<section class="sd-card sd-pad flex flex-col gap-4">
+			<h2 class="sd-title">Podklady valuace</h2>
+			<dl class="sd-facts grow divide-y divide-slate-100">
+				<div><dt>Pokrytí modelů</dt><dd>{$modelConsensus->getValidModelsCount()} z {$modelConsensus->getTotalModelsCount()}</dd></div>
+				<div><dt>Modelové rodiny</dt><dd>{$modelConsensus->getValidFamiliesCount()} ze {$modelConsensus->getTotalFamiliesCount()}</dd></div>
+				{foreach [
+					'Rentabilita kapitálu' => App\Stock\Valuation\StockValuationTypeEnum::RETURN_ON_EQUITY,
+					'P/E' => App\Stock\Valuation\StockValuationTypeEnum::TRAILING_PE,
+					'P/B' => App\Stock\Valuation\StockValuationTypeEnum::PRICE_BOOK,
+					'P/S' => App\Stock\Valuation\StockValuationTypeEnum::PRICE_SALES,
+				] as $label => $type}
+					{var $value = $stockValuation->getValuationDataByType($type)?->getFloatValue()}
+					<div><dt>{$label}</dt><dd>{if $value === null}—{elseif $type === App\Stock\Valuation\StockValuationTypeEnum::RETURN_ON_EQUITY}{$value|percentage}{else}{$value|number:2, '.', ' '}{/if}</dd></div>
+				{/foreach}
+				<div><dt>Import dat</dt><dd>{$stockValuation->getImportedAt()|dateFormat}</dd></div>
+			</dl>
+			<button class="sd-button" type="button" @click="changeTab('aiAnalysis')">Otevřít AI analýzu {renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 -rotate-90']}</button>
+		</section>
+	</div>
 
-{include '../valuationDataSummary.latte', valuation: $stockValuation, consensus: $modelConsensus}
-
-<div class="overflow-x-auto bg-white shadow-sm sm:rounded-lg mb-6">
-    <table class="min-w-full divide-y divide-gray-200">
-        <thead class="bg-gray-50">
-        <tr>
-            <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Model
-            </th>
-            <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Odhad / ukazatel
-            </th>
-            <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Odchylka
-            </th>
-        </tr>
-        </thead>
-        <tbody class="bg-white divide-y divide-gray-200">
-        {foreach $stockValuationModelResponses as $model}
-            <tr class="hover:bg-gray-50">
-                <td class="px-4 py-3 text-sm font-medium text-gray-900">
-                    {$model->getLabel()}
-                    <span class="block text-xs font-normal text-gray-500">{if $model->isCalculated()}{$model->getPurpose()->getLabel()}{else}{$model->getAvailability()->getLabel()}{/if}</span>
-                </td>
-                <td class="px-4 py-3 whitespace-nowrap text-sm text-right">
-                    {if $model->isCalculated() && $model->getAssetPrice() !== null}
-                        <span class="font-semibold text-{$model->getColor()}-700">
-                                {$model->getAssetPrice()|assetPriceFormat}
-                            </span>
-                    {elseif $model->isCalculated()}
-                        {$model->getCalculatedValue()|number:2} {$model->getValueUnit()}
-                    {else}
-                        <span class="text-xs text-gray-500" title="{$model->getAvailabilityReason()}">{$model->getAvailability()->getLabel()}</span>
-                    {/if}
-                </td>
-                <td class="px-4 py-3 whitespace-nowrap text-sm text-right">
-                    {if $model->isCalculated() && $model->getCalculatedPercentage() !== null}
-                        {var $percentage = $model->getCalculatedPercentage()}
-                        <span class="inline-flex items-center gap-x-1 rounded-md px-2 py-1 text-xs font-semibold {if $percentage > 0}bg-green-50 text-green-700{elseif $percentage < 0}bg-red-50 text-red-700{else}bg-gray-50 text-gray-700{/if}">
-                                {if $percentage > 0}
-                                    +{$percentage|number:2} %
-                                {elseif $percentage < 0}
-                                    {$percentage|number:2} %
-                                {else}
-                                    0.00 %
-                                {/if}
-                            </span>
-                    {else}
-                        <span class="text-gray-400 italic">N/A</span>
-                    {/if}
-                </td>
-            </tr>
-        {/foreach}
-
-        <tr class="bg-blue-50 font-semibold">
-            <td class="px-4 py-3 text-sm text-gray-900">
-                Konsenzus modelových rodin
-                <span class="block text-xs text-gray-500 font-normal">
-                    Rodiny {$modelConsensus->getValidFamiliesCount()}/{$modelConsensus->getTotalFamiliesCount()} · {$modelConsensus->getConfidence()->getLabel()}
-                </span>
-            </td>
-            <td class="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-700">
-                {if $modelConsensus->getPrice() !== null}
-                    {$modelConsensus->getPrice()|assetPriceFormat}
-                {else}
-                    <span class="text-gray-400 italic">N/A</span>
-                {/if}
-            </td>
-            <td class="px-4 py-3 whitespace-nowrap text-sm text-right">
-                {if $modelConsensus->getPercentage() !== null}
-                    {var $consensusPercentage = $modelConsensus->getPercentage()}
-                    <span class="inline-flex items-center gap-x-1 rounded-md px-2 py-1 text-xs font-semibold {if $consensusPercentage > 0}bg-green-50 text-green-700{elseif $consensusPercentage < 0}bg-red-50 text-red-700{else}bg-gray-50 text-gray-700{/if}">
-                            {if $consensusPercentage > 0}
-                                +{$consensusPercentage|number:2} %
-                            {elseif $consensusPercentage < 0}
-                                {$consensusPercentage|number:2} %
-                            {else}
-                                0.00 %
-                            {/if}
-                        </span>
-                {else}
-                    <span class="text-gray-400 italic">N/A</span>
-                {/if}
-            </td>
-        </tr>
-
-        {if $aiResult && $aiResult->getFairPrice() !== null}
-             <tr class="bg-indigo-50 font-semibold">
-                <td class="px-4 py-3 text-sm text-gray-900">
-                    AI Odhad ceny
-                    <span class="block text-xs text-gray-500 font-normal">{$aiResult->getCreatedAt()|date:'d.m.Y'}</span>
-                </td>
-                <td class="px-4 py-3 whitespace-nowrap text-sm text-right text-indigo-700">
-                    {$aiResult->getFairPrice()|currency:$aiResult->getFairPriceCurrency()}
-                </td>
-                <td class="px-4 py-3 whitespace-nowrap text-sm text-right">
-                    {if $aiResult->getFairPriceCurrency() === $stockAsset->getCurrency()}
-                        {var $currentPrice = $stockAsset->getAssetCurrentPrice()->getPrice()}
-                        {var $aiPercentage = (($aiResult->getFairPrice() - $currentPrice) / $currentPrice) * 100}
-                         <span class="inline-flex items-center gap-x-1 rounded-md px-2 py-1 text-xs font-semibold {if $aiPercentage > 0}bg-green-50 text-green-700{elseif $aiPercentage < 0}bg-red-50 text-red-700{else}bg-gray-50 text-gray-700{/if}">
-                                {if $aiPercentage > 0}
-                                    +{$aiPercentage|number:2} %
-                                {elseif $aiPercentage < 0}
-                                    {$aiPercentage|number:2} %
-                                {else}
-                                    0.00 %
-                                {/if}
-                            </span>
-                    {else}
-                        <span class="text-xs text-gray-500">Jiná měna</span>
-                    {/if}
-                </td>
-            </tr>
-        {/if}
-
-        {if count($stockValuationAnalyticsPrices) > 0}
-            {foreach $stockValuationAnalyticsPrices as $analyticsPrice}
-                {if $analyticsPrice->getValuationType() === App\Stock\Valuation\StockValuationTypeEnum::ANALYST_PRICE_TARGET_AVERAGE}
-                    <tr class="bg-purple-50 font-semibold">
-                        <td class="px-4 py-3 text-sm text-gray-900">
-                            Cena analytiků (průměr)
-                        </td>
-                        <td class="px-4 py-3 whitespace-nowrap text-sm text-right text-purple-700">
-                            {$analyticsPrice->getFloatValue()|compactCurrency:$analyticsPrice->getCurrency()}
-                        </td>
-                        <td class="px-4 py-3 whitespace-nowrap text-sm text-right">
-                            {var $currentPrice = $stockAsset->getAssetCurrentPrice()->getPrice()}
-                            {var $analystPercentage = (($analyticsPrice->getFloatValue() - $currentPrice) / $currentPrice) * 100}
-                            <span class="inline-flex items-center gap-x-1 rounded-md px-2 py-1 text-xs font-semibold {if $analystPercentage > 0}bg-green-50 text-green-700{elseif $analystPercentage < 0}bg-red-50 text-red-700{else}bg-gray-50 text-gray-700{/if}">
-                                    {if $analystPercentage > 0}
-                                        +{$analystPercentage|number:2} %
-                                    {elseif $analystPercentage < 0}
-                                        {$analystPercentage|number:2} %
-                                    {else}
-                                        0.00 %
-                                    {/if}
-                                </span>
-                        </td>
-                    </tr>
-                {/if}
-            {/foreach}
-        {/if}
-        </tbody>
-    </table>
-</div>
-
-<div class="mb-6 overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-gray-900/5">
-    <div class="border-b border-gray-200 px-4 py-3">
-        <h3 class="text-sm font-semibold text-gray-900">Diagnostika modelového konsenzu</h3>
-        <p class="mt-1 text-xs text-gray-500">Použité rodiny mají stejnou váhu. Shoda není zárukou správnosti; pásmo Q1–Q3 vyjadřuje rozptyl odhadů.</p>
-    </div>
-    <dl class="grid grid-cols-2 divide-x divide-y divide-gray-200 lg:grid-cols-4 lg:divide-y-0">
-        <div class="px-4 py-3">
-            <dt class="text-xs text-gray-500">Medián použitých modelů</dt>
-            <dd class="mt-1 text-sm font-semibold text-gray-900">
-                {if $modelConsensus->getRawMedianPrice() !== null}
-                    {$modelConsensus->getRawMedianPrice()|assetPriceFormat}
-                {else}
-                    N/A
-                {/if}
-            </dd>
-        </div>
-        <div class="px-4 py-3">
-            <dt class="text-xs text-gray-500">Aritmetický průměr</dt>
-            <dd class="mt-1 text-sm font-semibold text-gray-900">
-                {if $modelConsensus->getArithmeticMeanPrice() !== null}
-                    {$modelConsensus->getArithmeticMeanPrice()|assetPriceFormat}
-                {else}
-                    N/A
-                {/if}
-            </dd>
-        </div>
-        <div class="px-4 py-3">
-            <dt class="text-xs text-gray-500">Pásmo rodin Q1–Q3</dt>
-            <dd class="mt-1 text-sm font-semibold text-gray-900">
-                {if $modelConsensus->getLowerQuartilePrice() !== null && $modelConsensus->getUpperQuartilePrice() !== null}
-                    {$modelConsensus->getLowerQuartilePrice()|assetPriceFormat} – {$modelConsensus->getUpperQuartilePrice()|assetPriceFormat}
-                {else}
-                    N/A
-                {/if}
-            </dd>
-        </div>
-        <div class="px-4 py-3">
-            <dt class="text-xs text-gray-500">Rozptyl odhadů</dt>
-            <dd class="mt-1 text-sm font-semibold text-gray-900">
-                {if $modelConsensus->getNormalizedIqrPercentage() !== null}
-                    IQR {$modelConsensus->getNormalizedIqrPercentage()|number:1} %
-                {else}
-                    N/A
-                {/if}
-            </dd>
-            {if $modelConsensus->getNormalizedMadPercentage() !== null}
-                <div class="mt-0.5 text-xs text-gray-500">MAD {$modelConsensus->getNormalizedMadPercentage()|number:1} % · extrémy {$modelConsensus->getOutlierCount()}</div>
-            {/if}
-        </div>
-    </dl>
-</div>
-
-{if $aiResult}
-    <div x-data="{ aiAnalysisOpen: false }" class="mt-8 bg-white shadow-sm rounded-lg overflow-hidden border border-gray-200">
-        <div class="px-5 py-4 border-b border-gray-200 bg-indigo-50 flex justify-between items-center">
-            <div>
-                <h3 class="text-base font-semibold leading-6 text-indigo-900">AI Analýza - Shrnutí</h3>
-                <p class="mt-1 text-sm text-indigo-700">
-                    Poslední aktualizace: {$aiResult->getCreatedAt()|date:'d.m.Y H:i'}
-                    {if $aiResult->getActionSuggestion()}
-                        · Doporučení: <span class="font-bold">{$aiResult->getActionSuggestion()->value}</span>
-                    {/if}
-                </p>
-            </div>
-            <button
-                    @click="aiAnalysisOpen = !aiAnalysisOpen"
-                    type="button"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md text-indigo-700 bg-white hover:bg-indigo-50 transition-colors ring-1 ring-inset ring-indigo-200"
-            >
-                <span x-text="aiAnalysisOpen ? 'Skrýt' : 'Zobrazit'"></span>
-                <svg
-                        :class="aiAnalysisOpen ? 'rotate-180' : ''"
-                        class="ml-1.5 h-4 w-4 transition-transform duration-200"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                >
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                </svg>
-            </button>
-        </div>
-        <div
-                x-show="aiAnalysisOpen"
-                x-cloak
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 -translate-y-1"
-                x-transition:enter-end="opacity-100 translate-y-0"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 translate-y-0"
-                x-transition:leave-end="opacity-0 -translate-y-1"
-                class="p-5"
-        >
-            <div class="prose prose-sm max-w-none text-gray-500">
-                {if $aiResult->getConclusion()}
-                    <h4 class="text-gray-900 font-medium text-base mb-2">Závěr</h4>
-                    <p class="mb-4">{$aiResult->getConclusion()}</p>
-                {/if}
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
-                    {if $aiResult->getValuationAssessment() !== null}
-                         <div class="bg-gray-50 p-4 rounded-lg border border-gray-100">
-                            <h4 class="text-gray-900 font-medium text-sm uppercase tracking-wide mb-2">Valuace</h4>
-                            <p class="text-sm">{$aiResult->getValuationAssessment()}</p>
-                         </div>
-                    {/if}
-                    {if $aiResult->getRisks() !== null}
-                         <div class="bg-gray-50 p-4 rounded-lg border border-gray-100">
-                            <h4 class="text-gray-900 font-medium text-sm uppercase tracking-wide mb-2">Rizika</h4>
-                            <p class="text-sm">{$aiResult->getRisks()}</p>
-                         </div>
-                    {/if}
-                    {if $aiResult->getAiOpinion() !== null}
-                        <div class="bg-gray-50 p-4 rounded-lg border border-gray-100">
-                            <h4 class="text-gray-900 font-medium text-sm uppercase tracking-wide mb-2">Názor AI</h4>
-                            <p class="text-sm">{$aiResult->getAiOpinion()}</p>
-                        </div>
-                    {/if}
-                </div>
-                 <div class="mt-6 flex justify-end">
-                     <a href="{plink StockAiAnalysis:detail, id => $aiResult->getStockAiAnalysisRun()->getId()->toString()}" class="inline-flex items-center text-indigo-600 hover:text-indigo-900 font-medium text-sm">
-                        Zobrazit kompletní analýzu
-                        <svg class="ml-1 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                        </svg>
-                     </a>
-                 </div>
-            </div>
-        </div>
-    </div>
-{/if}
-
-{if $stockIndustryComparison !== null && $stockIndustryComparison->hasIndustryData()}
-    <div x-data="{ comparisonOpen: false }" class="mt-8 bg-white shadow-sm rounded-lg overflow-hidden border border-gray-200">
-        <div class="px-5 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
-            <div>
-                <h3 class="text-base font-semibold leading-6 text-gray-900">Srovnání s odvětvím</h3>
-                <p class="mt-1 text-sm text-gray-600">
-                    {if $stockIndustryComparison->getStockAsset()->getIndustry() !== null}
-                        Odvětví: {$stockIndustryComparison->getStockAsset()->getIndustry()->getName()}
-                        {if $stockIndustryComparison->getOverallScore() !== null}
-                            {var $score = $stockIndustryComparison->getOverallScore()}
-                            · <span class="font-semibold {if $score >= 70}text-green-700{elseif $score >= 40}text-orange-700{else}text-red-700{/if}">
-                                Skóre: {$score|number:0}%
-                            </span>
-                        {/if}
-                    {/if}
-                </p>
-            </div>
-            <button
-                    @click="comparisonOpen = !comparisonOpen"
-                    type="button"
-                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-100 transition-colors ring-1 ring-inset ring-gray-300"
-            >
-                <span x-text="comparisonOpen ? 'Skrýt' : 'Zobrazit'"></span>
-                <svg
-                        :class="comparisonOpen ? 'rotate-180' : ''"
-                        class="ml-1.5 h-4 w-4 transition-transform duration-200"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                >
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                </svg>
-            </button>
-        </div>
-
-        <div
-                x-show="comparisonOpen"
-                x-cloak
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 -translate-y-1"
-                x-transition:enter-end="opacity-100 translate-y-0"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 translate-y-0"
-                x-transition:leave-end="opacity-0 -translate-y-1"
-                class="p-5"
-        >
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {foreach $stockIndustryComparison->getMetrics() as $metric}
-                    <div class="relative overflow-hidden rounded-lg bg-white px-4 py-5 shadow-sm border {$metric->getBorderColorClass()}">
-                        <dt>
-                            <div class="absolute rounded-md p-3 {$metric->getIconBackgroundColor()}">
-                                <svg class="h-6 w-6 {$metric->getIconColor()}" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                                    {if !$metric->hasIndustryData()}
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" />
-                                    {else}
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                                    {/if}
-                                </svg>
-                            </div>
-                            <p class="ml-16 truncate text-sm font-medium text-gray-500">
-                                {$metric->getMetric()->format()}
-                            </p>
-                        </dt>
-                        <dd class="ml-16 flex items-baseline">
-                            <p class="text-2xl font-semibold text-gray-900">
-                                {$metric->getStockValue()|number:2}
-                            </p>
-                            {if $metric->hasIndustryData() && $metric->getDeviationPercentage() !== null}
-                                {var $deviation = $metric->getDeviationPercentage()}
-                                <p class="ml-2 flex items-baseline text-sm font-semibold {$metric->getDeviationTextColor()}">
-                                    {if $deviation > 0}+{/if}{$deviation|number:1}%
-                                    <svg class="h-5 w-5 flex-shrink-0 self-center {$metric->getDeviationTextColor()}" viewBox="0 0 20 20" fill="currentColor">
-                                        {if $deviation > 0}
-                                            <path fill-rule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clip-rule="evenodd" />
-                                        {else}
-                                            <path fill-rule="evenodd" d="M14.707 10.293a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 111.414-1.414L9 12.586V5a1 1 0 012 0v7.586l2.293-2.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                                        {/if}
-                                    </svg>
-                                </p>
-                            {/if}
-                        </dd>
-                        {if $metric->hasIndustryData()}
-                            <div class="mt-3 pt-3 border-t border-gray-100">
-                                <div class="flex items-center justify-between text-xs">
-                                    <span class="text-gray-500">Průměr odvětví:</span>
-                                    <span class="font-medium text-gray-700">{$metric->getIndustryAverage()|number:2}</span>
-                                </div>
-                                <div class="mt-2">
-                                    <span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset {$metric->getBadgeClasses()}">
-                                        {$metric->getState()->getLabel()}
-                                    </span>
-                                </div>
-                            </div>
-                        {else}
-                            <div class="mt-3 pt-3 border-t border-gray-100">
-                                <span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium {$metric->getBadgeClasses()} ring-1 ring-inset">
-                                    Není k dispozici
-                                </span>
-                            </div>
-                        {/if}
-                    </div>
-                {/foreach}
-            </div>
-        </div>
-    </div>
-{/if}
-
-{* Valuační modely - detail *}
-<div x-data="{ modelsOpen: false }" class="mt-8 bg-white shadow-sm rounded-lg overflow-hidden border border-gray-200">
-    <div class="px-5 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
-        <div>
-            <h3 class="text-base font-semibold leading-6 text-gray-900">Detail valuačních modelů</h3>
-            <p class="mt-1 text-sm text-gray-600">Co model říká, proč se nepoužije a jak závisí na předpokladech</p>
-        </div>
-        <button
-                @click="modelsOpen = !modelsOpen"
-                type="button"
-                class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-100 transition-colors ring-1 ring-inset ring-gray-300"
-        >
-            <span x-text="modelsOpen ? 'Skrýt' : 'Zobrazit'"></span>
-            <svg
-                    :class="modelsOpen ? 'rotate-180' : ''"
-                    class="ml-1.5 h-4 w-4 transition-transform duration-200"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-            >
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-            </svg>
-        </button>
-    </div>
-
-    <div
-            x-show="modelsOpen"
-            x-cloak
-            x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0 -translate-y-1"
-            x-transition:enter-end="opacity-100 translate-y-0"
-            x-transition:leave="transition ease-in duration-150"
-            x-transition:leave-start="opacity-100 translate-y-0"
-            x-transition:leave-end="opacity-0 -translate-y-1"
-            class="p-5"
-    >
-        {include '../modelCards.latte', modelResponses: $stockValuationModelResponses}
-    </div>
-</div>
-
-{* Ostatní valuační data *}
-<div class="mt-8">
-    {foreach App\Stock\Valuation\StockValuationTypeGroupEnum::cases() as $typeGroup}
-        {var $typesInGroup = []}
-        {foreach $stockValuation->getCurrentStockValuationData() as $data}
-            {if $data->getTypeGroup() === $typeGroup}
-                {var $typesInGroup[] = $data}
-            {/if}
-        {/foreach}
-
-        {if count($typesInGroup) > 0}
-            <div class="overflow-hidden bg-white shadow-sm sm:rounded-lg mb-6">
-                <div class="px-4 py-5 sm:px-6 border-b border-gray-100">
-                    <h3 class="text-base font-semibold text-gray-900">{$typeGroup->format()}</h3>
-                </div>
-                <div class="border-t border-gray-100">
-                    <dl class="divide-y divide-gray-100">
-                        {foreach $typesInGroup as $valuationData}
-                            {varType App\Stock\Valuation\Data\StockValuationData $valuationData}
-                            <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                                <dt class="text-sm font-medium text-gray-600">
-                                    {$valuationData->getValuationType()->format()}
-                                </dt>
-                                <dd class="mt-1 text-sm text-gray-900 sm:col-span-2 sm:mt-0">
-                                    {if $valuationData->getFloatValue() !== null}
-                                        {if $valuationData->getTypeValueType() === App\Stock\Valuation\StockValuationTypeValueTypeEnum::FLOAT}
-                                            {if $valuationData->getValuationType()->isCurrencyValue()}
-                                                <div class="flex items-center justify-between">
-                                                    <span class="font-medium">
-                                                        {$valuationData->getFloatValue()|compactCurrency:$valuationData->getCurrency()}
-                                                    </span>
-                                                    <span class="text-xs text-gray-500">
-                                                        {$valuationData->getFloatValue()|currencyConvert:$valuationData->getCurrency(),App\Currency\CurrencyEnum::CZK|compactCurrency:App\Currency\CurrencyEnum::CZK}
-                                                    </span>
-                                                </div>
-                                            {else}
-                                                <span class="font-medium">
-                                                    {$valuationData->getFloatValue()|number:2}
-                                                </span>
-                                            {/if}
-                                        {elseif $valuationData->getTypeValueType() === App\Stock\Valuation\StockValuationTypeValueTypeEnum::PERCENTAGE}
-                                            <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium {if $valuationData->getFloatValue() > 0}bg-green-50 text-green-700{elseif $valuationData->getFloatValue() < 0}bg-red-50 text-red-700{else}bg-gray-50 text-gray-700{/if}">
-                                                {$valuationData->getFloatValue()|number:2}%
-                                            </span>
-                                        {else}
-                                            <span class="font-medium">
-                                                {$valuationData->getFloatValue()|number:2}
-                                            </span>
-                                        {/if}
-                                    {elseif $valuationData->getStringValue()}
-                                        <span class="font-medium">{$valuationData->getStringValue()}</span>
-                                    {else}
-                                        <span class="text-gray-400 italic">N/A</span>
-                                    {/if}
-                                </dd>
-                            </div>
-                        {/foreach}
-                    </dl>
-                </div>
-            </div>
-        {/if}
-    {/foreach}
+	<div class="sd-card divide-y divide-slate-200">
+		<details class="sd-pad">
+			<summary class="font-semibold">Jak vychází konsenzus</summary>
+			<p class="sd-muted mt-3">V každé rodině se použije medián dostupných odhadů. Medián těchto výsledků určuje konsenzus.</p>
+			<div class="sd-twin mt-4">
+				<dl class="sd-facts divide-y divide-slate-100">
+					{foreach $modelConsensus->getFamilyEstimates() as $family}
+						<div>
+							<dt>{$family->getFamily()->getLabel()} ({$family->getValidModelsCount()} z {$family->getTotalModelsCount()})</dt>
+							<dd>{if $family->getPrice() !== null}{$family->getPrice()|assetPriceFormat}{else}—{/if}</dd>
+						</div>
+					{else}
+						<div><dt>Dostupné modelové rodiny</dt><dd>0</dd></div>
+					{/foreach}
+				</dl>
+				<dl class="sd-facts divide-y divide-slate-100">
+					<div><dt>Medián všech modelů</dt><dd>{if $modelConsensus->getRawMedianPrice() !== null}{$modelConsensus->getRawMedianPrice()|assetPriceFormat}{else}—{/if}</dd></div>
+					<div>
+						<dt>Prostředních 50 % odhadů</dt>
+						<dd>
+							{if $modelConsensus->getLowerQuartilePrice() !== null && $modelConsensus->getUpperQuartilePrice() !== null}
+								{$modelConsensus->getLowerQuartilePrice()|assetPriceFormat} – {$modelConsensus->getUpperQuartilePrice()|assetPriceFormat}
+							{else}—{/if}
+						</dd>
+					</div>
+					<div n:if="$modelConsensus->getNormalizedIqrPercentage() !== null"><dt>Mezikvartilové rozpětí (IQR)</dt><dd>{$modelConsensus->getNormalizedIqrPercentage()|percentage}</dd></div>
+					<div n:if="$modelConsensus->getNormalizedMadPercentage() !== null"><dt>Medián absolutních odchylek (MAD)</dt><dd>{$modelConsensus->getNormalizedMadPercentage()|percentage}</dd></div>
+					<div><dt>Odlehlé odhady</dt><dd>{$modelConsensus->getOutlierCount()}</dd></div>
+				</dl>
+			</div>
+		</details>
+		<details class="sd-pad">
+			<summary class="font-semibold">Všechny modely a předpoklady výpočtů</summary>
+			{include '../modelCards.latte', modelResponses: $stockValuationModelResponses}
+		</details>
+		<details class="sd-pad" n:if="$stockIndustryComparison->hasIndustryData()">
+			<summary class="font-semibold">
+				Srovnání s odvětvím
+				<span class="sd-muted" n:if="$stockAsset->getIndustry() !== null"> · {$stockAsset->getIndustry()->getName()}</span>
+				<span class="sd-muted" n:if="$stockIndustryComparison->getOverallScore() !== null"> · skóre {$stockIndustryComparison->getOverallScore()|number:0} %</span>
+			</summary>
+			<div class="mt-4 grid gap-3 @xl:grid-cols-2 @4xl:grid-cols-3">
+				{foreach $stockIndustryComparison->getMetrics() as $metric}
+					<div class="rounded-xl border border-slate-200 p-4">
+						<h3 class="font-semibold">{$metric->getMetric()->format()}</h3>
+						<div class="sd-between my-2">
+							<strong class="sd-value">{$metric->getStockValue()|number:2}</strong>
+							{var $deviation = $metric->getDeviationPercentage()}
+							<span n:if="$deviation !== null" class="font-semibold {$metric->getDeviationTextColor()}">{$deviation > 0 ? '+'}{$deviation|percentage}</span>
+						</div>
+						{if $metric->hasIndustryData()}
+							<p class="sd-muted">Průměr odvětví {$metric->getIndustryAverage()|number:2}</p>
+							<span class="sd-tag mt-2 ring-1 {$metric->getBadgeClasses()}">{$metric->getState()->getLabel()}</span>
+						{else}
+							<p class="sd-muted">Průměr odvětví není k dispozici.</p>
+						{/if}
+					</div>
+				{/foreach}
+			</div>
+		</details>
+		<details class="sd-pad" n:if="$aiResult !== null">
+			<summary class="font-semibold">Shrnutí AI <span class="sd-muted"> · {$aiResult->getCreatedAt()|datetimeFormat}</span></summary>
+			{foreach [
+				'Zdůvodnění' => $aiResult->getReasoning(),
+				'Závěr' => $aiResult->getConclusion(),
+				'Valuace' => $aiResult->getValuationAssessment(),
+				'Rizika' => $aiResult->getRisks(),
+				'Názor AI' => $aiResult->getAiOpinion(),
+			] as $label => $text}
+				<div n:if="$text" class="mt-4">
+					<h3 class="font-semibold">{$label}</h3>
+					<p class="mt-1 leading-relaxed wrap-anywhere whitespace-pre-line text-slate-600">{$text}</p>
+				</div>
+			{/foreach}
+			<a href="{plink :Admin:StockAiAnalysis:detail, $aiResult->getStockAiAnalysisRun()->getId()->toString()}" class="sd-link mt-4">Zobrazit celou analýzu →</a>
+		</details>
+		<details class="sd-pad">
+			<summary class="font-semibold">Finanční ukazatele a změny vstupních dat</summary>
+			<div class="mt-4">
+				{include '../valuationDataSummary.latte', valuation: $stockValuation, consensus: $modelConsensus}
+			</div>
+			<div class="sd-twin items-start">
+				{foreach App\Stock\Valuation\StockValuationTypeGroupEnum::cases() as $group}
+					{continueIf !isset($dataByGroup[$group->value])}
+					<section>
+						<h3 class="mb-1 font-semibold">{$group->format()}</h3>
+						<dl class="sd-facts divide-y divide-slate-100">
+							{foreach $dataByGroup[$group->value] as $data}
+								{var $value = $data->getFloatValue()}
+								<div>
+									<dt>{$data->getValuationType()->format()}</dt>
+									<dd>
+										{if $value === null}
+											{$data->getStringValue() ?? '—'}
+										{elseif $data->getTypeValueType() === App\Stock\Valuation\StockValuationTypeValueTypeEnum::PERCENTAGE}
+											{$value|percentage}
+										{elseif $data->getValuationType()->isCurrencyValue()}
+											{$value|compactCurrency:$data->getCurrency()}
+											<small class="sd-muted block" n:if="$data->getCurrency() !== App\Currency\CurrencyEnum::CZK">
+												{$value|currencyConvert:$data->getCurrency(), App\Currency\CurrencyEnum::CZK|compactCurrency:App\Currency\CurrencyEnum::CZK}
+											</small>
+										{else}
+											{$value|number:2}
+										{/if}
+									</dd>
+								</div>
+							{/foreach}
+						</dl>
+					</section>
+				{/foreach}
+			</div>
+		</details>
+	</div>
 </div>

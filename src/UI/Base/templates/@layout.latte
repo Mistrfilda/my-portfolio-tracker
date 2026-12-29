@@ -319,7 +319,7 @@
                 </div>
             </div>
             <main class="flex-1 pb-8">
-                <!-- Page header -->
+                {block pageHeader}
                 <div class="bg-white shadow-sm">
                     <div class="px-4 sm:px-6 lg:max-w-6xl 2xl:max-w-7xl lg:mx-auto lg:px-2">
                         <div class="py-6 md:flex md:items-center md:justify-between lg:border-t lg:border-gray-200">
@@ -346,6 +346,7 @@
                     </div>
                 </div>
 
+                {/block}
                 <div class="px-4 sm:px-6 lg:max-w-6xl 2xl:max-w-7xl lg:mx-auto lg:px-2 mt-8">
                     {ifset #content}
                         {include #content}

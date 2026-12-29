@@ -1,170 +1,176 @@
 {templateType App\Stock\Dividend\UI\Detail\StockDividendDetailControlTemplate}
+{var $currency = $position->getStockAsset()->getCurrency()}
+{var $hasCzk = $currency !== App\Currency\CurrencyEnum::CZK}
 
-<div class="bg-white shadow-sm rounded-lg border border-gray-200 overflow-hidden mb-6">
-    <div class="px-5 py-4 bg-gray-50 border-b border-gray-200">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-                <h3 class="text-lg font-semibold text-gray-900">Dividend safety score</h3>
-                <p class="mt-1 text-sm text-gray-500">Jednoduché skóre udržitelnosti dividendy podle payout ratio, cashflow, zadlužení, růstu EPS a historie dividend.</p>
-            </div>
-            <span class="inline-flex items-center rounded-md px-3 py-1.5 text-sm font-semibold ring-1 ring-inset {$dividendSafetyScore->getStatus()->getBadgeClass()}">
-                {$dividendSafetyScore->getStatus()->getLabel()} · {$dividendSafetyScore->getScore()}/100
-            </span>
-        </div>
-    </div>
-    <div class="p-5">
-        <dl class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {foreach $dividendSafetyScore->getReasons() as $label => $reason}
-                <div class="rounded-lg border border-gray-200 px-4 py-3">
-                    <dt class="text-xs font-medium text-gray-500 uppercase tracking-wider">{$label}</dt>
-                    <dd class="mt-1 text-sm text-gray-900">{$reason}</dd>
-                </div>
-            {/foreach}
-        </dl>
-    </div>
-</div>
+{define yieldRate, App\Asset\Price\SummaryPrice $payment, float $base}
+	{if $base > 0}
+		{$payment->getPrice()|ruleOfThree:$base|percentage}
+	{else}
+		—
+	{/if}
+{/define}
+{define dividendAmount, App\Asset\Price\SummaryPrice $original, App\Asset\Price\SummaryPrice $czk}
+	<span x-show="!inCzk">{$original->getPrice()|number:2, '.', ' '}</span>
+	<span x-show="inCzk">{$czk->getPrice()|number:2, '.', ' '}</span>
+{/define}
+<section x-show="currentTab === 'overview'" class="sd-card sd-pad flex flex-col gap-4">
+	<div class="sd-between">
+		<h2 class="sd-title">
+			<span class="sd-icon sd-positive">{renderSvg App\UI\Icon\SvgIcon::BANKNOTES->value, ['class' => 'size-5']}</span>
+			Dividendy
+		</h2>
+		<div n:if="$maximum > 0" class="sd-bars h-9" aria-hidden="true">
+			<i n:foreach="$annual as $year => $amount" title="{$year} · {$amount|currency:$currency}" n:attr="style: 'height:' . ($amount|ruleOfThree:$maximum) . '%'"></i>
+		</div>
+	</div>
+	<div class="sd-positive rounded-xl px-4 py-3">
+		<div class="text-xs font-medium">Čistý příjem celkem</div>
+		<strong class="sd-value my-1">{$total->getDividendRecordSummaryPrice()|summaryPriceFormat}</strong>
+		<small>Před zdaněním {$total->getDividendRecordSummaryPriceWithTax()|summaryPriceFormat}</small>
+	</div>
+	<table class="sd-rates">
+		<caption class="sr-only">Dividendový výnos při aktuální ceně</caption>
+		<thead><tr><th scope="col">Výnos</th><th scope="col">Hrubý</th><th scope="col">Čistý</th></tr></thead>
+		<tbody>
+			{foreach $periods as $label => $dto}
+				<tr>
+					<th scope="row">{$label}</th>
+					<td>{include yieldRate, $dto->getDividendsSummaryPriceWithTax(), $currentPrice}</td>
+					<td class="text-emerald-700">{include yieldRate, $dto->getDividendsSummaryPrice(), $currentPrice}</td>
+				</tr>
+			{/foreach}
+		</tbody>
+	</table>
+	<button class="sd-button mt-auto" type="button" @click="changeTab('dividends')">
+		Detail dividend {renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 -rotate-90']}
+	</button>
+</section>
 
-{foreach $dividendDetailDTOs as $dividendDetailDTO}
-    <div class="bg-white shadow-sm rounded-lg border border-gray-200 overflow-hidden mb-6">
-        <div class="px-5 py-4 bg-gray-50 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">
-                {$dividendDetailDTO['label']}
-            </h3>
-        </div>
+<div class="sd-stack" x-show="currentTab === 'dividends'">
+	<section class="sd-card" x-data="{ inCzk: false }">
+		<div class="sd-between sd-head">
+			<div>
+				<h2 class="sd-title">Dividendy podle období</h2>
+				<p class="sd-muted mt-1">Výnos při aktuální ceně {$currentPrice|currency:$currency}</p>
+			</div>
+			<div class="sd-switch" role="group" aria-label="Měna dividend" n:if="$hasCzk">
+				<button type="button" :aria-pressed="!inCzk" @click="inCzk = false">{$currency->format()}</button>
+				<button type="button" :aria-pressed="inCzk" @click="inCzk = true">CZK</button>
+			</div>
+		</div>
+		{define unit}<span x-show="!inCzk">{$currency->format()}</span><span x-show="inCzk">CZK</span>{/define}
+		<table class="sd-period-table">
+			<caption class="sr-only">Dividendy na akcii a přijaté částky</caption>
+			<thead>
+				<tr class="sd-wide">
+					<th scope="col" rowspan="2">Období</th>
+					<th scope="colgroup" colspan="2">Dividendový výnos</th>
+					<th scope="colgroup" colspan="2">Na akcii · {include unit}</th>
+					<th scope="colgroup" colspan="2">Můj příjem · {include unit}</th>
+				</tr>
+				<tr class="sd-wide">
+					<th scope="col">Hrubý</th><th scope="col">Čistý</th>
+					<th scope="col">Hrubá</th><th scope="col">Čistá</th>
+					<th scope="col">Hrubý</th><th scope="col">Čistý</th>
+				</tr>
+				<tr class="sd-narrow"><th>Výnos</th><th>Hrubý</th><th>Čistý</th></tr>
+			</thead>
+			<tbody>
+				{foreach $periods + ['Obdrženo celkem' => $total] as $label => $dto}
+					{var $count = $iterator->last ? $dto->getDividendRecordSummaryPriceWithTax()->getCounter() : $dto->getDividendsSummaryPriceWithTax()->getCounter()}
+					<tr>
+						<th scope="row">{$label}<small>{$count} {if $count === 1}výplata{elseif $count >= 2 && $count <= 4}výplaty{else}výplat{/if}</small></th>
+						<td>{if $iterator->last}—{else}{include yieldRate, $dto->getDividendsSummaryPriceWithTax(), $currentPrice}{/if}</td>
+						<td class="text-emerald-700">{if $iterator->last}—{else}{include yieldRate, $dto->getDividendsSummaryPrice(), $currentPrice}{/if}</td>
+						<th class="sd-narrow">Na akcii · {include unit}</th>
+						<td>{include dividendAmount, $dto->getDividendsSummaryPriceWithTax(), $dto->getDividendsSummaryPriceWithTaxInCzk()}</td>
+						<td>{include dividendAmount, $dto->getDividendsSummaryPrice(), $dto->getDividendsSummaryPriceInCzk()}</td>
+						<th class="sd-narrow">Příjem · {include unit}</th>
+						<td>{include dividendAmount, $dto->getDividendRecordSummaryPriceWithTax(), $dto->getDividendRecordSummaryPriceWithTaxInCzk()}</td>
+						<td class="text-emerald-700">{include dividendAmount, $dto->getDividendRecordSummaryPrice(), $dto->getDividendRecordSummaryPriceInCzk()}</td>
+					</tr>
+				{/foreach}
+			</tbody>
+		</table>
+		<p class="sd-note">
+			{renderSvg App\UI\Icon\SvgIcon::INFORMATION_CIRCLE->value, ['class' => 'size-4 shrink-0']}
+			<span>Období podle ex-date se překrývají. Celkový příjem vychází z evidovaných výplat.
+				<span x-show="inCzk">Částky v korunách používají kurz k ex-date každé dividendy.</span>
+			</span>
+		</p>
+	</section>
 
-        <div class="p-5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg border border-blue-200 p-4">
-                    <div class="text-xs font-medium text-blue-600 uppercase tracking-wider mb-2">Dividenda včetně daně</div>
-                    <div class="text-2xl font-bold text-blue-900 mb-2">
-                        {$dividendDetailDTO['detailDTO']->getDividendsSummaryPriceWithTax()|summaryPriceFormat}
-                    </div>
-                    <div class="text-sm text-blue-700 mb-1">
-                        {$dividendDetailDTO['detailDTO']->getDividendsSummaryPriceWithTaxInCzk()|summaryPriceFormat}
-                    </div>
-                    {if $dividendDetailDTO['showPercentage']}
-                        <div class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-blue-200 text-blue-800">
-                            Výnos: {$dividendDetailDTO['detailDTO']->getDividendsSummaryPriceWithTax()->getPrice()|ruleOfThree:$currentPrice|percentage}
-                        </div>
-                    {/if}
-                </div>
+	<section n:if="$position->getPiecesCount() > 0" class="sd-card sd-ledger" x-data="{ afterTax: false }">
+		<div class="sd-between sd-head">
+			<h2 class="sd-title">Výnos z nákupní ceny</h2>
+			<div class="sd-switch" role="group" aria-label="Výnos z nákupní ceny">
+				<button type="button" :aria-pressed="!afterTax" @click="afterTax = false">Hrubý</button>
+				<button type="button" :aria-pressed="afterTax" @click="afterTax = true">Čistý</button>
+			</div>
+		</div>
+		<div class="overflow-x-auto">
+			<table class="sd-table">
+				<thead>
+					<tr>
+						<th scope="col">Nákup</th>
+						<th scope="col" class="sd-wide">Ks</th>
+						<th scope="col" class="sd-wide">Cena / ks</th>
+						<th scope="col" n:foreach="$periodHeaders as $header">{$header}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{foreach $position->getPositions() as $row}
+						{var $order = $row->getStockPosition()}
+						{var $price = $order->getPricePerPiece()}
+						<tr>
+							<th scope="row"><i class="sd-dot"></i>{$order->getOrderDate()|dateFormat}<small class="sd-narrow">{$order->getOrderPiecesCount()} ks × {$price|assetPriceFormat}</small></th>
+							<td class="sd-wide">{$order->getOrderPiecesCount()}</td>
+							<td class="sd-wide">{$price|assetPriceFormat}</td>
+							{foreach $periods as $dto}
+								<td n:class="$iterator->first ? 'font-semibold text-blue-700'">
+									<span x-show="!afterTax">{include yieldRate, $dto->getDividendsSummaryPriceWithTax(), $price->getPrice()}</span>
+									<span x-show="afterTax">{include yieldRate, $dto->getDividendsSummaryPrice(), $price->getPrice()}</span>
+								</td>
+							{/foreach}
+						</tr>
+					{/foreach}
+				</tbody>
+			</table>
+		</div>
+		<p class="sd-note">
+			{renderSvg App\UI\Icon\SvgIcon::INFORMATION_CIRCLE->value, ['class' => 'size-4 shrink-0']}
+			Výnos porovnává dividendu na akcii s nákupní cenou. Skutečný příjem závisí na počtu akcií držených k ex-date.
+		</p>
+	</section>
 
-                <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg border border-green-200 p-4">
-                    <div class="text-xs font-medium text-green-600 uppercase tracking-wider mb-2">Čistá dividenda</div>
-                    <div class="text-2xl font-bold text-green-900 mb-2">
-                        {$dividendDetailDTO['detailDTO']->getDividendsSummaryPrice()|summaryPriceFormat}
-                    </div>
-                    <div class="text-sm text-green-700 mb-1">
-                        {$dividendDetailDTO['detailDTO']->getDividendsSummaryPriceInCzk()|summaryPriceFormat}
-                    </div>
-                    {if $dividendDetailDTO['showPercentage']}
-                    <div class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-green-200 text-green-800">
-                        Výnos: {$dividendDetailDTO['detailDTO']->getDividendsSummaryPrice()->getPrice()|ruleOfThree:$currentPrice|percentage}
-                    </div>
-                    {/if}
-                </div>
-
-                <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg border border-blue-200 p-4">
-                    <div class="text-xs font-medium text-blue-600 uppercase tracking-wider mb-2">Obdržená dividenda</div>
-                    <div class="text-2xl font-bold text-blue-900 mb-2">
-                        {$dividendDetailDTO['detailDTO']->getDividendRecordSummaryPriceWithTax()|summaryPriceFormat}
-                    </div>
-                    <div class="text-sm text-blue-700">
-                        {$dividendDetailDTO['detailDTO']->getDividendRecordSummaryPriceWithTaxInCzk()|summaryPriceFormat}
-                    </div>
-                </div>
-
-                <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg border border-green-200 p-4">
-                    <div class="text-xs font-medium text-green-600 uppercase tracking-wider mb-2">Obdržená čistá dividenda</div>
-                    <div class="text-2xl font-bold text-green-900 mb-2">
-                        {$dividendDetailDTO['detailDTO']->getDividendRecordSummaryPrice()|summaryPriceFormat}
-                    </div>
-                    <div class="text-sm text-green-700">
-                        {$dividendDetailDTO['detailDTO']->getDividendRecordSummaryPriceInCzk()|summaryPriceFormat}
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-{/foreach}
-
-<div class="bg-white shadow-sm rounded-lg border border-gray-200 overflow-hidden mb-6">
-    <div class="px-5 py-4 bg-gray-50 border-b border-gray-200">
-        <h3 class="text-lg font-semibold text-gray-900">
-            Aktuální výnos jednotlivých pozic
-        </h3>
-    </div>
-
-    <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200">
-            <thead class="bg-gray-50">
-            <tr>
-                <th scope="col" class="py-3 pl-5 pr-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Pozice založena dne
-                </th>
-                <th scope="col" class="hidden sm:table-cell py-3 px-3 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Počet kusů
-                </th>
-                <th scope="col" class="hidden sm:table-cell py-3 px-3 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Nákupní cena
-                </th>
-                <th scope="col" class="py-3 px-3 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    365 dní
-                </th>
-                <th scope="col" class="py-3 px-3 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Rok {$lastYear}
-                </th>
-                <th scope="col" class="py-3 pl-3 pr-5 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                    Tento rok
-                </th>
-            </tr>
-            </thead>
-            <tbody class="bg-white divide-y divide-gray-100">
-            {foreach $openStockAssetDetailDTO->getPositions() as $position}
-                <tr class="hover:bg-gray-50 transition-colors">
-                    <td class="py-3 pl-5 pr-3 text-sm">
-                        <div class="font-medium text-gray-900">
-                            {$position->getStockPosition()->getCreatedAt()|datetimeFormat:App\Utils\Datetime\DatetimeConst::SYSTEM_DATE_FORMAT}
-                        </div>
-                        <div class="mt-0.5 text-xs text-gray-500 sm:hidden">
-                            {$position->getStockPosition()->getOrderPiecesCount()} ks × {$position->getStockPosition()->getPricePerPiece()|assetPriceFormat}
-                        </div>
-                    </td>
-                    <td class="hidden sm:table-cell py-3 px-3 text-right text-sm text-gray-700">
-                        {$position->getStockPosition()->getOrderPiecesCount()}
-                    </td>
-                    <td class="hidden sm:table-cell py-3 px-3 text-right text-sm text-gray-700">
-                        {$position->getStockPosition()->getPricePerPiece()|assetPriceFormat}
-                    </td>
-                    <td class="py-3 px-3 text-right text-sm">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-blue-100 text-blue-800 ring-1 ring-inset ring-blue-600/20">
-                            {$dividendDetailDTOs[1]['detailDTO']->getDividendsSummaryPriceWithTax()->getPrice()|ruleOfThree:$position->getStockPosition()->getPricePerPiece()->getPrice()|percentage}
-                        </span>
-                    </td>
-                    <td class="py-3 px-3 text-right text-sm">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-600/20">
-                            {$dividendDetailDTOs[3]['detailDTO']->getDividendsSummaryPriceWithTax()->getPrice()|ruleOfThree:$position->getStockPosition()->getPricePerPiece()->getPrice()|percentage}
-                        </span>
-                    </td>
-                    <td class="py-3 pl-3 pr-5 text-right text-sm">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-green-100 text-green-800 ring-1 ring-inset ring-green-600/20">
-                            {$dividendDetailDTOs[2]['detailDTO']->getDividendsSummaryPriceWithTax()->getPrice()|ruleOfThree:$position->getStockPosition()->getPricePerPiece()->getPrice()|percentage}
-                        </span>
-                    </td>
-                </tr>
-            {/foreach}
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<div class="bg-white shadow-sm rounded-lg border border-gray-200 overflow-hidden">
-    <div class="px-5 py-4 bg-gray-50 border-b border-gray-200">
-        <h3 class="text-lg font-semibold text-gray-900">
-            Historie dividend
-        </h3>
-    </div>
-    <div class="p-5">
-        {control stockAssetDividendRecordGrid}
-    </div>
+	<div class="sd-twin">
+		<section class="sd-card sd-pad">
+			<h2 class="sd-title">Dividenda na akcii v {$currency->format()}</h2>
+			{if $maximum > 0}
+				<div class="sd-bars sd-annual">
+					{foreach $annual as $year => $amount}
+						<div><b>{$amount|number:2, '.', ' '}</b><i n:attr="style: '--share:' . ($amount|ruleOfThree:$maximum) . '%'"></i>{$year}</div>
+					{/foreach}
+				</div>
+				<p class="sd-muted">Hrubé dividendy podle roku ex-date.</p>
+			{else}
+				<p class="sd-muted mt-4">Historie dividend není k dispozici.</p>
+			{/if}
+		</section>
+		<section class="sd-card sd-pad">
+			<div class="sd-between">
+				<h2 class="sd-title">Udržitelnost dividendy</h2>
+				<span class="sd-tag {$dividendSafetyScore->getStatus()->getBadgeClass()}">{$dividendSafetyScore->getStatus()->getLabel()} · {$dividendSafetyScore->getScore()}/100</span>
+			</div>
+			<dl class="sd-facts mt-4 divide-y divide-slate-100">
+				{foreach $dividendSafetyScore->getReasons() as $label => $reason}
+					<div><dt>{$label}</dt><dd>{$reason}</dd></div>
+				{/foreach}
+			</dl>
+		</section>
+	</div>
+	<section class="sd-card sd-pad overflow-x-auto">
+		<h2 class="sd-title mb-4">Historie dividend</h2>
+		{control stockAssetDividendRecordGrid}
+	</section>
 </div>

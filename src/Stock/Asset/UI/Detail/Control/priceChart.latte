@@ -1,0 +1,49 @@
+{templateType App\Stock\Asset\UI\Detail\Control\StockAssetDetailControlTemplate}
+<section class="sd-card sd-pad flex flex-col gap-4">
+	<div class="sd-between">
+		<div>
+			<h2 class="sd-title">Vývoj ceny</h2>
+			<div class="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold" aria-live="polite" x-show="change !== null && !loading && !failed"
+				 :class="change > 0 ? 'text-emerald-700' : (change < 0 ? 'text-rose-700' : 'text-slate-600')">
+				<span x-text="changeAmount()"></span>
+				<span x-show="percentage" x-text="percentage" class="sd-tag" :class="change > 0 ? 'sd-positive' : (change < 0 ? 'sd-negative' : 'sd-neutral')"></span>
+			</div>
+		</div>
+		<div class="sd-switch sd-periods" role="group" aria-label="Období grafu">
+			{foreach $chartOptions as $duration => $label}
+				<button type="button" @click="setPeriod({$duration})" :disabled="loading || failed" :aria-pressed="days === {$duration}"
+					title="{$duration === 1 ? 'Poslední dva obchodní dny' : $duration . ' dní'}">{$label}</button>
+			{/foreach}
+		</div>
+	</div>
+	<div class="sd-plot" :class="{ 'sd-large': currentTab === 'chart' }">
+		<canvas x-init="load($el)" data-source="{link stockAssetPriceChart:getChartData!}" data-days="{$currentChartDays}"
+			data-today="{$now|date:'Y-m-d'}" data-purchases="{$purchases}" data-average="{$position->getAveragePurchasePrice()}"
+			aria-label="Vývoj ceny {$stockAsset->getName()} v {$currency->format()}" role="img"></canvas>
+		<div x-show="loading || !hasPrices || failed" class="sd-muted absolute inset-0 grid place-items-center bg-white text-center" role="status">
+			<span x-show="loading">Načítám ceny…</span>
+			<span x-show="!loading && !failed">V tomto období nejsou k dispozici žádné ceny.</span>
+			<button x-show="failed" class="sd-link" type="button" @click="load($el.closest('section').querySelector('canvas'))">Načtení se nezdařilo. Zkusit znovu</button>
+		</div>
+	</div>
+	<div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 pt-3 text-xs font-medium text-slate-600">
+		<span><i class="sd-line"></i>Cena v {$currency->format()}</span>
+		<button n:if="$position->getAveragePurchasePrice() > 0" type="button" :aria-pressed="showAverage" class="aria-[pressed=false]:line-through"
+			@click="showAverage = !showAverage; setPeriod(days)" :disabled="loading || failed">
+			<i class="sd-line border-dashed border-amber-600"></i>Průměrný nákup {$position->getAveragePurchasePrice()|number:2, '.', ' '}
+		</button>
+		<button x-show="purchaseCount" type="button" :aria-pressed="showPurchases" class="aria-[pressed=false]:line-through"
+			@click="showPurchases = !showPurchases; setPeriod(days)">
+			<i class="sd-dot border-2 border-teal-600"></i>Nákupy (<span x-text="purchaseCount"></span>)
+		</button>
+		<button type="button" class="sd-link" x-show="zoomed" @click="resetZoom()">Obnovit měřítko</button>
+		<button type="button" class="sd-link ml-auto" x-show="currentTab === 'overview'" @click="changeTab('chart')">
+			Celý graf {renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4 -rotate-90']}
+		</button>
+	</div>
+	<dl x-show="currentTab === 'chart' && hasPrices" class="sd-facts flex flex-wrap gap-x-6 text-sm">
+		<div><dt>Začátek období</dt><dd x-text="start"></dd></div>
+		<div><dt>Minimum</dt><dd x-text="minimum"></dd></div>
+		<div><dt>Maximum</dt><dd x-text="maximum"></dd></div>
+	</dl>
+</section>

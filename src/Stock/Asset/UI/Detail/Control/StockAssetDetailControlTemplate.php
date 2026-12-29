@@ -6,6 +6,7 @@ namespace App\Stock\Asset\UI\Detail\Control;
 
 use App\Stock\Asset\StockAsset;
 use App\Stock\Asset\StockAssetDetailDTO;
+use App\Stock\Dividend\UI\StockAssetDividendDetailDTO;
 use App\UI\Base\BaseControlTemplate;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Nette\SmartObject;
@@ -19,7 +20,13 @@ class StockAssetDetailControlTemplate extends BaseControlTemplate
 
 	public StockAssetDetailDTO $openStockAssetDetailDTO;
 
-	public StockAssetDetailDTO $closedStockAssetDetailDTO;
+	public StockAssetDividendDetailDTO $dividendTotal;
+
+	public float $gainIncludingDividends;
+
+	public float|null $priceGainShare;
+
+	public string $purchases;
 
 	public ImmutableDateTime $now;
 
