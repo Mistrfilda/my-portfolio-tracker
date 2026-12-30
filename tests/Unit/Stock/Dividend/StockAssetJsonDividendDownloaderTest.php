@@ -6,9 +6,13 @@ namespace App\Test\Unit\Stock\Dividend;
 
 use App\Asset\Price\Downloader\JsonDataFolderService;
 use App\Currency\CurrencyEnum;
+use App\Notification\Notification;
 use App\Notification\NotificationChannelEnum;
 use App\Notification\NotificationFacade;
 use App\Notification\NotificationTypeEnum;
+use App\Notification\RabbitMQ\NotificationProducer;
+use App\Statistic\PortfolioStatisticCache;
+use App\Stock\Asset\Download\StockAssetDataImportGuard;
 use App\Stock\Asset\StockAsset;
 use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Dividend\Downloader\Json\StockAssetJsonDividendDownloader;
@@ -19,11 +23,13 @@ use App\System\SystemValueFacade;
 use App\Test\Unit\Stock\Support\StockAssetDataImportGuardStub;
 use App\Test\UpdatedTestCase;
 use Doctrine\ORM\EntityManagerInterface;
+use Mistrfilda\Amqp\RabbitMQPublisher;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Nette\Utils\FileSystem;
 use Nette\Utils\Json;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
 use RuntimeException;
@@ -77,7 +83,15 @@ class StockAssetJsonDividendDownloaderTest extends UpdatedTestCase
 		$this->systemValueFacade = $this->createMock(SystemValueFacade::class);
 		$this->notificationFacade = $this->createMock(NotificationFacade::class);
 
-		$this->downloader = new StockAssetJsonDividendDownloader(
+		$this->downloader = $this->createDownloader($this->notificationFacade, $this->createImportGuardStub());
+	}
+
+	private function createDownloader(
+		NotificationFacade $notifications,
+		StockAssetDataImportGuard $guard,
+	): StockAssetJsonDividendDownloader
+	{
+		return new StockAssetJsonDividendDownloader(
 			$this->jsonDataFolderService,
 			$this->stockAssetRepository,
 			$this->stockAssetDividendRepository,
@@ -85,8 +99,8 @@ class StockAssetJsonDividendDownloaderTest extends UpdatedTestCase
 			$this->entityManager,
 			$this->logger,
 			$this->systemValueFacade,
-			$this->notificationFacade,
-			$this->createImportGuardStub(),
+			$notifications,
+			$guard,
 		);
 	}
 
@@ -103,7 +117,9 @@ class StockAssetJsonDividendDownloaderTest extends UpdatedTestCase
 		$this->assertTrue(true);
 	}
 
-	public function testDownloadDividendRecordsValidData(): void
+	#[TestWith([true])]
+	#[TestWith([false])]
+	public function testPublishesDividendNotificationOnlyAfterSuccessfulCommit(bool $commit): void
 	{
 		$testFile = $this->resultsFolder . JsonDataSourceProviderFacade::STOCK_ASSET_DIVIDENDS_FILENAME;
 		$sampleUuid = Uuid::uuid4()->toString();
@@ -135,22 +151,54 @@ class StockAssetJsonDividendDownloaderTest extends UpdatedTestCase
 		$now = new ImmutableDateTime();
 		$this->datetimeFactory->method('createNow')->willReturn($now);
 
-		$this->entityManager
-			->expects($this->once())
-			->method('persist')
-			->with($this->isInstanceOf(StockAssetDividend::class));
+		$committed = false;
+		$saved = [];
+		$this->entityManager->expects(self::exactly(2))->method('persist')->willReturnCallback(
+			static function (object $entity) use (&$saved, &$committed): void {
+				self::assertFalse($committed);
+				$saved[] = $entity;
+			},
+		);
+		$this->entityManager->expects(self::once())->method('wrapInTransaction')->willReturnCallback(
+			static function (callable $import) use ($commit, &$committed, &$saved): bool {
+				$result = $import();
+				self::assertInstanceOf(StockAssetDividend::class, $saved[0]);
+				self::assertInstanceOf(Notification::class, $saved[1]);
+				self::assertSame(NotificationTypeEnum::NEW_DIVIDEND, $saved[1]->getNotificationTypeEnum());
+				self::assertSame(
+					[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
+					$saved[1]->getNotificationChannels(),
+				);
+				if (!$commit) {
+					throw new RuntimeException('Commit failed');
+				}
 
-		$this->entityManager->expects($this->once())->method('flush');
+				$committed = true;
+				return $result;
+			},
+		);
+		$publisher = $this->createMock(RabbitMQPublisher::class);
+		$publisher->expects($commit ? self::once() : self::never())->method('publish')->willReturnCallback(
+			static function (string $queue, string $payload) use (&$committed, &$saved): void {
+				self::assertTrue($committed, 'The consumer must be able to read the notification.');
+				self::assertSame('notificationQueue', $queue);
+				self::assertSame($saved[1]->getId()->toString(), Json::decode($payload)->notificationId);
+			},
+		);
+		$downloader = $this->createDownloader(
+			new NotificationFacade(
+				new NotificationProducer($publisher, 'notificationQueue'),
+				$this->entityManager,
+				$this->datetimeFactory,
+			),
+			new StockAssetDataImportGuard($this->entityManager, $this->createStub(PortfolioStatisticCache::class)),
+		);
+		if (!$commit) {
+			$this->expectException(RuntimeException::class);
+			$this->expectExceptionMessageIs('Commit failed');
+		}
 
-		$this->notificationFacade
-			->expects($this->once())
-			->method('create')
-			->with(
-				NotificationTypeEnum::NEW_DIVIDEND,
-				[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
-			);
-
-		$this->downloader->downloadDividendRecords();
+		$downloader->downloadDividendRecords();
 
 		$processedFile = $this->parsedResultsFolder . $now->getTimestamp() . '-' . JsonDataSourceProviderFacade::STOCK_ASSET_DIVIDENDS_FILENAME;
 
@@ -198,7 +246,8 @@ class StockAssetJsonDividendDownloaderTest extends UpdatedTestCase
 
 		$this->notificationFacade
 			->expects($this->exactly(3))
-			->method('create');
+			->method('createPending');
+		$this->notificationFacade->expects($this->exactly(3))->method('publish');
 
 		$this->downloader->downloadDividendRecords();
 
@@ -254,7 +303,8 @@ class StockAssetJsonDividendDownloaderTest extends UpdatedTestCase
 		$this->datetimeFactory->method('createNow')->willReturn(new ImmutableDateTime());
 		$this->entityManager->expects($this->never())->method('persist');
 		$this->systemValueFacade->expects($this->never())->method('updateValue');
-		$this->notificationFacade->expects($this->never())->method('create');
+		$this->notificationFacade->expects($this->never())->method('createPending');
+		$this->notificationFacade->expects($this->never())->method('publish');
 		$this->expectException(RuntimeException::class);
 		$this->downloader->downloadDividendRecords();
 	}

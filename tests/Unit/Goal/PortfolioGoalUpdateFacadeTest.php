@@ -12,6 +12,7 @@ use App\Goal\PortfolioGoalRepository;
 use App\Goal\PortfolioGoalTypeEnum;
 use App\Goal\PortfolioGoalUpdateFacade;
 use App\Goal\Resolver\PortfolioGoalResolver;
+use App\Notification\Notification;
 use App\Notification\NotificationChannelEnum;
 use App\Notification\NotificationFacade;
 use App\Notification\NotificationTypeEnum;
@@ -192,7 +193,8 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 		$goal->start(0, -2, $now->modify('-1 day'));
 		$this->datetimeFactory->method('createNow')->willReturn($now);
 		$this->portfolioGoalRepository->method('getById')->willReturn($goal);
-		$this->notificationFacade->expects(self::never())->method('createForRecipient');
+		$this->notificationFacade->expects(self::never())->method('createPendingForRecipient');
+		$this->notificationFacade->expects(self::never())->method('publish');
 		$resolver = self::createStub(PortfolioGoalResolver::class);
 		$resolver->method('canResolveType')->willReturn(true);
 		$resolver->method('resolve')->willReturn(null);
@@ -270,6 +272,39 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 		self::assertSame(100.0, $next->getCurrentValue());
 	}
 
+	public function testFailedGoalCommitDoesNotPublishTheFinalMilestone(): void
+	{
+		$now = new ImmutableDateTime('2027-01-01');
+		$goal = new PortfolioGoal(
+			$this->legacyOwner,
+			new ImmutableDateTime('2026-01-01'),
+			new ImmutableDateTime('2026-12-31'),
+			PortfolioGoalTypeEnum::OWN_CONTRIBUTIONS,
+			200,
+			null,
+			$now,
+		);
+		$goal->start(0, 0, $goal->getStartDate());
+		$this->datetimeFactory->method('createNow')->willReturn($now);
+		$this->portfolioGoalRepository->method('getById')->willReturn($goal);
+		$this->entityManager->method('wrapInTransaction')->willReturnCallback(static function (callable $run): never {
+			$run();
+
+			throw new RuntimeException('Commit failed');
+		});
+		$this->notificationFacade->expects(self::once())->method('createPendingForRecipient')->with(
+			$this->legacyOwner,
+			NotificationTypeEnum::GOALS_UPDATES,
+			[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
+			self::stringContains('50 %'),
+		);
+		$this->notificationFacade->expects(self::never())->method('publish');
+
+		$this->expectException(RuntimeException::class);
+		$this->expectExceptionMessageIs('Commit failed');
+		$this->portfolioGoalUpdateFacade->updateGoal($goal->getId());
+	}
+
 	public function testAnotherJobAlreadyClosedTheRecurringGoal(): void
 	{
 		$now = new ImmutableDateTime('2027-01-01');
@@ -294,6 +329,7 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 				$goal->endWithCurrentValue($now);
 			});
 		$this->portfolioGoalFacade->expects(self::never())->method('createRecurringGoal');
+		$this->notificationFacade->expects(self::never())->method('publish');
 		$this->portfolioGoalUpdateFacade->updateGoal($goal->getId());
 	}
 
@@ -313,12 +349,14 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 		);
 		$goal->start(0, 0, $goal->getStartDate());
 		$this->portfolioGoalRepository->method('getById')->willReturn($goal);
-		$this->notificationFacade->expects(self::once())->method('createForRecipient')->with(
+		$notification = self::createStub(Notification::class);
+		$this->notificationFacade->expects(self::once())->method('createPendingForRecipient')->with(
 			$this->legacyOwner,
 			NotificationTypeEnum::GOALS_UPDATES,
 			[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 			self::stringContains('My goal'),
-		);
+		)->willReturn($notification);
+		$this->notificationFacade->expects(self::once())->method('publish')->with(self::identicalTo($notification));
 		$this->portfolioGoalUpdateFacade->updateGoal($goal->getId());
 		$this->portfolioGoalUpdateFacade->updateGoal($goal->getId());
 		self::assertTrue($goal->hasSentPaceWarning());
@@ -368,13 +406,15 @@ class PortfolioGoalUpdateFacadeTest extends TestCase
 			$this->notificationFacade,
 		);
 
-		$this->notificationFacade->expects($this->never())->method('create');
-		$this->notificationFacade->expects($this->once())->method('createForRecipient')->with(
+		$this->notificationFacade->expects($this->never())->method('createPending');
+		$notification = self::createStub(Notification::class);
+		$this->notificationFacade->expects($this->once())->method('createPendingForRecipient')->with(
 			$this->legacyOwner,
 			NotificationTypeEnum::GOALS_UPDATES,
 			[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 			self::stringContains('Milník cíle portfolia'),
-		);
+		)->willReturn($notification);
+		$this->notificationFacade->expects(self::once())->method('publish')->with(self::identicalTo($notification));
 		$this->portfolioGoalUpdateFacade->updateGoal($portfolioGoalId);
 
 		self::assertEquals(0.0, $portfolioGoal->getLastNotifiedPercentage());

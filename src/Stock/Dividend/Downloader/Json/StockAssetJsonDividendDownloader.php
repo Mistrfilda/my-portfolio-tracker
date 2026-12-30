@@ -106,11 +106,12 @@ class StockAssetJsonDividendDownloader implements StockAssetDividendDownloader
 			}
 
 			$downloadedAt = StockAssetDownloadFiles::downloadedAt($parsedStockAsset, $now);
+			$pendingNotifications = [];
 			$this->importGuard->import(
 				$stockAsset,
 				StockAssetDataType::DIVIDENDS,
 				$downloadedAt,
-				function () use ($stockAsset, $values, $now, $downloadedAt): void {
+				function () use ($stockAsset, $values, $now, $downloadedAt, &$pendingNotifications): void {
 					foreach ($values as $value) {
 						if ($this->stockAssetDividendRepository->findOneByStockAssetExDate(
 							$stockAsset,
@@ -133,7 +134,7 @@ class StockAssetJsonDividendDownloader implements StockAssetDividendDownloader
 							),
 						);
 
-						$this->notificationFacade->create(
+						$pendingNotifications[] = $this->notificationFacade->createPending(
 							NotificationTypeEnum::NEW_DIVIDEND,
 							[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],
 							sprintf(
@@ -151,6 +152,10 @@ class StockAssetJsonDividendDownloader implements StockAssetDividendDownloader
 					$stockAsset->markDividendsChecked($downloadedAt);
 				},
 			);
+
+			foreach ($pendingNotifications as $notification) {
+				$this->notificationFacade->publish($notification);
+			}
 		}
 
 		$processedFile = sprintf(

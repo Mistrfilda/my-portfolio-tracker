@@ -35,6 +35,30 @@ class NotificationFacade
 		array $data = [],
 	): void
 	{
+		$notification = $this->createPending(
+			$notificationTypeEnum,
+			$notificationChannels,
+			$message,
+			$notificationParameters,
+			$data,
+		);
+		$this->publish($notification);
+	}
+
+	/**
+	 * Store a shared market notification in the caller's transaction. Publish it only after commit.
+	 *
+	 * @param array<NotificationChannelEnum> $notificationChannels
+	 * @param array<string, mixed> $data
+	 */
+	public function createPending(
+		NotificationTypeEnum $notificationTypeEnum,
+		array $notificationChannels,
+		string $message,
+		NotificationParameters|null $notificationParameters = null,
+		array $data = [],
+	): Notification
+	{
 		$notification = new Notification(
 			$notificationTypeEnum,
 			$notificationChannels,
@@ -43,7 +67,8 @@ class NotificationFacade
 			$data,
 		);
 
-		$this->persistAndPublish($notification, $notificationParameters);
+		$this->persist($notification, $notificationParameters);
+		return $notification;
 	}
 
 	/**
@@ -59,6 +84,32 @@ class NotificationFacade
 		array $data = [],
 	): void
 	{
+		$notification = $this->createPendingForRecipient(
+			$recipient,
+			$notificationTypeEnum,
+			$notificationChannels,
+			$message,
+			$notificationParameters,
+			$data,
+		);
+		$this->publish($notification);
+	}
+
+	/**
+	 * Store a personal notification in the caller's transaction. Publish it only after commit.
+	 *
+	 * @param array<NotificationChannelEnum> $notificationChannels
+	 * @param array<string, mixed> $data
+	 */
+	public function createPendingForRecipient(
+		AppAdmin $recipient,
+		NotificationTypeEnum $notificationTypeEnum,
+		array $notificationChannels,
+		string $message,
+		NotificationParameters|null $notificationParameters = null,
+		array $data = [],
+	): Notification
+	{
 		$notification = new Notification(
 			$notificationTypeEnum,
 			$notificationChannels,
@@ -68,10 +119,11 @@ class NotificationFacade
 			$recipient,
 		);
 
-		$this->persistAndPublish($notification, $notificationParameters);
+		$this->persist($notification, $notificationParameters);
+		return $notification;
 	}
 
-	private function persistAndPublish(
+	private function persist(
 		Notification $notification,
 		NotificationParameters|null $notificationParameters,
 	): void
@@ -84,6 +136,10 @@ class NotificationFacade
 
 		$this->entityManager->persist($notification);
 		$this->entityManager->flush();
+	}
+
+	public function publish(Notification $notification): void
+	{
 		if ($notification->getNotificationChannels() === [NotificationChannelEnum::DESKTOP]) {
 			return;
 		}

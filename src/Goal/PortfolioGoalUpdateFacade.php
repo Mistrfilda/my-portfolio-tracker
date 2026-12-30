@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Goal;
 
 use App\Goal\Resolver\PortfolioGoalResolver;
+use App\Notification\Notification;
 use App\Notification\NotificationChannelEnum;
 use App\Notification\NotificationFacade;
 use App\Notification\NotificationTypeEnum;
@@ -54,29 +55,39 @@ class PortfolioGoalUpdateFacade
 		}
 
 		$now = $this->datetimeFactory->createNow();
+		$next = null;
 		if ($portfolioGoal->getEndDate() >= $now->setTime(0, 0)) {
-			$this->measureGoal($portfolioGoal);
-			return;
+			$notification = $this->measureGoal($portfolioGoal);
+		} else {
+			// Only the job that closes this goal may create its successor.
+			[$notification, $next] = $this->entityManager->wrapInTransaction(
+				function () use ($portfolioGoal, $now): array {
+					$this->entityManager->refresh($portfolioGoal, LockMode::PESSIMISTIC_WRITE);
+					if (!$portfolioGoal->isActive() || $portfolioGoal->getEndDate() >= $now->setTime(0, 0)) {
+						return [null, null];
+					}
+
+					$notification = $this->measureGoal($portfolioGoal);
+					$portfolioGoal->endWithCurrentValue($now);
+					$repeat = $portfolioGoal->getRepeatable();
+					$next = $repeat !== null
+						? $this->portfolioGoalFacade->createRecurringGoal($portfolioGoal, $repeat)
+						: null;
+					return [$notification, $next];
+				},
+			);
 		}
 
-		// Only the job that closes this goal may create its successor.
-		$next = $this->entityManager->wrapInTransaction(function () use ($portfolioGoal, $now): PortfolioGoal|null {
-			$this->entityManager->refresh($portfolioGoal, LockMode::PESSIMISTIC_WRITE);
-			if (!$portfolioGoal->isActive() || $portfolioGoal->getEndDate() >= $now->setTime(0, 0)) {
-				return null;
-			}
+		if ($notification !== null) {
+			$this->notificationFacade->publish($notification);
+		}
 
-			$this->measureGoal($portfolioGoal);
-			$portfolioGoal->endWithCurrentValue($now);
-			$repeat = $portfolioGoal->getRepeatable();
-			return $repeat !== null ? $this->portfolioGoalFacade->createRecurringGoal($portfolioGoal, $repeat) : null;
-		});
 		if ($next !== null) {
 			$this->startLoadedGoal($next, automatic: true, recurring: true);
 		}
 	}
 
-	private function measureGoal(PortfolioGoal $portfolioGoal): void
+	private function measureGoal(PortfolioGoal $portfolioGoal): Notification|null
 	{
 		foreach ($this->resolvers as $resolver) {
 			if ($resolver->canResolveType($portfolioGoal)) {
@@ -90,12 +101,13 @@ class PortfolioGoalUpdateFacade
 					$this->datetimeFactory->createNow(),
 				);
 
-				$this->checkGoalNotification($portfolioGoal);
-
+				$notification = $this->checkGoalNotification($portfolioGoal);
 				$this->entityManager->flush();
-				return;
+				return $notification;
 			}
 		}
+
+		return null;
 	}
 
 	public function startGoal(UuidInterface $id): bool
@@ -155,14 +167,14 @@ class PortfolioGoalUpdateFacade
 		$this->entityManager->flush();
 	}
 
-	private function checkGoalNotification(PortfolioGoal $portfolioGoal): void
+	private function checkGoalNotification(PortfolioGoal $portfolioGoal): Notification|null
 	{
 		$currentPercentage = $portfolioGoal->getCompletionPercentage();
 		$lastNotifiedPercentage = $portfolioGoal->getLastNotifiedPercentage();
 
 		if ($lastNotifiedPercentage === null) {
 			$portfolioGoal->setLastNotifiedPercentage($currentPercentage);
-			return;
+			return null;
 		}
 
 		$milestone = min(100, floor($currentPercentage / 25) * 25);
@@ -177,12 +189,12 @@ class PortfolioGoalUpdateFacade
 			);
 		} else {
 			if ($portfolioGoal->hasSentPaceWarning()) {
-				return;
+				return null;
 			}
 
 			$pace = $portfolioGoal->getPace($this->datetimeFactory->createNow());
 			if (!$pace->isAtRisk($portfolioGoal)) {
-				return;
+				return null;
 			}
 
 			$portfolioGoal->markPaceWarningSent();
@@ -201,7 +213,7 @@ class PortfolioGoalUpdateFacade
 				);
 		}
 
-		$this->notificationFacade->createForRecipient(
+		return $this->notificationFacade->createPendingForRecipient(
 			$portfolioGoal->getAppAdmin(),
 			NotificationTypeEnum::GOALS_UPDATES,
 			[NotificationChannelEnum::DISCORD, NotificationChannelEnum::DESKTOP],

@@ -28,6 +28,9 @@ use App\Goal\Resolver\PortfolioGoalTotalIncomeResolver;
 use App\Goal\Resolver\PortfolioGoalTotalInvestedAmountResolver;
 use App\Goal\UI\Control\PortfolioGoalControl;
 use App\Notification\NotificationFacade;
+use App\Notification\NotificationRepository;
+use App\Notification\NotificationTypeEnum;
+use App\Notification\RabbitMQ\NotificationProducer;
 use App\Statistic\PortfolioStatistic;
 use App\Statistic\PortfolioStatisticControlTypeEnum;
 use App\Statistic\PortfolioStatisticRecord;
@@ -38,7 +41,9 @@ use App\Test\Integration\Asset\PositionOwnershipFixture;
 use App\Test\Integration\IntegrationTestCase;
 use App\UI\Base\BaseAdminPresenter;
 use App\UI\Extension\Vite\ViteAssetsFactory;
+use App\Utils\TypeValidator;
 use Doctrine\ORM\EntityManagerInterface;
+use Mistrfilda\Amqp\RabbitMQPublisher;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Nette\Application\IPresenterFactory;
@@ -52,7 +57,9 @@ use Nette\Http\Session;
 use Nette\Http\SessionSection;
 use Nette\Http\UrlScript;
 use Nette\Utils\Helpers;
+use Nette\Utils\Json;
 use PHPUnit\Framework\Attributes\TestWith;
+use Ramsey\Uuid\Uuid;
 
 class GoalOwnershipTest extends IntegrationTestCase
 {
@@ -86,11 +93,25 @@ class GoalOwnershipTest extends IntegrationTestCase
 		$clock->method('createNow')->willReturnCallback(fn (): ImmutableDateTime => $this->now);
 		$clock->method('createToday')->willReturnCallback(fn (): ImmutableDateTime => $this->now->setTime(0, 0));
 		$this->replaceService(DatetimeFactory::class, $clock);
-		$notifications = self::createStub(NotificationFacade::class);
-		$notifications->method('createForRecipient')->willReturnCallback(function (AppAdmin $owner): void {
+		$publisher = self::createStub(RabbitMQPublisher::class);
+		$publisher->method('publish')->willReturnCallback(function (string $queue, string $payload): void {
+			self::assertSame('test-notifications', $queue);
+			self::assertFalse(
+				$this->em->getConnection()->isTransactionActive(),
+				'Goal changes must be committed before publishing.',
+			);
+			$id = Uuid::fromString(TypeValidator::validateString(Json::decode($payload)->notificationId));
+			$notification = $this->getService(NotificationRepository::class)->getById($id);
+			self::assertSame(NotificationTypeEnum::GOALS_UPDATES, $notification->getNotificationTypeEnum());
+			$owner = $notification->getRecipient();
+			self::assertNotNull($owner);
 			$this->recipients[] = $owner;
 		});
-		$this->replaceService(NotificationFacade::class, $notifications);
+		$this->replaceService(NotificationFacade::class, new NotificationFacade(
+			new NotificationProducer($publisher, 'test-notifications'),
+			$this->em,
+			$clock,
+		));
 		$this->currentAdmin = $this->getService(CurrentAppAdminGetter::class);
 		$this->currentAdmin->beginApiRequest();
 		$event = new StockAssetDividend(
@@ -200,6 +221,33 @@ class GoalOwnershipTest extends IntegrationTestCase
 				$this->getService(PortfolioGoalTotalInvestedAmountResolver::class)->resolve($goal),
 			);
 		}
+	}
+
+	public function testFinalMilestoneIsPublishedOnceAfterClosingTheGoal(): void
+	{
+		$owner = $this->fixture->admins[1];
+		$goal = new PortfolioGoal(
+			$owner,
+			new ImmutableDateTime('2026-06-01'),
+			new ImmutableDateTime('2026-06-30'),
+			PortfolioGoalTypeEnum::TOTAL_DIVIDEND_AMOUNT,
+			400,
+			PortfolioGoalRepeatableEnum::MONTHLY,
+			$this->now,
+		);
+		$goal->start(0, 0, $this->now);
+		$this->em->persist($goal);
+		$this->em->flush();
+
+		$this->now = new ImmutableDateTime('2026-07-01');
+		$updates = $this->getService(PortfolioGoalUpdateFacade::class);
+		$updates->updateAllActive($owner->getId());
+		$updates->updateAllActive($owner->getId());
+
+		$this->em->refresh($goal);
+		self::assertFalse($goal->isActive());
+		self::assertSame(50.0, $goal->getLastNotifiedPercentage());
+		self::assertSame([$owner], $this->recipients);
 	}
 
 	public function testQuarterlyIncomeDoesNotIncludeTheRestOfTheYear(): void
