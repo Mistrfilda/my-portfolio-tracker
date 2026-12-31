@@ -10,10 +10,11 @@ const generatedAt = '2026-06-15T12:00:00+02:00';
 const common = { generatedAt, year: 2026, currency: 'CZK' } as const;
 
 export function expenseFixture(): ExpenseOverview {
+	const investmentAccount = 'Investiční (Demo)';
 	const payment = {
 		settled: '2026-06-10',
 		transaction: '2026-06-09',
-		account: 'Osobní (KB)',
+		account: 'Osobní (Demo)',
 		type: 'Platba kartou',
 		tagIds: [],
 		mainTag: null,
@@ -39,7 +40,7 @@ export function expenseFixture(): ExpenseOverview {
 		dividendIncome: 1250,
 		accounts: [
 			{ name: payment.account, amount: -32650 },
-			{ name: 'Investiční (KB)', amount: -20000 },
+			{ name: investmentAccount, amount: -20000 },
 		],
 		tags: [
 			{ id: 1, name: 'Dovolená', count: 2, amount: -4650 },
@@ -52,7 +53,7 @@ export function expenseFixture(): ExpenseOverview {
 				items: [
 					{
 						...payment,
-						account: 'Investiční (KB)',
+						account: investmentAccount,
 						amount: -20000,
 						type: 'Odchozí platba',
 						mainTag: 'Broker',

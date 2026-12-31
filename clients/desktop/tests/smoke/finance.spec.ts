@@ -197,7 +197,7 @@ test('reads personal finances, filters expenses and opens saved work and tax rep
 		await main.getByLabel('Včetně investic').check();
 		await main.getByLabel('Hledat v platbách').fill('Jízdenky');
 		await expect(main.getByRole('cell', { name: /Jízdenky/ })).toBeVisible();
-		await main.getByLabel('Bankovní účet').selectOption('Investiční (KB)');
+		await main.getByLabel('Bankovní účet').selectOption('Investiční (Demo)');
 		await expect(
 			main.getByText('Výběru neodpovídají žádné platby.'),
 		).toBeVisible();

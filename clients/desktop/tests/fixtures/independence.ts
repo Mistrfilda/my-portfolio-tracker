@@ -4,6 +4,7 @@ import type {
 } from '../../src/shared/independence';
 
 const generatedAt = '2026-06-15T12:00:00+02:00';
+const birthYear = 2000;
 
 export const defaults: IndependenceDefaults = {
 	generatedAt,
@@ -15,7 +16,7 @@ export const defaults: IndependenceDefaults = {
 		annualInflationPercentage: 0,
 		annualCostPercentage: 0,
 		withdrawalRatePercentage: 4,
-		birthYear: 1996,
+		birthYear,
 		plannedLifespanAge: 80,
 	},
 	saved: null,
@@ -41,7 +42,7 @@ export const projection: IndependenceProjection = {
 		fundedPercentage: 33.33,
 		monthsToTarget: 40,
 		targetDate: '2029-10-15',
-		targetAge: 33,
+		targetAge: 2029 - birthYear,
 	},
 	comparison: [3, 3.5, 4].map((rate) => {
 		const target = 12000000 / rate;
@@ -55,7 +56,7 @@ export const projection: IndependenceProjection = {
 			fundedPercentage: 100000000 / target,
 			monthsToTarget: months,
 			targetDate: date.toISOString().slice(0, 10),
-			targetAge: date.getUTCFullYear() - 1996,
+			targetAge: date.getUTCFullYear() - birthYear,
 		};
 	}),
 	netRealAnnualReturnPercentage: 0,
