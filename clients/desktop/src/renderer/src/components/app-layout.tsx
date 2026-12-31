@@ -3,6 +3,7 @@ import {
 	Bitcoin,
 	BrainCircuit,
 	BriefcaseBusiness,
+	Calculator,
 	ChartColumn,
 	ChartNoAxesColumnIncreasing,
 	ClipboardList,
@@ -66,6 +67,11 @@ const navigation = [
 				to: '/finance/work-reports',
 				label: 'Pracovní přehledy',
 				icon: ClipboardList,
+			},
+			{
+				to: '/finance/independence',
+				label: 'Finanční nezávislost',
+				icon: Calculator,
 			},
 			{ to: '/finance/taxes', label: 'Daně a odvody', icon: Landmark },
 		],
@@ -154,8 +160,8 @@ function Sidebar() {
 										title={collapsed ? label : undefined}
 										className={({ isActive }) =>
 											cn(
-												'flex h-[clamp(24px,calc(5vh-10px),40px)] items-center gap-3 rounded-lg text-sm font-medium transition-colors focus-visible:-outline-offset-2',
-												collapsed ? 'mx-auto w-10 justify-center' : 'px-3',
+												'flex h-[clamp(23px,calc(5vh-11px),40px)] items-center gap-2 rounded-lg text-sm font-medium transition-colors focus-visible:-outline-offset-2',
+												collapsed ? 'mx-auto w-10 justify-center' : 'px-2.5',
 												isActive
 													? 'bg-accent font-semibold text-accent-foreground'
 													: 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -170,7 +176,7 @@ function Sidebar() {
 						</div>
 					))}
 				</div>
-				<div className="mt-auto shrink-0 border-t py-2.5">
+				<div className="mt-auto shrink-0 border-t py-1 [@media(min-height:740px)]:py-2.5">
 					<NavLink
 						to="/settings"
 						aria-label="Nastavení"

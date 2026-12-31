@@ -97,6 +97,7 @@ class PortfolioGoalSerializer
 			'id' => $goal->getId()->toString(),
 			'type' => $goal->getType()->value,
 			'name' => $goal->getName(),
+			...($goal->getScenario() === null ? [] : ['hasScenario' => true]),
 			'unit' => $goal->getType()->isPercentage() ? 'percent' : 'currency',
 			'pace' => $goal->isActive() ? (array) $goal->getPace($now ?? $goal->getUpdatedAt()) : null,
 			'currency' => $goal->getCurrency()->value,

@@ -89,6 +89,12 @@ import type {
 	StockValuations,
 } from '../../shared/research';
 
+import type {
+	IndependenceDefaults,
+	IndependenceProjection,
+} from '../../shared/independence';
+import { scenarioInput, parseDefaults, parseProjection } from './independence';
+
 type Reads<T> = Map<string, Promise<DashboardResult<T>>>;
 
 export class ReportsClient extends ApiClient {
@@ -105,6 +111,8 @@ export class ReportsClient extends ApiClient {
 		const workIncome: Reads<WorkIncomeOverview> = new Map();
 		const workReports: Reads<WorkReportPage> = new Map();
 		const workReport: Reads<WorkReportDetail> = new Map();
+		const independence: Reads<IndependenceDefaults> = new Map();
+		const projection: Reads<IndependenceProjection> = new Map();
 		const taxes: Reads<TaxOverview> = new Map();
 		const dividends: Reads<DividendCalendar> = new Map();
 		const watchlist: Reads<StockWatchlist> = new Map();
@@ -217,6 +225,25 @@ export class ReportsClient extends ApiClient {
 						token,
 						(value) => parseWorkReportDetail(value, id),
 						4 * 1024 * 1024,
+					),
+				);
+			},
+			independence: (input) => {
+				const id = nullable(input, uuid);
+				const path = 'finance/independence' + (id ? '?goalId=' + id : '');
+				return read(independence, path, (token) =>
+					this.get(path, token, (value) => parseDefaults(value, id !== null)),
+				);
+			},
+			projection: (input) => {
+				const body = scenarioInput(input);
+				return read(projection, JSON.stringify(body), (token) =>
+					this.readReport(
+						'finance/independence',
+						token,
+						(value) => parseProjection(value, body.withdrawalRatePercentage),
+						256 * 1024,
+						body,
 					),
 				);
 			},

@@ -1,4 +1,5 @@
-import type { Currency, StockReference } from './dashboard';
+import type { IndependenceInput } from './independence';
+import type { Currency, PortfolioGoal, StockReference } from './dashboard';
 import type { DividendEstimate, DividendTrend } from './insights';
 import type { WatchlistEntry } from './research';
 
@@ -41,6 +42,34 @@ export interface SaleInput extends StockOrder {
 	positionId: string;
 }
 
+export interface GoalInput extends Pick<
+	PortfolioGoal,
+	'name' | 'type' | 'startDate' | 'endDate' | 'targetValue' | 'repeatable'
+> {
+	id: string | null;
+	scenario?: IndependenceInput;
+}
+
+export function validGoalPeriod({
+	type,
+	repeatable,
+	startDate,
+	endDate,
+}: Pick<GoalInput, 'type' | 'repeatable' | 'startDate' | 'endDate'>) {
+	if (startDate < '1900-01-01' || endDate > '9999-12-31' || endDate < startDate)
+		return false;
+	if (type === 'annual_performance')
+		return (
+			startDate.endsWith('-01-01') &&
+			endDate === startDate.slice(0, 4) + '-12-31' &&
+			(repeatable === null || repeatable === 'yearly')
+		);
+	return (
+		type !== 'monthly_income' ||
+		(repeatable !== 'quarterly' && repeatable !== 'yearly')
+	);
+}
+
 export interface WatchlistInput extends Omit<WatchlistEntry, 'id' | 'quotes'> {
 	id: string | null;
 }
@@ -59,6 +88,7 @@ export const WRITE_CHANNELS = {
 	portu: 'portfolio:portu-value',
 	purchase: 'portfolio:purchase',
 	sale: 'portfolio:sale',
+	saveGoal: 'portfolio:goal-save',
 	saveWatchlist: 'portfolio:watchlist-save',
 	removeWatchlist: 'portfolio:watchlist-remove',
 	saveScenario: 'portfolio:scenario-save',
@@ -88,6 +118,7 @@ export interface PortfolioBridge {
 	portu: (input: PortuInput) => Promise<WriteResult>;
 	purchase: (input: PurchaseInput) => Promise<WriteResult>;
 	sale: (input: SaleInput) => Promise<WriteResult>;
+	saveGoal: (input: GoalInput) => Promise<PlanningResult>;
 	saveWatchlist: (input: WatchlistInput) => Promise<PlanningResult>;
 	removeWatchlist: (id: string) => Promise<PlanningResult>;
 	saveScenario: (input: ScenarioInput) => Promise<PlanningResult>;

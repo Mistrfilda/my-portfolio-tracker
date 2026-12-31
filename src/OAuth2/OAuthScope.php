@@ -21,9 +21,10 @@ enum OAuthScope: string
 		return match ($this) {
 			self::API_READ => 'Čtení vlastního portfolia a společných akciových dat',
 			self::PORTFOLIO_READ => 'Čtení vlastního portfolia, dividend, watchlistu, valuací, AI analýz a identity uživatele',
-			self::PORTFOLIO_WRITE => 'Zápis hodnot Portu, nákupů a uzavření akciových pozic, správa vlastního watchlistu '
-				. 'a predikcí dividend',
-			self::FINANCE_READ => 'Čtení vlastních výdajů, příjmů, pracovních přehledů včetně poznámek, daní a odvodů',
+			self::PORTFOLIO_WRITE => 'Zápis hodnot Portu, nákupů a uzavření akciových pozic, správa vlastních cílů, '
+				. 'watchlistu a predikcí dividend',
+			self::FINANCE_READ => 'Čtení vlastních výdajů, příjmů, pracovních přehledů včetně poznámek, daní, odvodů '
+				. 'a scénářů finanční nezávislosti',
 			self::MARKET_READ => 'Čtení měnových kurzů a dividend společností',
 			self::HOME_READ => 'Čtení vlastních domácích zařízení a měření',
 			self::HOME_WRITE => 'Zápis měření vlastních domácích zařízení',

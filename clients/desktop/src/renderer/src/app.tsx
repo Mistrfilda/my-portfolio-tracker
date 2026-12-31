@@ -76,6 +76,10 @@ export function App() {
 								element={<ReportPage kind="workReports" />}
 							/>
 							<Route
+								path="finance/independence"
+								element={<ReportPage kind="independence" />}
+							/>
+							<Route
 								path="finance/taxes"
 								element={<ReportPage kind="taxes" />}
 							/>

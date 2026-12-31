@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Api;
 
 use App\Api\Controller\FinanceController;
+use App\Api\Controller\FinancialIndependenceController;
 use App\Api\Controller\MeController;
 use App\Api\Controller\PingController;
 use App\Api\Controller\PortfolioInsightsController;
@@ -117,6 +118,8 @@ class RouterFactory
 			$portfolio->post('/stocks/purchases', PortfolioWriteController::class . ':purchase');
 			$portfolio->post('/stocks/sales', PortfolioWriteController::class . ':sale');
 			$planning = PortfolioPlanningController::class . ':';
+			$portfolio->post('/goals', $planning . 'goal');
+			$portfolio->put('/goals/{id}', $planning . 'goal');
 			$portfolio->post('/watchlist', $planning . 'watchlist');
 			$portfolio->put('/watchlist/{id}', $planning . 'watchlist');
 			$portfolio->delete('/watchlist/{id}', $planning . 'remove');
@@ -129,6 +132,18 @@ class RouterFactory
 		});
 		$writes->add($this->requestValidationMiddleware);
 		$writes->add($this->authentication->create(OAuthScope::PORTFOLIO_WRITE, requireUser: true));
+
+		$independence = $slimApp->map(
+			['GET', 'POST'],
+			'/api/v1/finance/independence',
+			FinancialIndependenceController::class . ':handle',
+		);
+		$independence->add($this->requestValidationMiddleware);
+		$independence->add($this->authentication->create(
+			OAuthScope::FINANCE_READ,
+			requireUser: true,
+			additionalRequiredScope: OAuthScope::PORTFOLIO_READ,
+		));
 
 		$financeGroup = $slimApp->group('/api/v1/finance', function (RouteCollectorProxy $finance): void {
 			$finance->get('/expenses', FinanceController::class . ':expenses');

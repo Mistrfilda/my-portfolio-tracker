@@ -207,6 +207,7 @@ if (hasInstanceLock)
 		registerWrite(WRITE_CHANNELS.portu, writes.portu);
 		registerWrite(WRITE_CHANNELS.purchase, writes.purchase);
 		registerWrite(WRITE_CHANNELS.sale, writes.sale);
+		registerWrite(WRITE_CHANNELS.saveGoal, writes.saveGoal);
 		registerWrite(WRITE_CHANNELS.saveWatchlist, writes.saveWatchlist);
 		registerWrite(WRITE_CHANNELS.removeWatchlist, writes.removeWatchlist);
 		registerWrite(WRITE_CHANNELS.saveScenario, writes.saveScenario);
@@ -256,6 +257,20 @@ if (hasInstanceLock)
 			(event, ...args: Parameters<ReportsBridge['workReport']>) => {
 				assertTrustedSender(event, args, 1);
 				return reports.workReport(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.independence,
+			(event, ...args: Parameters<ReportsBridge['independence']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.independence(...args);
+			},
+		);
+		ipcMain.handle(
+			REPORT_CHANNELS.projection,
+			(event, ...args: Parameters<ReportsBridge['projection']>) => {
+				assertTrustedSender(event, args, 1);
+				return reports.projection(...args);
 			},
 		);
 		ipcMain.handle(

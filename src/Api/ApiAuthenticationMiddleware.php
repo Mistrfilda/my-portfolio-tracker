@@ -40,6 +40,7 @@ class ApiAuthenticationMiddleware implements MiddlewareInterface
 		private array $alternativeScopes = [],
 		private string|null $resourceMetadataPath = null,
 		private OAuthPublicOriginResolver|null $originResolver = null,
+		private OAuthScope|null $additionalRequiredScope = null,
 	)
 	{
 	}
@@ -91,7 +92,15 @@ class ApiAuthenticationMiddleware implements MiddlewareInterface
 				static fn (OAuthScope $scope): string => $scope->value,
 				[$this->scope, ...$this->alternativeScopes],
 			);
-			if (array_intersect($acceptedScopes, $record->getScopes(), $client->getScopes()) === []) {
+			$granted = array_intersect($record->getScopes(), $client->getScopes());
+			if (
+				array_intersect($acceptedScopes, $granted) === []
+				|| ($this->additionalRequiredScope !== null && !in_array(
+					$this->additionalRequiredScope->value,
+					$granted,
+					true,
+				))
+			) {
 				return $this->responses->error(
 					new Response(),
 					'insufficient_scope',
@@ -166,7 +175,12 @@ class ApiAuthenticationMiddleware implements MiddlewareInterface
 		}
 
 		if ($includeScope) {
-			$parts[] = 'scope="' . $this->scope->value . '"';
+			$scopes = $this->scope->value;
+			if ($this->additionalRequiredScope !== null) {
+				$scopes .= ' ' . $this->additionalRequiredScope->value;
+			}
+
+			$parts[] = 'scope="' . $scopes . '"';
 		}
 
 		return 'Bearer ' . implode(', ', $parts);

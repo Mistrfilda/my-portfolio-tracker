@@ -24,6 +24,10 @@ const pages = {
 		title: 'Pracovní přehledy',
 		Report: lazy(() => import('@/features/finance/work-reports')),
 	},
+	independence: {
+		title: 'Finanční nezávislost',
+		Report: lazy(() => import('@/features/finance/independence')),
+	},
 	taxes: {
 		title: 'Daně a odvody',
 		Report: lazy(() => import('@/features/finance/taxes')),

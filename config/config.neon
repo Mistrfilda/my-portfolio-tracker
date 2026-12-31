@@ -235,6 +235,7 @@ services:
 	- App\System\Api\SystemOverviewController
 	- App\Api\Controller\MeController
 	- App\Api\Controller\FinanceController
+	- App\Api\Controller\FinancialIndependenceController
 	- App\Api\Controller\PortfolioInsightsController
 	- App\Api\Controller\PortfolioWriteController
 	- App\Api\Controller\PortfolioPlanningController

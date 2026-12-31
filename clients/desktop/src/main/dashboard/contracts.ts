@@ -1,3 +1,4 @@
+import { goalTypes, goalRepetitions } from '../../shared/dashboard';
 import type {
 	CompanyDividend,
 	DashboardHistory,
@@ -14,6 +15,7 @@ import type {
 
 import {
 	amounts,
+	option,
 	currency,
 	date,
 	invalid,
@@ -248,24 +250,8 @@ export function parseGoals(value: unknown): PortfolioGoal[] {
 
 export function parseGoal(value: unknown): PortfolioGoal {
 	const data = object(value);
-	const type = string(data.type);
-	if (
-		![
-			'total_invested_amount',
-			'total_income',
-			'total_dividend_amount',
-			'monthly_income',
-			'portfolio_value',
-			'annual_performance',
-			'own_contributions',
-			'average_monthly_dividend',
-		].includes(type) ||
-		(data.repeatable !== null &&
-			data.repeatable !== 'monthly' &&
-			data.repeatable !== 'quarterly' &&
-			data.repeatable !== 'yearly' &&
-			data.repeatable !== 'weekly')
-	)
+	const type = option(data.type, goalTypes);
+	if (data.hasScenario !== undefined && typeof data.hasScenario !== 'boolean')
 		return invalid();
 	const startDate = date(data.startDate);
 	const endDate = date(data.endDate);
@@ -290,11 +276,16 @@ export function parseGoal(value: unknown): PortfolioGoal {
 		name,
 		unit,
 		pace,
-		type: type as PortfolioGoal['type'],
+		type,
+		...(data.hasScenario === undefined
+			? {}
+			: { hasScenario: data.hasScenario }),
 		currency: currency(data.currency),
 		startDate,
 		endDate,
-		repeatable: data.repeatable,
+		repeatable: nullable(data.repeatable, (item) =>
+			option(item, goalRepetitions),
+		),
 		valueAtStart: number(data.valueAtStart),
 		currentValue: number(data.currentValue),
 		targetValue: number(data.targetValue),

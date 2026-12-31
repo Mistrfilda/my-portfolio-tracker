@@ -1,4 +1,4 @@
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useSession } from '@/lib/session';
 import { useCallback, useState } from 'react';
 import {
@@ -10,6 +10,8 @@ import {
 	X,
 } from 'lucide-react';
 import type { GoalOverview, GoalProgress } from '../../../../shared/assets';
+import type { PortfolioGoal } from '../../../../shared/dashboard';
+import { GoalDialog } from './goal-dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { date, dateTime, months, percent } from '../dashboard/format';
@@ -39,6 +41,12 @@ interface MonthSelection {
 }
 
 export default function Goals() {
+	const location = useLocation();
+	return <GoalReport key={location.key} />;
+}
+
+function GoalReport() {
+	const [editing, setEditing] = useState<PortfolioGoal | 'new' | null>(null);
 	const [choice, setChoice] = useState<{
 		year: number;
 		years: number[];
@@ -51,7 +59,7 @@ export default function Goals() {
 	const linkedYear = Number(params.get('year'));
 	const year =
 		choice?.year ??
-		(Number.isInteger(linkedYear) && linkedYear >= 1900 && linkedYear <= 2200
+		(Number.isInteger(linkedYear) && linkedYear >= 1900 && linkedYear <= 9999
 			? linkedYear
 			: null);
 	const report = useResource(
@@ -86,6 +94,7 @@ export default function Goals() {
 						<span className="text-xs text-muted-foreground">
 							Úspěšnost vychází pouze z uzavřených cílů.
 						</span>
+						<Button onClick={() => setEditing('new')}>Vytvořit cíl</Button>
 					</>
 				)
 			}
@@ -93,6 +102,7 @@ export default function Goals() {
 			{data &&
 				(data.items.length ? (
 					<Overview
+						onEdit={setEditing}
 						key={data.year}
 						data={data}
 						linkedId={choice ? '' : (params.get('goal') ?? '')}
@@ -100,14 +110,23 @@ export default function Goals() {
 				) : (
 					<Empty>Pro rok {data.year} zatím nemáte žádné cíle.</Empty>
 				))}
+			{editing && (
+				<GoalDialog
+					{...(editing === 'new' ? {} : { goal: editing })}
+					refresh={report.refresh}
+					onClose={() => setEditing(null)}
+				/>
+			)}
 		</ReportLayout>
 	);
 }
 
 function Overview({
+	onEdit,
 	data,
 	linkedId,
 }: {
+	onEdit: (goal: PortfolioGoal) => void;
 	data: GoalOverview;
 	linkedId: string;
 }) {
@@ -225,7 +244,9 @@ function Overview({
 						<Empty>Tomuto filtru neodpovídají žádné cíle.</Empty>
 					)}
 				</Panel>
-				{current && <GoalDetail item={current} />}
+				{current && (
+					<GoalDetail item={current} onEdit={() => onEdit(current.goal)} />
+				)}
 			</div>
 		</>
 	);
@@ -402,7 +423,14 @@ function GoalRow({
 	);
 }
 
-function GoalDetail({ item }: { item: GoalProgress }) {
+function GoalDetail({
+	item,
+	onEdit,
+}: {
+	item: GoalProgress;
+	onEdit: () => void;
+}) {
+	const session = useSession();
 	const { goal, finalValue } = item;
 	const amount = (value: number) => goalValue(goal, value);
 	const { pace } = goal;
@@ -419,6 +447,22 @@ function GoalDetail({ item }: { item: GoalProgress }) {
 	return (
 		<Panel
 			title={goal.name ?? labels[goal.type]}
+			actions={
+				<>
+					{goal.hasScenario && (
+						<Link
+							className="text-sm font-medium text-primary hover:underline"
+							to={'/finance/independence?goalId=' + goal.id}
+							state={session.state?.revision}
+						>
+							Otevřít scénář
+						</Link>
+					)}
+					<Button variant="outline" size="sm" onClick={onEdit}>
+						Upravit cíl
+					</Button>
+				</>
+			}
 			caption={
 				<span className={cn('rounded-md px-2 py-1 font-medium', state.color)}>
 					{state.label}

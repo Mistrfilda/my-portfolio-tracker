@@ -1,3 +1,6 @@
+import { goalTypes, goalRepetitions } from '../../shared/dashboard';
+import { validGoalPeriod } from '../../shared/portfolio';
+import { scenarioInput } from '../reports/independence';
 import type {
 	PlanningReceipt,
 	PortfolioBridge,
@@ -158,6 +161,40 @@ export class PortfolioClient {
 					...order(input),
 					positionId: uuid(input.positionId),
 				}),
+			saveGoal: (input) => {
+				const data = object(input);
+				const id = nullable(data.id, uuid);
+				const name = nullable(data.name, entryText);
+				const period = {
+					type: option(data.type, goalTypes),
+					startDate: date(data.startDate),
+					endDate: date(data.endDate),
+					repeatable: nullable(data.repeatable, (v) =>
+						option(v, goalRepetitions),
+					),
+				};
+				if (!validGoalPeriod(period) || (name && [...name].length > 100))
+					return invalid();
+				if (
+					data.scenario !== undefined &&
+					(id || period.type !== 'portfolio_value')
+				)
+					return invalid();
+				return plan(
+					id ? 'PUT' : 'POST',
+					id ? 'goals/' + id : 'goals',
+					id ?? undefined,
+					false,
+					{
+						...period,
+						name,
+						targetValue: amount(data.targetValue),
+						...(data.scenario === undefined
+							? {}
+							: { scenario: scenarioInput(data.scenario) }),
+					},
+				);
+			},
 			saveWatchlist: (input) => {
 				const data = object(input);
 				const id = nullable(data.id, uuid);

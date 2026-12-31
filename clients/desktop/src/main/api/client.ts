@@ -9,20 +9,33 @@ export class ApiClient {
 		private readonly request: typeof fetch = fetch,
 	) {}
 
-	protected async get<T>(
+	protected get<T>(
 		path: string,
 		token: string,
 		parse: (value: unknown) => T,
 		maxBytes = 256 * 1024,
+	): Promise<DashboardResult<T>> {
+		return this.readReport(path, token, parse, maxBytes);
+	}
+
+	// Only read-only requests may be replayed after token refresh.
+	protected async readReport<T>(
+		path: string,
+		token: string,
+		parse: (value: unknown) => T,
+		maxBytes: number,
+		body?: object,
 	): Promise<DashboardResult<T>> {
 		let response: Response;
 		try {
 			response = await this.request(
 				new URL('api/v1/' + path, this.connection.serverUrl + '/'),
 				{
-					method: 'GET',
+					method: body ? 'POST' : 'GET',
+					...(body ? { body: JSON.stringify(body) } : {}),
 					headers: {
 						Accept: 'application/json',
+						...(body ? { 'Content-Type': 'application/json' } : {}),
 						Authorization: 'Bearer ' + token,
 					},
 					redirect: 'error',

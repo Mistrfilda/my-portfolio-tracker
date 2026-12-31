@@ -31,7 +31,7 @@ class PortfolioGoalFacade
 		PortfolioGoalRepeatableEnum|null $repeatable,
 		string|null $name = null,
 		array|null $scenario = null,
-	): void
+	): PortfolioGoal
 	{
 		$portfolioGoal = new PortfolioGoal(
 			$this->currentAppAdminGetter->getAppAdmin(),
@@ -47,6 +47,7 @@ class PortfolioGoalFacade
 
 		$this->entityManager->persist($portfolioGoal);
 		$this->entityManager->flush();
+		return $portfolioGoal;
 	}
 
 	public function update(

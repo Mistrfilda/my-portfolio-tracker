@@ -173,6 +173,55 @@ paths:
                     $ref: '#/components/responses/Forbidden'
                 '503':
                     $ref: '#/components/responses/DataUnavailable'
+    /finance/independence:
+        get:
+            summary: Tracker inputs for financial independence and optionally a saved goal scenario
+            tags: [Finance]
+            security:
+                - OAuth2: [finance:read, portfolio:read]
+            parameters:
+                - {name: goalId, in: query, schema: {type: string, format: uuid}}
+            responses:
+                '200':
+                    description: Tracker inputs for financial independence and optionally a saved goal scenario
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndependenceDefaults'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
+                '503':
+                    $ref: '#/components/responses/DataUnavailable'
+        post:
+            summary: Preview a financial independence projection in CZK without storing it
+            tags: [Finance]
+            security:
+                - OAuth2: [finance:read, portfolio:read]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/IndependenceInput'
+            responses:
+                '200':
+                    description: Preview a financial independence projection in CZK without storing it
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndependenceProjection'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
     /finance/expenses:
         get:
             summary: Expenses by settlement period, with signed CZK amounts and ex-date dividend income
@@ -1158,6 +1207,51 @@ paths:
                     $ref: '#/components/responses/Unauthorized'
                 '403':
                     $ref: '#/components/responses/Forbidden'
+        post:
+            summary: Create a personal goal with optional portfolio value scenario
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/GoalInput'
+            responses:
+                '200':
+                    $ref: '#/components/responses/PlanningResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+    /portfolio/goals/{id}:
+        put:
+            summary: Update a personal goal preserving the type and original scenario
+            tags: [Portfolio]
+            security:
+                - OAuth2: [portfolio:write]
+            parameters:
+                - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/GoalInput'
+            responses:
+                '200':
+                    $ref: '#/components/responses/PlanningResult'
+                '400':
+                    $ref: '#/components/responses/InvalidRequest'
+                '401':
+                    $ref: '#/components/responses/Unauthorized'
+                '403':
+                    $ref: '#/components/responses/Forbidden'
+                '404':
+                    $ref: '#/components/responses/PortfolioNotFound'
     /portfolio/dividends:
         get:
             summary: Get the authenticated user's latest dividend records
@@ -1775,8 +1869,8 @@ components:
                     scopes:
                         api:read: Read own portfolio and shared stock data
                         portfolio:read: Read own dashboard, notifications, holdings, goals, dividends, watchlists, stock research, saved analyses and identity
-                        finance:read: Read own expenses, income, work reports and taxes
-                        portfolio:write: Record own Portu values, stock purchases and full lot sales, manage personal watchlists and dividend forecasts
+                        finance:read: Read own expenses, income, work reports, taxes and financial independence scenarios
+                        portfolio:write: Record own Portu values, stock purchases and full lot sales, manage personal goals, watchlists and dividend forecasts
                         market:read: Read shared exchange rates and company dividend events
                         home:read: Read own home devices and records
                         home:write: Create records for own home devices
@@ -3012,6 +3106,81 @@ components:
                     items:
                         type: array
                         items: {type: string, format: uuid}
+        IndependenceInput:
+            type: object
+            additionalProperties: false
+            required: [currentPortfolioValueCzk, targetMonthlyExpensesCzk, monthlyContributionCzk, annualNominalReturnPercentage, annualInflationPercentage, annualCostPercentage, withdrawalRatePercentage, birthYear, plannedLifespanAge]
+            properties:
+                currentPortfolioValueCzk: {type: number}
+                targetMonthlyExpensesCzk: {type: number}
+                monthlyContributionCzk: {type: number}
+                annualNominalReturnPercentage: {type: number}
+                annualInflationPercentage: {type: number}
+                annualCostPercentage: {type: number}
+                withdrawalRatePercentage: {type: number}
+                birthYear: {type: integer}
+                plannedLifespanAge: {type: integer}
+        IndependenceDefaults:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, defaults, periodStart, periodEnd, expenseTransactionCount, contributionRecordCount, averageMonthlyInvoicedIncomeCzk, invoicedIncomeRecordCount, missingCurrencyConversionCount, historicalAnnualizedTotalReturnPercentage, historicalReturnPeriodStart, historicalReturnPeriodEnd]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                defaults: {$ref: '#/components/schemas/IndependenceInput'}
+                saved: {$ref: '#/components/schemas/IndependenceInput'}
+                periodStart: {type: string, format: date}
+                periodEnd: {type: string, format: date}
+                expenseTransactionCount: {type: integer}
+                contributionRecordCount: {type: integer}
+                averageMonthlyInvoicedIncomeCzk: {type: number}
+                invoicedIncomeRecordCount: {type: integer}
+                missingCurrencyConversionCount: {type: integer}
+                historicalAnnualizedTotalReturnPercentage: {type: number, nullable: true}
+                historicalReturnPeriodStart: {type: string, format: date, nullable: true}
+                historicalReturnPeriodEnd: {type: string, format: date, nullable: true}
+        IndependenceSummary:
+            type: object
+            additionalProperties: false
+            required: [withdrawalRatePercentage, targetPortfolioValueCzk, currentMonthlyWithdrawalCzk, portfolioGapCzk, fundedPercentage, monthsToTarget, targetDate, targetAge]
+            properties:
+                withdrawalRatePercentage: {type: number}
+                targetPortfolioValueCzk: {type: number}
+                currentMonthlyWithdrawalCzk: {type: number}
+                portfolioGapCzk: {type: number}
+                fundedPercentage: {type: number}
+                monthsToTarget: {type: integer, nullable: true}
+                targetDate: {type: string, format: date, nullable: true}
+                targetAge: {type: integer, nullable: true}
+        IndependencePoint:
+            type: object
+            additionalProperties: false
+            required: [date, portfolioValueCzk]
+            properties:
+                date: {type: string, format: date}
+                portfolioValueCzk: {type: number}
+        IndependenceProjection:
+            type: object
+            additionalProperties: false
+            required: [generatedAt, summary, comparison, netRealAnnualReturnPercentage, effectiveMonthlyReturnPercentage, points]
+            properties:
+                generatedAt: {type: string, format: date-time}
+                summary: {$ref: '#/components/schemas/IndependenceSummary'}
+                comparison: {type: array, items: {$ref: '#/components/schemas/IndependenceSummary'}}
+                netRealAnnualReturnPercentage: {type: number}
+                effectiveMonthlyReturnPercentage: {type: number}
+                points: {type: array, items: {$ref: '#/components/schemas/IndependencePoint'}}
+        GoalInput:
+            type: object
+            additionalProperties: false
+            required: [name, type, startDate, endDate, targetValue, repeatable]
+            properties:
+                name: {type: string, maxLength: 100, nullable: true}
+                type: {type: string, enum: [total_invested_amount, total_income, total_dividend_amount, monthly_income, portfolio_value, annual_performance, own_contributions, average_monthly_dividend]}
+                startDate: {type: string, format: date}
+                endDate: {type: string, format: date}
+                targetValue: {type: number, minimum: 0, exclusiveMinimum: true}
+                repeatable: {type: string, nullable: true, enum: [monthly, weekly, quarterly, yearly, null]}
+                scenario: {$ref: '#/components/schemas/IndependenceInput'}
         PortfolioGoal:
             type: object
             additionalProperties: false
@@ -3023,6 +3192,7 @@ components:
             properties:
                 id: {type: string, format: uuid}
                 name: {type: string, maxLength: 100, nullable: true}
+                hasScenario: {type: boolean}
                 unit: {type: string, enum: [currency, percent]}
                 type:
                     type: string

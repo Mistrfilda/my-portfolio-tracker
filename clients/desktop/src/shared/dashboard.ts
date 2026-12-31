@@ -119,6 +119,23 @@ export interface ExchangeRate {
 	source: 'CNB' | 'ECB';
 }
 
+export const goalTypes = [
+	'total_invested_amount',
+	'total_income',
+	'total_dividend_amount',
+	'monthly_income',
+	'portfolio_value',
+	'annual_performance',
+	'own_contributions',
+	'average_monthly_dividend',
+] as const;
+export const goalRepetitions = [
+	'monthly',
+	'weekly',
+	'quarterly',
+	'yearly',
+] as const;
+
 export interface PortfolioGoal {
 	id: string;
 	name: string | null;
@@ -129,19 +146,12 @@ export interface PortfolioGoal {
 		requiredMonthly: number | null;
 		projectedValue: number | null;
 	} | null;
-	type:
-		| 'total_invested_amount'
-		| 'total_income'
-		| 'total_dividend_amount'
-		| 'monthly_income'
-		| 'portfolio_value'
-		| 'annual_performance'
-		| 'own_contributions'
-		| 'average_monthly_dividend';
+	type: (typeof goalTypes)[number];
+	hasScenario?: boolean;
 	currency: Currency;
 	startDate: string;
 	endDate: string;
-	repeatable: 'monthly' | 'weekly' | 'quarterly' | 'yearly' | null;
+	repeatable: (typeof goalRepetitions)[number] | null;
 	valueAtStart: number;
 	currentValue: number;
 	targetValue: number;

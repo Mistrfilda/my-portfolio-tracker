@@ -895,6 +895,7 @@ class ApiDataIsolationTest extends ApiTestCase
 			if ($index === 2) {
 				self::assertEquals(0, $data['netDividends']);
 			}
+
 			self::assertEquals([150], array_column($data['history'], 'price'));
 			self::assertEquals([2], array_column($data['dividends'], 'grossAmountPerShare'));
 			$roe = array_find($data['models'], static fn (array $model): bool => $model['value'] === 12.5);
@@ -1691,6 +1692,84 @@ class ApiDataIsolationTest extends ApiTestCase
 		self::assertSame(-25.0, $item['goal']['completionPercent']);
 		self::assertSame($item['goal']['pace']['plannedValue'], $item['history'][0]['plannedValue']);
 		self::assertArrayNotHasKey('scenario', $item['goal']);
+	}
+
+	public function testIndependenceAndGoalChangesRespectConsentAndOwnership(): void
+	{
+		$scopes = ['finance:read', 'portfolio:read', 'portfolio:write'];
+		$owner = $this->getUserOAuthAccessToken($this->owners[0], $scopes);
+		$other = $this->getUserOAuthAccessToken($this->owners[1], $scopes);
+		$finance = '/finance/independence';
+		$goals = '/portfolio/goals';
+		foreach (['finance:read', 'portfolio:read'] as $scope) {
+			$token = $this->getUserOAuthAccessToken($this->owners[0], [$scope]);
+			$this->data($this->api('GET', $finance, $token), 403);
+		}
+
+		$this->data($this->api('GET', $finance, $this->getOAuthAccessToken($scopes)), 403);
+		$defaults = $this->data($this->api('GET', $finance, $owner));
+		self::assertArrayNotHasKey('saved', $defaults);
+		self::assertArrayHasKey('currentPortfolioValueCzk', self::section($defaults, 'defaults'));
+		$input = [
+			'currentPortfolioValueCzk' => 100000,
+			'targetMonthlyExpensesCzk' => 10000,
+			'monthlyContributionCzk' => 50000,
+			'annualNominalReturnPercentage' => 0,
+			'annualInflationPercentage' => 0,
+			'annualCostPercentage' => 0,
+			'withdrawalRatePercentage' => 4,
+			'birthYear' => 1996,
+			'plannedLifespanAge' => 80,
+		];
+		$projection = $this->data($this->api('POST', $finance, $owner, $input));
+		self::assertSame(58, self::section($projection, 'summary')['monthsToTarget']);
+		self::assertCount(59, self::section($projection, 'points'));
+		self::assertCount(3, self::section($projection, 'comparison'));
+		$never = $this->data($this->api('POST', $finance, $owner, ['monthlyContributionCzk' => 0] + $input));
+		self::assertNull(self::section($never, 'summary')['monthsToTarget']);
+		foreach (['birthYear' => 3000, 'plannedLifespanAge' => 1, 'withdrawalRatePercentage' => 0] as $key => $value) {
+			$this->data($this->api('POST', $finance, $owner, [$key => $value] + $input), 400);
+		}
+
+		$goal = [
+			'name' => ' Future ',
+			'type' => 'portfolio_value',
+			'startDate' => '2026-02-01',
+			'endDate' => '2040-12-31',
+			'targetValue' => 3000000,
+			'repeatable' => null,
+		];
+		$overview = $goals . '/overview?year=2040';
+		$this->data($this->api('GET', $overview, $owner), 400);
+		$this->data($this->api('POST', $goals, $token, $goal), 403);
+		foreach ([
+			['startDate' => '2026-02-31'],
+			['endDate' => '2025-01-01'],
+			['targetValue' => 0],
+			['type' => 'annual_performance'],
+			['type' => 'monthly_income', 'repeatable' => 'yearly'],
+			['type' => 'total_income', 'scenario' => $input],
+			['scenario' => ['annualInflationPercentage' => -100] + $input],
+		] as $invalid) {
+			$this->data($this->api('POST', $goals, $owner, $invalid + $goal), 400);
+		}
+
+		$id = $this->data($this->api('POST', $goals, $owner, ['scenario' => $input] + $goal))['id'];
+		self::assertIsString($id);
+		$item = self::section($this->data($this->api('GET', $overview, $owner)), 'items', 0, 'goal');
+		self::assertTrue($item['hasScenario']);
+		self::assertArrayNotHasKey('scenario', $item);
+		self::assertSame('Future', $item['name']);
+		$entry = $goals . '/' . $id;
+		$this->data($this->api('PUT', $entry, $other, $goal), 404);
+		$this->data($this->api('PUT', $entry, $owner, ['type' => 'total_income'] + $goal), 400);
+		$this->data($this->api('PUT', $entry, $owner, ['scenario' => $input] + $goal), 400);
+		$this->data($this->api('PUT', $entry, $owner, ['name' => 'Changed'] + $goal));
+		$item = self::section($this->data($this->api('GET', $overview, $owner)), 'items', 0, 'goal');
+		self::assertSame('Changed', $item['name']);
+		$saved = $finance . '?goalId=' . $id;
+		$this->data($this->api('GET', $saved, $other), 404);
+		self::assertEquals($input, self::section($this->data($this->api('GET', $saved, $owner)), 'saved'));
 	}
 
 	public function testActiveGoalsFollowTokenOwnerAndExcludeInactiveOrFutureGoals(): void

@@ -68,6 +68,14 @@ const desktop: DesktopBridge = {
 			ipcRenderer.invoke(REPORT_CHANNELS.workReport, id) as ReturnType<
 				ReportsBridge['workReport']
 			>,
+		independence: (goalId) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.independence, goalId) as ReturnType<
+				ReportsBridge['independence']
+			>,
+		projection: (input) =>
+			ipcRenderer.invoke(REPORT_CHANNELS.projection, input) as ReturnType<
+				ReportsBridge['projection']
+			>,
 		taxes: (year) =>
 			ipcRenderer.invoke(REPORT_CHANNELS.taxes, year) as ReturnType<
 				ReportsBridge['taxes']
@@ -154,6 +162,11 @@ const desktop: DesktopBridge = {
 			) as Promise<WriteResult>,
 		sale: (input) =>
 			ipcRenderer.invoke(WRITE_CHANNELS.sale, input) as Promise<WriteResult>,
+		saveGoal: (input) =>
+			ipcRenderer.invoke(
+				WRITE_CHANNELS.saveGoal,
+				input,
+			) as Promise<PlanningResult>,
 		saveWatchlist: (input) =>
 			ipcRenderer.invoke(
 				WRITE_CHANNELS.saveWatchlist,

@@ -1,3 +1,4 @@
+import { defaults, projection } from '../fixtures/independence';
 import { describe, it, expect, vi } from 'vitest';
 import { defaultConnection } from '../../src/main/auth/config';
 import { PortfolioClient } from '../../src/main/portfolio/client';
@@ -83,6 +84,76 @@ describe('portfolio insights', () => {
 			Response.json({ ...fundamentals, columns: [] }),
 		);
 		expect((await reports.fundamentals()).issue).toBe('invalid-response');
+	});
+});
+
+describe('financial independence and goals', () => {
+	it('only sends validated scenario parameters in a read-only POST', async () => {
+		const { request, reports } = setup();
+		const input = defaults.defaults;
+		expect(() => reports.independence('../other')).toThrow();
+		for (const bad of [
+			{ annualInflationPercentage: -100 },
+			{ currentPortfolioValueCzk: NaN },
+			{ withdrawalRatePercentage: 0 },
+			{ birthYear: 1900 },
+			{ plannedLifespanAge: 101 },
+		]) {
+			expect(() => reports.projection({ ...input, ...bad })).toThrow();
+		}
+		expect(request).not.toHaveBeenCalled();
+		request.mockResolvedValueOnce(Response.json({ ...defaults, saved: input }));
+		expect((await reports.independence(first)).data?.saved).toEqual(input);
+		request.mockResolvedValueOnce(Response.json(projection));
+		const draft = { ...input, owner: 'other' };
+		expect((await reports.projection(draft)).data).toEqual(projection);
+		const [url, config] = request.mock.calls[1]!;
+		expect(String(url)).toMatch(/finance\/independence$/);
+		expect(config?.method).toBe('POST');
+		expect(config?.body).toBe(JSON.stringify(input));
+		request.mockResolvedValueOnce(Response.json({ ...projection, points: [] }));
+		expect((await reports.projection(input)).issue).toBe('invalid-response');
+	});
+	it('confines goal changes to a valid period and keeps original scenario immutable', async () => {
+		const { request, writes } = setup();
+		const goal = {
+			id: null,
+			type: 'portfolio_value',
+			name: ' My goal ',
+			targetValue: 3000000,
+			repeatable: null,
+			startDate: '2026-05-01',
+			endDate: '2030-01-01',
+		} as const;
+		for (const bad of [
+			{ startDate: '2026-02-31' },
+			{ targetValue: 0 },
+			{ endDate: '2025-01-01' },
+			{ type: 'annual_performance' },
+			{ type: 'monthly_income', repeatable: 'quarterly' },
+			{ id: first, scenario: defaults.defaults },
+			{ id: '../other' },
+		] as const) {
+			expect(() => writes.saveGoal({ ...goal, ...bad })).toThrow();
+		}
+		expect(request).not.toHaveBeenCalled();
+		const receipt = { id: first, queued: null };
+		request.mockResolvedValueOnce(Response.json(receipt));
+		expect(
+			(await writes.saveGoal({ ...goal, scenario: defaults.defaults })).issue,
+		).toBeNull();
+		request.mockResolvedValueOnce(Response.json(receipt));
+		expect((await writes.saveGoal({ ...goal, id: first })).issue).toBeNull();
+		expect(
+			request.mock.calls.map(([url, config]) => [
+				config?.method,
+				new URL(String(url)).pathname,
+			]),
+		).toEqual([
+			['POST', '/api/v1/portfolio/goals'],
+			['PUT', '/api/v1/portfolio/goals/' + first],
+		]);
+		expect(request.mock.calls[1]![1]?.body).not.toContain('scenario');
 	});
 });
 

@@ -38,6 +38,12 @@ import type {
 	StockResearch,
 } from './research';
 
+import type {
+	IndependenceDefaults,
+	IndependenceInput,
+	IndependenceProjection,
+} from './independence';
+
 export const REPORT_CHANNELS = {
 	announcements: 'reports:announcements',
 	forecasts: 'reports:forecasts',
@@ -48,6 +54,8 @@ export const REPORT_CHANNELS = {
 	workIncome: 'reports:work-income',
 	workReports: 'reports:work-reports',
 	workReport: 'reports:work-report',
+	independence: 'reports:independence',
+	projection: 'reports:projection',
 	taxes: 'reports:taxes',
 	statistics: 'reports:statistics',
 	systemOverview: 'reports:system-overview',
@@ -185,6 +193,12 @@ export interface ReportsBridge {
 	workIncome: (year: number) => Promise<DashboardResult<WorkIncomeOverview>>;
 	workReports: (page: number) => Promise<DashboardResult<WorkReportPage>>;
 	workReport: (id: string) => Promise<DashboardResult<WorkReportDetail>>;
+	independence: (
+		goalId: string | null,
+	) => Promise<DashboardResult<IndependenceDefaults>>;
+	projection: (
+		input: IndependenceInput,
+	) => Promise<DashboardResult<IndependenceProjection>>;
 	taxes: (year: number) => Promise<DashboardResult<TaxOverview>>;
 	statistics: () => Promise<DashboardResult<PortfolioStatistics>>;
 	systemOverview: () => Promise<DashboardResult<SystemOverview>>;

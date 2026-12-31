@@ -37,6 +37,7 @@ class ApiAuthenticationMiddlewareFactory
 		bool $requireUser = false,
 		array $alternativeScopes = [],
 		string|null $resourceMetadataPath = null,
+		OAuthScope|null $additionalRequiredScope = null,
 	): ApiAuthenticationMiddleware
 	{
 		return new ApiAuthenticationMiddleware(
@@ -53,6 +54,7 @@ class ApiAuthenticationMiddlewareFactory
 			$alternativeScopes,
 			$resourceMetadataPath,
 			$this->originResolver,
+			$additionalRequiredScope,
 		);
 	}
 
