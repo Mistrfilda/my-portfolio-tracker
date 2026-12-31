@@ -12,7 +12,7 @@ The PHP application stays in place. There is no root npm workspace: installing o
 
 ## Current scope
 
-The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, performance comparisons, saved reports, stock and cryptocurrency positions, a dividend calendar, watchlists, stock research, saved AI investment plans, Portu portfolios and investment goals. [Finance](#finance) covers expenses, work income, standup reports and taxes. The app opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. You can record Portu balances, stock purchases and sales, manage personal watchlist targets and maintain dividend scenarios in the desktop app. Finance stays read-only. Use the web application to create reports and investment plans.
+The desktop includes a macOS window, sidebar navigation, appearance settings, public-client OAuth login, a personal dashboard, performance comparisons, saved reports, stock and cryptocurrency positions, a dividend calendar, watchlists, stock research, saved AI investment plans, Portu portfolios and investment goals. [Finance](#finance) covers expenses, work income, standup reports, financial independence and taxes. The app opens the server's login/consent page in the system browser, restores and refreshes the saved session, displays the user returned by `/api/v1/me`, and supports logout. You can record Portu balances, stock purchases and sales, manage portfolio goals and watchlist targets, and maintain dividend scenarios in the desktop app. Finance reports and projections are read-only. Saving a goal is a separate portfolio operation. Use the web application to create reports and investment plans.
 
 The initial target is Apple Silicon (arm64), matching the development machine. Intel macOS, Windows, and Linux packages are not configured. The application identifier is `com.mistrfilda.portfolio.desktop`.
 
@@ -150,7 +150,7 @@ clients/desktop/
 │           ├── features/
 │           │   ├── assets/    Cryptocurrency, Portu and goal reports
 │           │   ├── dashboard/ Portfolio panels, loading and formatting
-│           │   ├── finance/   Expenses, work income, standup reports and taxes
+│           │   ├── finance/   Expenses, work income, standups, projections and taxes
 │           │   ├── plans/     Saved AI investment plans and allocation details
 │           │   ├── reports/   Sales, calendar, forecast and dividend history
 │           │   ├── research/  Watchlists, prices, valuations and saved AI analyses
@@ -173,9 +173,9 @@ Main owns operating-system capabilities. Preload exposes `getAppInfo()`, a `sess
 - Cryptocurrency, Portu and goals use `reports.crypto()`, `reports.cryptoClosed(rates)`, `reports.portu()` and `reports.goalOverview(year)`.
 - Statistics use `reports.statistics()`, `reports.periodReports(page)` and `reports.periodReport(id)`.
 - System information uses `reports.systemOverview()`.
-- Saved AI analyses use `reports.aiAnalyses(page, type)` and `reports.aiAnalysis(id)`.
+- Saved AI analyses use `reports.aiAnalyses(page, type, search)` and `reports.aiAnalysis(id)`.
 - Saved investment plans use `reports.investmentPlans(page)` and `reports.investmentPlan(id)`.
-- Finance uses `reports.expenses(year, month)`, `reports.workIncome(year)`, `reports.workReports(page)`, `reports.workReport(id)` and `reports.taxes(year)`.
+- Finance uses `reports.expenses(year, month)`, `reports.workIncome(year)`, `reports.independence(goalId)`, `reports.projection(input)`, `reports.workReports(page)`, `reports.workReport(id)` and `reports.taxes(year)`.
 
 The renderer is ordinary React with no Node access. It cannot choose IPC channels, authentication URLs, API paths, HTTP headers or token values. Main validates every IPC sender and rejects unexpected arguments.
 
@@ -208,12 +208,12 @@ The command saves one private desktop message without contacting Discord. Look f
 
 After login, the overview loads six GET endpoints.
 
-- `/api/v1/dashboard/summary` provides open-position value, cost and profit in CZK, allocation by asset and stock trading currency, lifetime performance, annual dividend entitlements, the remaining dividend forecast and daily stock movers.
+- `/api/v1/dashboard/summary` provides open-position value, cost and profit in CZK, allocation by asset and stock trading currency, lifetime performance, annual dividend entitlements, the remaining dividend forecast and stock movers over one trading day, seven days and 30 days. Quote download times for stocks and crypto and the Portu update date help identify old data.
 - `/api/v1/dashboard/history` provides portfolio balances, current year and month returns, and calendar statistics. Deploy the new backend route to enable history. On older servers the overview remains available with a history warning.
 - `/api/v1/portfolio/dividends?limit=8` provides personal entitlements in the record currency and announced payment dates.
 - `/api/v1/stock-dividends` supplies **Před rokem**. As on the web, this shows the first eight company events from 380 days ago, sorted by ex-date. Gross and net amounts are per share.
 - `/api/v1/exchange-rates` returns twelve shared currency pairs with their effective dates and sources.
-- `/api/v1/portfolio/goals` provides active goals and their stored progress. **Detail cílů** shows dates, starting values, targets, the plan to date and any available annual dividend forecast.
+- `/api/v1/portfolio/goals` provides active goals and their stored progress. **Detail cílů** shows dates, starting values, targets, the plan to date and any available annual dividend forecast. **Vývoj cíle** selects that goal in its end year.
 
 The goals panel groups annual goals under **Roční cíle**, monthly recurring goals and full calendar-month goals under **Měsíční cíle**, and quarterly, weekly or custom periods under **Další cíle portfolia**. Only the progress bar is limited to 0–100%. The text retains the full completion percentage calculated by the server. Empty and unavailable goals have distinct states. The light and dark themes share the web application's blue accent; gains and losses retain their semantic colors.
 
@@ -247,7 +247,7 @@ Deploy `GET /api/v1/system/overview` with the desktop update. It requires a user
 
 The screen shows total stock value, historical invested cost and profit in CZK, then holdings with prices, pieces, portfolio weights, gross dividend yields and broker-currency profits. Search accepts company names and tickers without requiring Czech diacritics. Currency filtering and sorting do not change portfolio totals or weights. Selecting a holding shows each purchase's date, pieces, unit price, stored broker cost, current value and profit, plus separate trading- and broker-currency summaries.
 
-Daily movers link to the corresponding holding. Click column headers to sort. Prices and absolute profits sort within each currency. The two dividend yield columns share a relative scale across all open holdings, including filtered rows. **Sloupce** controls visibility and yield colors. Only these appearance preferences persist alongside the theme.
+Movers link to the corresponding holding. Hover over a purchase marker or a table row to highlight both. Click to keep the selection. The vertical line marks the current quote. Click column headers to sort. Prices and absolute profits sort within each currency. The two dividend yield columns share a relative scale across all open holdings, including filtered rows. **Sloupce** controls visibility and yield colors. Only these appearance preferences persist alongside the theme.
 
 Calculations reuse the existing stock position and currency services. Total invested CZK uses historical broker-cost conversions; individual broker costs retain their stored currencies. Dividend yields use the web's gross dividend events since 365 days ago, including announced future events, and are not personal net income or settled payments. A zero price or purchase-cost denominator yields an unavailable percentage. Quote timestamps are separate from the response assembly time.
 
@@ -275,7 +275,7 @@ Deploy these four GET endpoints with the desktop update. They require a user tok
 
 **Cíle portfolia** loads `/api/v1/portfolio/goals/overview` by end year. Omitting `year` selects the server's current year. The web and desktop share the same results and streak calculation. Only completed goals count toward success rates. Select a month to inspect its recurring goals, or filter by status and choose an individual goal to compare recorded progress with its plan and target. The detail shows milestones at 25%, 50%, 75% and 100%. For active goals it shows the gap to the plan and the required monthly amount or projected net dividend income when applicable.
 
-Create and edit goals in the web application. Portfolio value follows current market prices. Calendar-year time-weighted return uses percentages and expresses differences in percentage points. Own contributions are estimated from portfolio performance records. Average monthly dividend income uses net payments over the last 12 complete calendar months, including months with no payments.
+Use **Vytvořit cíl** or **Upravit cíl** in the desktop app. Saving selects the goal in its end year. The scheduled portfolio update starts eligible new goals. **Otevřít scénář** reloads the original assumptions of a financial independence goal and projects forward from today. Portfolio value follows current market prices. Calendar-year time-weighted return uses percentages and expresses differences in percentage points. Own contributions are estimated from portfolio performance records. Average monthly dividend income uses net payments over the last 12 complete calendar months, including months with no payments.
 
 ## Watchlists and stock research
 
@@ -283,17 +283,17 @@ Deploy the research queries together with [OpenAPI](openapi.yaml). They require 
 
 **Watchlist** loads `GET /api/v1/portfolio/watchlist`. Personal entries and targets are separate from the shared catalog's watchlist flag. Matching follows the web's exchange aliases, ticker and target currency. An exact single match pre-fills the comparison. With several matches, choose a quote explicitly. Manual prices stay in the current view. The percentage is the change from the selected price to the target.
 
-**Valuace** loads `GET /api/v1/portfolio/valuations` for stocks enabled for valuation. The backend uses the web's model consensus, analyst estimates, dividend safety score and margin calculation. Only the authenticated user's latest AI price can contribute. Incompatible currencies are excluded from the blended price. The percentage is relative to the current quote.
+**Valuace** loads `GET /api/v1/portfolio/valuations` for stocks enabled for valuation. The backend uses the web's model consensus, analyst estimates, dividend safety score and margin calculation. Only the authenticated user's latest AI price can contribute. Incompatible currencies are excluded from the blended price. The percentage is relative to the current quote. The stock detail chart compares that quote with the arithmetic model mean, consensus, available model prices, analyst estimates and the personal AI estimate in the same currency.
 
 **Fundamenty** loads `GET /api/v1/portfolio/valuations/fundamentals` on demand. The backend supplies the same metric groups as the web comparison. Monetary columns sort by the CZK equivalent, with missing conversions last. The original amount is still visible in the original currency view.
 
-**Detail akcie** opens from holdings, expanded sales, watchlist quotes and valuations. `GET /api/v1/portfolio/stocks/{id}/research` returns the user's open share count, a year of price history, up to eight company dividend events, individual valuation models and up to five recent analyses linked to the stock and owned by the user. The desktop displays selected result fields as plain text. It cannot start a run or retrieve prompts, raw model output or other companies' results through this view.
+**Detail akcie** opens from holdings, expanded sales, watchlist quotes and valuations. `GET /api/v1/portfolio/stocks/{id}/research` returns the user's open share count, a year of price history, up to eight company dividend events, individual valuation models and up to five recent analyses linked to the stock and owned by the user. Choose a range from the last two quotes to a year, inspect the high and low, and toggle open purchase markers or the volume-weighted average purchase price. The return panel combines open-position price gains with recorded net dividends for the stock. It omits the combined result when dividend and quote currencies differ. The desktop displays selected result fields as plain text. It cannot start a run or retrieve prompts, raw model output or other companies' results through this view.
 
 ## AI analyses
 
-**AI analýzy** uses the existing user token with `portfolio:read`. Deploy the two GET routes in [OpenAPI](openapi.yaml) with the desktop update. The history at `/api/v1/portfolio/ai-analyses?page=1` returns the user's runs, newest first, ten per page. The optional `type` filter applies before pagination. Pending runs appear in history and cannot be opened.
+**AI analýzy** uses the existing user token with `portfolio:read`. Deploy the two GET routes in [OpenAPI](openapi.yaml) with the desktop update. The history at `/api/v1/portfolio/ai-analyses?page=1` returns the user's runs, newest first, ten per page. The optional `type` and `search` filters apply before pagination. Search matches names and tickers across history. Pending runs appear in history and cannot be opened.
 
-The page opens the first completed run on the selected page through `/api/v1/portfolio/ai-analyses/{id}`. The user can read saved summaries, filter the run's companies by ticker, name or AI suggestion, and expand each result. Market and daily summaries can have no company results. Generating and importing analyses remain web operations. Prompts, input snapshots and raw model responses stay on the server.
+The page opens the first completed run on the selected page through `/api/v1/portfolio/ai-analyses/{id}`. The user can read saved summaries, filter the run's companies by group, ticker, name or AI suggestion, and expand each result. Recommendation counts act as filters. Short summaries appear alongside the history entry and individual company results when available. Market and daily summaries can have no company results. Generating and importing analyses remain web operations. Prompts, input snapshots and raw model responses stay on the server.
 
 The desktop groups purchases and additions first, followed by holds, monitoring and other suggestions, then sales. Tickers sort naturally within each group. The analysis and stock detail views use the price and forward annual dividend yield saved for that company at analysis time. Yield colors compare positive yields across the full run, even when filtered. The saved margin of safety is relative to the AI fair value. Older servers and analyses can omit these figures.
 
@@ -305,17 +305,19 @@ Only completed plans open through `/api/v1/portfolio/investment-plans/{id}`. The
 
 ## Finance
 
-The four Finance screens read the signed-in user's data through five GET endpoints under `/api/v1/finance`. They require a separate `finance:read` grant. The application loads each report on demand and keeps it in memory for the current account.
+Finance reads the signed-in user's data under `/api/v1/finance`. All reports require a separate `finance:read` grant. The application loads each report on demand and keeps it in memory for the current account.
 
-- **Přehled výdajů** uses `/expenses?year=2026` with an optional `month`. The settlement date selects the period. Investments, accounts and category totals retain the signed amounts. A supplementary tag filters the category breakdown only. Dividend income uses the ex-date and is unavailable if an exchange rate is missing.
-- **Příjmy z práce** uses `/work-income?year=2026`. The current month's goal and working days support a local estimate of the hours needed. Entering a target leaves saved goals unchanged.
+- **Přehled výdajů** uses `/expenses?year=2026` with an optional `month`. The settlement date selects the period. Investments, accounts and category totals retain the signed amounts. Compare monthly spending with the previous year, include investments in the chart and review category changes. Account, tag and text filters narrow the payment breakdown only. Dividend income uses the ex-date and is unavailable if an exchange rate is missing.
+- **Příjmy z práce** uses `/work-income?year=2026`. The current month remains visible while browsing another year. The five nearby milestones and full table use CZK 90,000 to 145,000 in steps of 5,000 plus the active monthly income goal. Exclude individual working days or try a custom amount, daily hours or total monthly hours locally. Czech holidays and weekends are excluded. Compare earnings or hours with the same period of the previous year. Estimates leave saved goals unchanged.
 - **Pracovní přehledy** uses `/work-reports?page=1` and `/work-reports/{id}`. The detail includes sanitized project entries and the saved standup outline. Opening it does not contact Harvest, GitLab or an AI service.
+- **Finanční nezávislost** also requires `portfolio:read`. `GET /independence` supplies portfolio value, 12 complete months of expenses and contributions, and return assumptions. An optional `goalId` loads the owner’s saved scenario. `POST /independence` previews the scenario with the web calculator, including the projected target date and comparisons at 3%, 3.5% and 4%. The read-only POST keeps inputs out of the URL. After changing inputs, choose **Přepočítat** before saving a goal.
 - **Daně a odvody** uses `/taxes?year=2026`. The last completed snapshot has its own dates and remains visible if a newer job is pending or failed. Use the web application to edit tax inputs or request a new calculation.
 
 ## Recording portfolio changes
 
 Write operations under `/api/v1/portfolio` require a user token with `portfolio:write`. They update records in the tracker only. There is no connection to a brokerage trading system.
 
+- **Cíle portfolia** uses `portfolio.saveGoal(input)` to create a goal with `POST /goals` or edit it with `PUT /goals/{id}`. **Vytvořit cíl ze scénáře** pre-fills a portfolio value target and its date when reached within the horizon. Only creation can attach a scenario. Editing preserves the type and original assumptions.
 - **Portu → Aktualizovat hodnotu** posts to `/portu/values`. Choose whether to update the current balance along with the historical value. Replacing an existing entry requires confirmation and the previously displayed amounts. The server rejects stale data.
 - **Akcie a pozice → Přidat pozici** loads the stock catalogue and active personal broker accounts from `GET /stocks/order-options` with `portfolio:read`. It posts the purchase to `/stocks/purchases`. The default broker total is the number of shares times the unit price in the trading currency. Enter the actual broker amount and currency separately when they differ.
 - **Akcie a pozice → Uzavřít** posts the sale of one full purchase lot to `/stocks/sales`. The price is per share in the trading currency. Broker proceeds must use the purchase's settlement currency.
@@ -323,7 +325,7 @@ Write operations under `/api/v1/portfolio` require a user token with `portfolio:
 - **Dividendy → Predikce** creates a scenario with `POST /dividends/forecasts` and updates the trend with `PUT /dividends/forecasts/{id}`. Select the yearly default for the calendar or request recalculation of a single scenario or all active scenarios (current and future years).
 - **Predikce → Podle společností → Upravit odhad** replaces the per-share estimates with `PUT /dividends/forecasts/{id}/estimates/{recordId}`. Regular values cover one payment. Special values cover the year. Empty fields allow the server to calculate the corresponding amounts. Zero is an explicit override.
 
-Creating a scenario or changing its trend or estimates queues recalculation after persistence. The desktop checks for completion for a limited time. Use **Obnovit** to check later. If dispatch fails after saving, retry **Přepočítat** on the saved scenario. These operations use the existing `portfolio:write` permission. Deploy the updated API and OpenAPI together before updating the client.
+Creating a dividend scenario or changing its trend or estimates queues recalculation after persistence. The desktop checks for completion for a limited time. Use **Obnovit** to check later. If dispatch fails after saving, retry **Přepočítat** on the saved scenario. These operations use the existing `portfolio:write` permission. Deploy the updated API and OpenAPI together before updating the client.
 
 Main validates each payload and serializes writes with session changes. It never automatically retries a write. If confirmation is lost, check the refreshed portfolio before making another entry. Separate purchases with identical details are distinct records.
 
