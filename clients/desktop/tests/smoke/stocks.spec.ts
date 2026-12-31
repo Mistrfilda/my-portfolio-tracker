@@ -108,6 +108,16 @@ test('shows holdings and purchase lots, filters and sorts, and clears personal d
 				.getByRole('table', { name: 'Jednotlivé nákupy Example Technology' })
 				.getByRole('row'),
 		).toHaveCount(3);
+		const marker = page.getByRole('button', { name: /^Nákup za / }).first();
+		await marker.click();
+		await expect(marker).toHaveAttribute('aria-pressed', 'true');
+		await expect(
+			page
+				.getByRole('table', { name: 'Jednotlivé nákupy Example Technology' })
+				.getByRole('row', { selected: true }),
+		).toHaveCount(1);
+		await marker.click();
+		await expect(marker).toHaveAttribute('aria-pressed', 'false');
 		await expect(
 			page.getByText('Obchodní měna · USD', { exact: true }),
 		).toBeVisible();

@@ -51,7 +51,7 @@ final readonly class WorkIncomePlan
 	/** @var list<ImmutableDateTime> */
 	public array $workingDays;
 
-	/** @var list<float> */
+	/** @var non-empty-list<float> */
 	public array $milestones;
 
 	public function __construct(ImmutableDateTime $now, CzechHolidayService $holidays, float|null $goal)

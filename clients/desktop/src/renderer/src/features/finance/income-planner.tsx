@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, Calculator, Target } from 'lucide-react';
 import type { WorkIncomePlan } from '../../../../shared/finance';
 import { cn } from '@/lib/utils';
@@ -23,6 +23,8 @@ export function IncomePlanner({
 	plan: WorkIncomePlan;
 	legacyDays: number | null;
 }) {
+	const calculatorPanel = useRef<HTMLDivElement>(null);
+	const fullPlan = useRef<HTMLDivElement>(null);
 	const [excluded, setExcluded] = useState<string[]>([]);
 	const [custom, setCustom] = useState('');
 	const [fallback, setFallback] = useState('');
@@ -53,6 +55,9 @@ export function IncomePlanner({
 		: plan.hours;
 	function choose(n: number) {
 		setCustom(String(n));
+		requestAnimationFrame(() =>
+			calculatorPanel.current?.scrollIntoView({ block: 'nearest' }),
+		);
 		setEstimate({
 			daily: days > 0,
 			minutes: days
@@ -244,7 +249,13 @@ export function IncomePlanner({
 						<Button
 							variant="ghost"
 							size="sm"
-							onClick={() => expand(!expanded)}
+							onClick={() => {
+								expand(!expanded);
+								if (!expanded)
+									requestAnimationFrame(() =>
+										fullPlan.current?.scrollIntoView({ block: 'nearest' }),
+									);
+							}}
 							aria-expanded={expanded}
 						>
 							{expanded ? 'Sbalit' : 'Všechny (' + all.length + ')'}
@@ -287,167 +298,174 @@ export function IncomePlanner({
 				</Panel>
 			</div>
 			{estimate && (
-				<Panel
-					title="Kalkulačka příjmu"
-					actions={
-						<Segments
-							label="Režim kalkulačky"
-							options={
-								days
-									? [
-											{ value: 'daily', label: 'Na den' },
-											{ value: 'monthly', label: 'Za měsíc' },
-										]
-									: [{ value: 'monthly', label: 'Za měsíc' }]
-							}
-							value={estimate.daily ? 'daily' : 'monthly'}
-							onChange={(mode) => {
-								const daily = mode === 'daily';
-								setEstimate({
-									daily,
-									minutes: Math.round(
-										(daily
-											? Math.max(0, projected - plan.hours) / days
-											: projected) * 60,
-									),
-								});
-							}}
-						/>
-					}
-				>
-					<div className="grid grid-cols-[1.6fr_1fr] items-center gap-6">
-						<div>
-							<div className="flex items-center justify-between">
-								<Button
-									size="sm"
-									variant="outline"
-									aria-label="Ubrat čas"
-									onClick={() =>
-										setEstimate({
-											...estimate,
-											minutes: Math.max(
-												0,
-												estimate.minutes - (estimate.daily ? 15 : 60),
-											),
-										})
-									}
-								>
-									−
-								</Button>
-								<strong>
-									{duration(estimate.minutes)}{' '}
-									{estimate.daily ? 'denně' : 'za měsíc'}
-								</strong>
-								<Button
-									size="sm"
-									variant="outline"
-									aria-label="Přidat čas"
-									onClick={() =>
-										setEstimate({
-											...estimate,
-											minutes: estimate.minutes + (estimate.daily ? 15 : 60),
-										})
-									}
-								>
-									+
-								</Button>
-							</div>
-							<input
-								type="range"
-								min={0}
-								max={Math.max(estimate.minutes, estimate.daily ? 720 : 12000)}
-								aria-label="Plánovaný čas"
-								aria-valuetext={duration(estimate.minutes)}
-								className="my-3 w-full accent-primary"
-								value={estimate.minutes}
-								onChange={(e) =>
-									setEstimate({ ...estimate, minutes: Number(e.target.value) })
+				<div ref={calculatorPanel}>
+					<Panel
+						title="Kalkulačka příjmu"
+						actions={
+							<Segments
+								label="Režim kalkulačky"
+								options={
+									days
+										? [
+												{ value: 'daily', label: 'Na den' },
+												{ value: 'monthly', label: 'Za měsíc' },
+											]
+										: [{ value: 'monthly', label: 'Za měsíc' }]
 								}
+								value={estimate.daily ? 'daily' : 'monthly'}
+								onChange={(mode) => {
+									const daily = mode === 'daily';
+									setEstimate({
+										daily,
+										minutes: Math.round(
+											(daily
+												? Math.max(0, projected - plan.hours) / days
+												: projected) * 60,
+										),
+									});
+								}}
 							/>
-							<div className="flex flex-wrap gap-1">
-								{plan.hourOptions.map((h) => (
+						}
+					>
+						<div className="grid grid-cols-[1.6fr_1fr] items-center gap-6">
+							<div>
+								<div className="flex items-center justify-between">
 									<Button
-										size="xs"
-										key={h}
-										variant="secondary"
-										title={money(h * rate)}
+										size="sm"
+										variant="outline"
+										aria-label="Ubrat čas"
 										onClick={() =>
-											setEstimate({ daily: false, minutes: h * 60 })
+											setEstimate({
+												...estimate,
+												minutes: Math.max(
+													0,
+													estimate.minutes - (estimate.daily ? 15 : 60),
+												),
+											})
 										}
 									>
-										{hours(h)}
+										−
 									</Button>
-								))}
+									<strong>
+										{duration(estimate.minutes)}{' '}
+										{estimate.daily ? 'denně' : 'za měsíc'}
+									</strong>
+									<Button
+										size="sm"
+										variant="outline"
+										aria-label="Přidat čas"
+										onClick={() =>
+											setEstimate({
+												...estimate,
+												minutes: estimate.minutes + (estimate.daily ? 15 : 60),
+											})
+										}
+									>
+										+
+									</Button>
+								</div>
+								<input
+									type="range"
+									min={0}
+									max={Math.max(estimate.minutes, estimate.daily ? 720 : 12000)}
+									aria-label="Plánovaný čas"
+									aria-valuetext={duration(estimate.minutes)}
+									className="my-3 w-full accent-primary"
+									value={estimate.minutes}
+									onChange={(e) =>
+										setEstimate({
+											...estimate,
+											minutes: Number(e.target.value),
+										})
+									}
+								/>
+								<div className="flex flex-wrap gap-1">
+									{plan.hourOptions.map((h) => (
+										<Button
+											size="xs"
+											key={h}
+											variant="secondary"
+											title={money(h * rate)}
+											onClick={() =>
+												setEstimate({ daily: false, minutes: h * 60 })
+											}
+										>
+											{hours(h)}
+										</Button>
+									))}
+								</div>
+							</div>
+							<div
+								className="space-y-2 rounded-xl bg-muted/60 p-4 text-sm"
+								aria-live="polite"
+							>
+								<p>Odhad za měsíc · {hours(projected)}</p>
+								<strong className="text-2xl">
+									{rate > 0 ? money(projected * rate) : 'Chybí sazba'}
+								</strong>
+								{goal && rate > 0 && (
+									<p>
+										{money(Math.abs(projected * rate - goal))}{' '}
+										{projected * rate >= goal ? 'nad cílem' : 'do cíle'}
+									</p>
+								)}
+								{projected < plan.hours && (
+									<p className="text-warning">
+										Odhad je nižší než odpracovaný čas.
+									</p>
+								)}
+								{selected && (
+									<Button
+										size="sm"
+										variant="outline"
+										onClick={() => choose(selected)}
+									>
+										Dorovnat {money(selected)}
+									</Button>
+								)}
 							</div>
 						</div>
-						<div
-							className="space-y-2 rounded-xl bg-muted/60 p-4 text-sm"
-							aria-live="polite"
-						>
-							<p>Odhad za měsíc · {hours(projected)}</p>
-							<strong className="text-2xl">
-								{rate > 0 ? money(projected * rate) : 'Chybí sazba'}
-							</strong>
-							{goal && rate > 0 && (
-								<p>
-									{money(Math.abs(projected * rate - goal))}{' '}
-									{projected * rate >= goal ? 'nad cílem' : 'do cíle'}
-								</p>
-							)}
-							{projected < plan.hours && (
-								<p className="text-warning">
-									Odhad je nižší než odpracovaný čas.
-								</p>
-							)}
-							{selected && (
-								<Button
-									size="sm"
-									variant="outline"
-									onClick={() => choose(selected)}
-								>
-									Dorovnat {money(selected)}
-								</Button>
-							)}
-						</div>
-					</div>
-				</Panel>
+					</Panel>
+				</div>
 			)}
 			{expanded && (
-				<Panel title="Kompletní plán cílů">
-					<table className="w-full text-right text-sm">
-						<thead className="text-xs text-muted-foreground">
-							<tr>
-								<th className="text-left">Částka</th>
-								<th>Celkem</th>
-								<th>Zbývá</th>
-								<th>Ø / kalendářní den</th>
-								<th>Ø / pracovní den</th>
-							</tr>
-						</thead>
-						<tbody className="divide-y">
-							{all.map((n) => (
-								<tr key={n}>
-									<td className="py-2 text-left">
-										<button
-											className="font-semibold text-primary"
-											onClick={() => choose(n)}
-										>
-											{money(n)}
-										</button>
-									</td>
-									<td>{duration(remainingMinutes(0, n, rate))}</td>
-									<td>{duration(left(n))}</td>
-									<td>
-										{legacyDays === null
-											? duration(left(n, plan.calendarDays))
-											: '—'}
-									</td>
-									<td>{duration(left(n, days))}</td>
+				<div ref={fullPlan}>
+					<Panel title="Kompletní plán cílů">
+						<table className="w-full text-right text-sm">
+							<thead className="text-xs text-muted-foreground">
+								<tr>
+									<th className="text-left">Částka</th>
+									<th>Celkem</th>
+									<th>Zbývá</th>
+									<th>Ø / kalendářní den</th>
+									<th>Ø / pracovní den</th>
 								</tr>
-							))}
-						</tbody>
-					</table>
-				</Panel>
+							</thead>
+							<tbody className="divide-y">
+								{all.map((n) => (
+									<tr key={n}>
+										<td className="py-2 text-left">
+											<button
+												className="font-semibold text-primary"
+												onClick={() => choose(n)}
+											>
+												{money(n)}
+											</button>
+										</td>
+										<td>{duration(remainingMinutes(0, n, rate))}</td>
+										<td>{duration(left(n))}</td>
+										<td>
+											{legacyDays === null
+												? duration(left(n, plan.calendarDays))
+												: '—'}
+										</td>
+										<td>{duration(left(n, days))}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</Panel>
+				</div>
 			)}
 		</div>
 	);

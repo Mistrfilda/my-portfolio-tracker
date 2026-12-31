@@ -62,7 +62,15 @@ class WorkMonthlyIncomePresenter extends BaseAdminPresenter
 		$goal = $goal !== null && $goal > 0 ? $goal : null;
 		$plan = new WorkIncomePlan($now, $this->czechHolidayService, $goal);
 		$goals = $plan->milestones;
-		$weekdays = ['Mon' => 'Po', 'Tue' => 'Út', 'Wed' => 'St', 'Thu' => 'Čt', 'Fri' => 'Pá'];
+		$weekdays = [
+			'Mon' => 'Po',
+			'Tue' => 'Út',
+			'Wed' => 'St',
+			'Thu' => 'Čt',
+			'Fri' => 'Pá',
+			'Sat' => 'So',
+			'Sun' => 'Ne',
+		];
 		$days = [];
 		foreach ($plan->workingDays as $date) {
 			$days[] = $weekdays[$date->format('D')] . ' ' . $date->format('j.');

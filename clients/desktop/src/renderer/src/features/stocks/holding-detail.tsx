@@ -30,7 +30,18 @@ export function HoldingDetail({
 	const min = Math.min(...prices),
 		max = Math.max(...prices);
 	const offset = (price: number) =>
-		(max === min ? 50 : 3 + ((price - min) / (max - min)) * 94) + '%';
+		max === min ? 50 : 3 + ((price - min) / (max - min)) * 94;
+	// Keep adjacent or identical purchase prices independently selectable.
+	const lanes: number[] = [];
+	const markers = [...holding.positions]
+		.sort((a, b) => a.purchasePrice - b.purchasePrice)
+		.map((position) => {
+			const left = offset(position.purchasePrice);
+			const free = lanes.findIndex((previous) => left - previous >= 4);
+			const lane = free === -1 ? lanes.length : free;
+			lanes[lane] = left;
+			return { position, left, lane };
+		});
 	const toggle = (id: string) => pin(pinned === id ? null : id);
 	const metrics = [
 		{
@@ -92,18 +103,22 @@ export function HoldingDetail({
 							Svislá čára · aktuální cena
 						</span>
 					</div>
-					<div className="relative my-5 h-2 rounded-full bg-muted">
+					<div
+						className="relative my-3"
+						style={{ height: Math.max(1, lanes.length) * 22 }}
+					>
+						<div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-muted" />
 						<span
-							className="absolute -top-2 h-6 border-l-2 border-foreground"
-							style={{ left: offset(stock.currentPrice) }}
+							className="absolute inset-y-0 border-l-2 border-foreground"
+							style={{ left: offset(stock.currentPrice) + '%' }}
 						/>
-						{holding.positions.map((p) => (
+						{markers.map(({ position: p, left, lane }) => (
 							<button
 								type="button"
 								key={p.id}
-								style={{ left: offset(p.purchasePrice) }}
+								style={{ left: left + '%', top: 11 + lane * 22 }}
 								className={cn(
-									'absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-chart-1 hover:z-10 focus:z-10',
+									'absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-chart-1 hover:z-10 focus:z-10',
 									selected === p && 'z-10 ring-2 ring-primary',
 								)}
 								aria-pressed={pinned === p.id}

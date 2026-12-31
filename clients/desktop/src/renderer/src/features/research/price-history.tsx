@@ -58,6 +58,10 @@ export default function PriceHistory({
 	const latest = research?.valuation.quote.price;
 	const gain = latest == null ? null : latest * count - cost;
 	const net = research?.netDividends;
+	const priceShare =
+		gain !== null && gain >= 0 && net != null && net >= 0 && gain + net > 0
+			? (gain / (gain + net)) * 100
+			: null;
 	const since = new Date(generatedAt.slice(0, 10));
 	since.setUTCDate(since.getUTCDate() - days[label]);
 	const start = since.toISOString().slice(0, 10);
@@ -173,6 +177,22 @@ export default function PriceHistory({
 							</div>
 						))}
 					</dl>
+					{priceShare !== null && (
+						<div className="mt-4 text-xs tabular-nums text-muted-foreground">
+							<div className="mb-1.5 flex flex-wrap justify-between gap-2">
+								<span>Změna ceny · {percent(priceShare, false, 1)}</span>
+								<span>
+									Čisté dividendy · {percent(100 - priceShare, false, 1)}
+								</span>
+							</div>
+							<div className="h-2 overflow-hidden rounded-full bg-positive">
+								<div
+									className="h-full bg-chart-1"
+									style={{ width: priceShare + '%' }}
+								/>
+							</div>
+						</div>
+					)}
 					{net === null && (
 						<p className="mt-2 text-xs text-warning">
 							Dividendy jsou v jiné měně. Součet není k dispozici.

@@ -69,12 +69,22 @@ function draw(canvas: HTMLCanvasElement, range: BalanceRange | PriceRange) {
 	const { label, points } = range;
 	const purchases = 'currency' in range ? (range.purchases ?? []) : [];
 	const average = 'currency' in range ? range.average : null;
-	const dates = [
-		...new Set([...points.map((p) => p.date), ...purchases.map((p) => p.date)]),
-	].sort();
-	const prices = new Map(
-		points.map((p) => [p.date, 'price' in p ? p.price : p.currentValue]),
+	const dates = points.map((point) => point.date);
+	const prices: (number | null)[] = points.map((point) =>
+		'price' in point ? point.price : point.currentValue,
 	);
+	if (purchases.length) {
+		const quotes = new Set(dates);
+		for (const { date } of purchases) {
+			if (quotes.has(date)) continue;
+			quotes.add(date);
+			const next = dates.findIndex((day) => day > date);
+			const index = next === -1 ? dates.length : next;
+			dates.splice(index, 0, date);
+			prices.splice(index, 0, null);
+		}
+	}
+	const finalQuote = dates.lastIndexOf(points.at(-1)?.date ?? '');
 	const lots = new Map<string, { price: number; pieces: number }[]>();
 	for (const purchase of purchases) {
 		const day = lots.get(purchase.date) ?? [];
@@ -102,13 +112,13 @@ function draw(canvas: HTMLCanvasElement, range: BalanceRange | PriceRange) {
 			datasets: [
 				{
 					label: currency ? 'Cena' : (series?.label ?? 'Hodnota'),
-					data: dates.map((d) => prices.get(d) ?? null),
+					data: prices,
 					spanGaps: true,
 					borderColor: line,
 					borderWidth: 3,
 					fill: 'start',
 					pointRadius: (ctx) =>
-						ctx.dataIndex === points.length - 1
+						ctx.dataIndex === finalQuote
 							? 4
 							: daily && points.length <= 8
 								? 3

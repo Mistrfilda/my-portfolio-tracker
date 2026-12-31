@@ -140,7 +140,16 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 		await expect(detail).toHaveAttribute('aria-expanded', 'false');
 		await detail.click();
 		await expect(page.getByText('1 500 000 Kč', { exact: true })).toBeVisible();
+		await expect(
+			page.getByRole('link', { name: 'Vývoj cíle' }).first(),
+		).toHaveAttribute('href', '/goals?year=2026&goal=goal-invested');
 		await page.getByRole('button', { name: 'Skrýt detail' }).click();
+		const period = page.getByRole('group', { name: 'Období výkonnosti akcií' });
+		await period.getByRole('button', { name: '7 dní' }).click();
+		await expect(page.getByText('Nejlepší změna za 7 dní')).toBeVisible();
+		await period.getByRole('button', { name: '30 dní' }).click();
+		await expect(page.getByText('Nejlepší změna za 30 dní')).toBeVisible();
+		await period.getByRole('button', { name: '1 den' }).click();
 
 		await expect(
 			page.getByRole('button', { name: '1R', exact: true }),
