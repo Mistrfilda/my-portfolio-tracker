@@ -1,6 +1,19 @@
 {templateType App\Stock\AiAnalysis\UI\StockAiAnalysisTemplate}
 {import 'analysisBadges.latte'}
 
+{define companyGroup App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum $type, App\UI\Icon\SvgIcon $icon, int $count}
+	<button n:if="$count" type="button" value="{$type->value}" data-analysis-group
+			@click="group = $el.value" :aria-pressed="activeGroup === $el.value" :disabled="!groupCounts[$el.value]"
+			class="group grid min-w-0 flex-1 cursor-pointer grid-cols-[1fr_auto] grid-rows-[auto_1fr] items-center gap-y-2 rounded-lg border border-gray-200 px-1.5 py-3 text-left text-xs font-semibold text-gray-700
+				hover:bg-gray-50 focus-visible:outline-blue-600 disabled:cursor-default disabled:opacity-50 aria-pressed:border-blue-600 aria-pressed:bg-blue-50 aria-pressed:text-blue-700 aria-pressed:ring-1 aria-pressed:ring-blue-600
+				max-sm:last:flex-[1.3] sm:flex sm:flex-auto sm:gap-2 sm:px-2 sm:py-3.5 sm:text-sm md:px-4">
+		{renderSvg $icon->value, ['class' => 'size-4 shrink-0 sm:size-5', 'aria-hidden' => 'true']}
+		<span class="col-span-2 row-start-2 wrap-anywhere">{include #resultTypeLabel, type: $type}</span>
+		<span class="ml-auto rounded-full bg-gray-100 px-2 py-0.5 text-xs tabular-nums group-aria-pressed:bg-blue-600 group-aria-pressed:text-white"
+				x-text="groupCounts['{$type->value}'] ?? 0">{$count}</span>
+	</button>
+{/define}
+
 {var $runData = $run->getStructuredData()}
 <div x-data="stockAiAnalysisDetail($el)" data-initial-tab="{array_key_first($portfolioTabs)}"
 		@hashchange.window="openLinkedAnalysis()" class="rounded-xl border border-gray-200 bg-white shadow-xs">
@@ -48,44 +61,44 @@
 
 	{if $companyResults}
 		<section :hidden="tab !== 'companies'" aria-label="Doporučení pro firmy">
-			<div n:if="!$pdfExport" class="grid grid-cols-2 gap-2 p-4 sm:flex sm:items-center sm:px-6">
-				<label class="relative col-span-2 min-w-0 sm:mr-auto sm:max-w-72 sm:flex-1">
+			<div n:if="!$pdfExport" class="flex flex-wrap gap-2 p-4 sm:px-6">
+				<label class="relative min-w-0 grow basis-48 sm:mr-auto sm:max-w-72">
 					{renderSvg App\UI\Icon\SvgIcon::MAGNIFYING_GLASS->value, ['class' => 'pointer-events-none absolute top-3 left-3 size-4 text-gray-400']}
-					<input type="search" aria-label="Firma nebo ticker" placeholder="Firma nebo ticker" class="w-full rounded-lg border-gray-300 pl-9 text-sm" @input="search = $el.value; filter()" :value="search">
+					<input type="search" aria-label="Firma nebo ticker" placeholder="Firma nebo ticker" class="w-full rounded-lg border-gray-300 pl-9 text-sm" @input="filter($el.value, action)" :value="search">
 				</label>
-				<select aria-label="Skupina firem" :value="group" @change="group = $el.value; filter()" class="min-w-0 rounded-lg border-gray-300 pr-7 pl-2 text-xs sm:text-sm">
-					<option value="">Všechny skupiny</option>
-					<option n:if="$portfolioResults" value="portfolio">Portfolio ({count($portfolioResults)})</option>
-					<option n:if="$watchlistResults" value="watchlist">Watchlist ({count($watchlistResults)})</option>
-					<option n:if="$simpleWatchlistResults" value="simple_watchlist">Jednoduchý ({count($simpleWatchlistResults)})</option>
-				</select>
-				<select aria-label="Doporučení" :value="action" @change="action = $el.value; filter()" class="min-w-0 rounded-lg border-gray-300 pr-7 pl-2 text-xs sm:text-sm">
+				<select aria-label="Doporučení" :value="action" @change="filter(search, $el.value)" class="min-w-0 grow rounded-lg border-gray-300 text-sm sm:grow-0">
 					<option value="">Všechny akce</option>
 					{foreach $overview->segments as $segment}
 						<option value="{$segment['key']}">{$segment['label']} ({$segment['count']})</option>
 					{/foreach}
 				</select>
 			</div>
-			<div n:if="!$pdfExport" x-cloak x-show="action || search || group" class="flex flex-wrap items-center justify-between gap-3 px-4 pb-4 text-sm text-gray-600 sm:px-6">
+			<div n:if="!$pdfExport && count(array_filter([$portfolioResults, $watchlistResults, $simpleWatchlistResults])) > 1"
+					role="group" aria-label="Skupina firem" class="flex gap-1.5 px-2 pb-4 sm:gap-3 sm:px-6">
+				{include #companyGroup, type: App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum::PORTFOLIO, icon: App\UI\Icon\SvgIcon::BRIEFCASE, count: count($portfolioResults)}
+				{include #companyGroup, type: App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum::WATCHLIST, icon: App\UI\Icon\SvgIcon::EYE, count: count($watchlistResults)}
+				{include #companyGroup, type: App\Stock\AiAnalysis\StockAiAnalysisResultTypeEnum::SIMPLE_WATCHLIST, icon: App\UI\Icon\SvgIcon::CLIPBOARD_LIST, count: count($simpleWatchlistResults)}
+			</div>
+			<div n:if="!$pdfExport" x-cloak x-show="action || search" class="flex flex-wrap items-center justify-between gap-3 px-4 pb-4 text-sm text-gray-600 sm:px-6">
 				<p aria-live="polite">
-					<span x-show="visibleIds.size">Zobrazeno <span x-text="visibleIds.size"></span> z {count($companyResults)}</span>
-					<span x-show="!visibleIds.size">Žádná firma neodpovídá výběru.</span>
+					<span x-show="matchingIds.size">Nalezeno <span x-text="matchingIds.size"></span> z {count($companyResults)}</span>
+					<span x-show="!matchingIds.size">Žádná firma neodpovídá výběru.</span>
 				</p>
 				<button type="button" @click="setAction('')" class="font-medium text-blue-700">Zrušit filtry</button>
 			</div>
 			{var $columns = 'grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-2 px-4 sm:px-6 md:grid-cols-[minmax(10rem,1fr)_8rem_minmax(0,1.9fr)_1rem]'}
-			<div n:if="!$pdfExport" class="{$columns} hidden border-t border-gray-200 bg-gray-50 py-2.5 text-xs font-semibold text-gray-600 md:grid">
+			<div n:if="!$pdfExport" :hidden="!matchingIds.size" class="{$columns} hidden border-t border-gray-200 bg-gray-50 py-2.5 text-xs font-semibold text-gray-600 md:grid">
 				<span>Společnost</span><span>Doporučení</span><span>Zdůvodnění</span>
 			</div>
 			{foreach $companyResults as $result}
 				<details id="analysis-{$result->getId()}" data-analysis-row data-group="{$result->getType()->value}"
 						data-action="{$result->getActionSuggestion()?->value ?? 'unknown'}" data-company="{$result->getStockTicker()} {$result->getStockName()}"
 						class="group scroll-mt-4 border-t border-gray-200 open:bg-blue-50" n:attr="open: $pdfExport"
-						{if !$pdfExport}x-cloak :hidden="!visibleIds.has($el.id)"{/if}>
+						{if !$pdfExport}x-cloak :hidden="activeGroup !== $el.dataset.group || !matchingIds.has($el.id)"{/if}>
 					<summary class="{$columns} cursor-pointer list-none py-3.5 text-sm text-gray-700 hover:bg-gray-50 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
 						<span class="min-w-0">
 							<strong class="block font-semibold wrap-anywhere text-gray-950">{$result->getStockName() ?? $result->getStockTicker()}</strong>
-							<span class="mt-0.5 block text-xs text-gray-500">{$result->getStockTicker()} · {include #resultTypeLabel, type: $result->getType()}</span>
+							<span class="mt-0.5 block text-xs text-gray-500">{$result->getStockTicker()}{if $pdfExport} · {include #resultTypeLabel, type: $result->getType()}{/if}</span>
 						</span>
 						<span>{include #actionBadge, action: $result->getActionSuggestion(), compact: true}</span>
 						<span class="col-span-full row-start-2 leading-5 md:col-span-1 md:row-auto">{$quickSummaries[$result->getId()->toString()]}</span>
