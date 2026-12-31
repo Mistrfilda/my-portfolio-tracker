@@ -9,14 +9,17 @@ use App\Asset\Price\AssetPriceSummaryFacade;
 use App\Asset\Price\PriceDiff;
 use App\Asset\Price\SummaryPrice;
 use App\Asset\Price\SummaryPriceService;
+use App\Crypto\Asset\CryptoAssetRepository;
 use App\Crypto\Position\CryptoPositionFacade;
 use App\Currency\CurrencyConversionFacade;
 use App\Currency\CurrencyEnum;
 use App\Dashboard\Api\DashboardSummaryProvider;
 use App\Dashboard\DashboardStockPerformanceProvider;
 use App\Portu\Position\PortuPositionFacade;
+use App\Portu\Price\PortuAssetPriceRecordRepository;
 use App\Statistic\Total\PortfolioStatisticTotalValue;
 use App\Statistic\Total\PortfolioStatisticTotalValueProvider;
+use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Dividend\Forecast\StockAssetDividendRemainingForecastProvider;
 use App\Stock\Dividend\Record\StockAssetDividendRecordFacade;
 use App\Stock\Dividend\Record\StockAssetDividendYearSummaryDTO;
@@ -110,6 +113,9 @@ class DashboardSummaryProviderTest extends TestCase
 			$performance,
 			$movers,
 			$clock,
+			$this->createStub(StockAssetRepository::class),
+			$this->createStub(CryptoAssetRepository::class),
+			$this->createStub(PortuAssetPriceRecordRepository::class),
 		);
 		$data = $provider->getSummary($owner);
 		self::assertSame('2026-10-18T10:30:00+02:00', $data['generatedAt']);

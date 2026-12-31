@@ -202,6 +202,13 @@ test('compares watchlist targets, valuations and saved analyses in an isolated p
 			dialog.getByRole('img', { name: 'Vývoj ceny akcie v USD' }),
 		).toBeVisible();
 		await screenshot('research');
+		await expect(
+			dialog.getByRole('heading', { name: 'Výsledek včetně dividend' }),
+		).toBeVisible();
+		await dialog.getByRole('button', { name: '1D', exact: true }).click();
+		await expect(
+			dialog.getByRole('button', { name: '1D', exact: true }),
+		).toHaveAttribute('aria-pressed', 'true');
 		await dialog.getByRole('button', { name: '1M' }).click();
 		await expect(dialog.getByRole('button', { name: '1M' })).toHaveAttribute(
 			'aria-pressed',

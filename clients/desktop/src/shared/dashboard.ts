@@ -26,7 +26,20 @@ export interface StockMover {
 	changePercent: number;
 }
 
+interface DownloadTimes {
+	latest: string | null;
+	oldest: string | null;
+	missing: number;
+}
+
 export interface DashboardSummary {
+	weeklyMovers?: { best: StockMover[]; worst: StockMover[] };
+	monthlyMovers?: { best: StockMover[]; worst: StockMover[] };
+	priceDownloads?: {
+		stocks: DownloadTimes;
+		crypto: DownloadTimes;
+		portu: string | null;
+	};
 	generatedAt: string;
 	currency: 'CZK';
 	total: PortfolioAmounts;

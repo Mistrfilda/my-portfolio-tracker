@@ -97,6 +97,7 @@ function valuation(value: unknown): Valuation {
 	const totalModels = integer(data.totalModels, 0, 500);
 	return {
 		quote: quote(data.quote),
+		...(data.mean === undefined ? {} : { mean: nullable(data.mean, estimate) }),
 		consensus: nullable(data.consensus, estimate),
 		analysts: nullable(data.analysts, estimate),
 		ai: nullable(data.ai, estimate),
@@ -281,6 +282,25 @@ export function parseResearch(value: unknown, id: string): StockResearch {
 		industry: nullable(data.industry, string),
 		isin: nullable(data.isin, string),
 		pieces: integer(data.pieces, 0, Number.MAX_SAFE_INTEGER),
+		...(data.purchases === undefined
+			? {}
+			: {
+					purchases: list(
+						data.purchases,
+						(value) => {
+							const lot = object(value);
+							return {
+								date: date(lot.date),
+								pieces: integer(lot.pieces, 1, Number.MAX_SAFE_INTEGER),
+								price: number(lot.price),
+							};
+						},
+						20000,
+					),
+				}),
+		...(data.netDividends === undefined
+			? {}
+			: { netDividends: nullable(data.netDividends, number) }),
 		history: priceHistory(data.history),
 		dividends,
 		importedAt: nullable(data.importedAt, timestamp),

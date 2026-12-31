@@ -355,6 +355,9 @@ class ApiDataIsolationTest extends ApiTestCase
 			self::assertNull($data['dividends']['remainingForecast']);
 			self::assertCount($factor === 0 ? 0 : 1, $data['dividends']['byYear']);
 			self::assertCount($factor === 0 ? 0 : 1, $data['stockMovers']['best']);
+			self::assertCount($factor === 0 ? 0 : 1, $data['weeklyMovers']['best']);
+			self::assertCount($factor === 0 ? 0 : 1, $data['monthlyMovers']['worst']);
+			self::assertArrayHasKey('stocks', $data['priceDownloads']);
 			if ($factor > 0) {
 				self::assertSame($factor * 20.0, $data['dividends']['byYear'][0]['grossAmount']);
 				self::assertSame($factor * 17.0, $data['dividends']['byYear'][0]['netAmount']);
@@ -884,6 +887,10 @@ class ApiDataIsolationTest extends ApiTestCase
 			$token = $this->getUserOAuthAccessToken($this->owners[$index], ['portfolio:read']);
 			$data = $this->data($this->api('GET', $path, $token));
 			self::assertSame([10, 20, 0][$index], $data['pieces']);
+			self::assertSame($data['pieces'], array_sum(array_column($data['purchases'], 'pieces')));
+			if ($index === 2) {
+				self::assertEquals(0, $data['netDividends']);
+			}
 			self::assertEquals([150], array_column($data['history'], 'price'));
 			self::assertEquals([2], array_column($data['dividends'], 'grossAmountPerShare'));
 			$roe = array_find($data['models'], static fn (array $model): bool => $model['value'] === 12.5);

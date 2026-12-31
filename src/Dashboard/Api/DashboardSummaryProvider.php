@@ -8,11 +8,15 @@ use App\Admin\AppAdmin;
 use App\Asset\Price\AssetPriceSummaryFacade;
 use App\Asset\Price\SummaryPrice;
 use App\Asset\Price\SummaryPriceService;
+use App\Crypto\Asset\CryptoAssetRepository;
 use App\Crypto\Position\CryptoPositionFacade;
 use App\Currency\CurrencyEnum;
 use App\Dashboard\DashboardStockPerformanceProvider;
+use App\Dashboard\UI\DashboardPriceDownloads;
 use App\Portu\Position\PortuPositionFacade;
+use App\Portu\Price\PortuAssetPriceRecordRepository;
 use App\Statistic\Total\PortfolioStatisticTotalValueProvider;
+use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Dividend\Forecast\StockAssetDividendRemainingForecastProvider;
 use App\Stock\Dividend\Record\StockAssetDividendRecordFacade;
 use App\Stock\Dividend\Record\StockAssetDividendYearSummaryDTO;
@@ -38,6 +42,9 @@ class DashboardSummaryProvider
 		private PortfolioStatisticTotalValueProvider $performance,
 		private DashboardStockPerformanceProvider $stockPerformance,
 		private DatetimeFactory $datetimeFactory,
+		private StockAssetRepository $stockAssets,
+		private CryptoAssetRepository $cryptoAssets,
+		private PortuAssetPriceRecordRepository $portuPrices,
 	)
 	{
 	}
@@ -100,10 +107,40 @@ class DashboardSummaryProvider
 				'moneyWeightedReturnPercent' => $performance->getMoneyWeightedReturn(),
 				'xirrPercent' => $performance->getXirr(),
 			],
-			'stockMovers' => [
-				'best' => array_map($this->stockMover(...), array_slice($dailyPerformance, 0, 4)),
-				'worst' => array_map($this->stockMover(...), array_slice(array_reverse($dailyPerformance), 0, 4)),
+			'stockMovers' => $this->movers($dailyPerformance),
+			'weeklyMovers' => $this->movers($this->stockPerformance->getPerformance($appAdmin, 7)),
+			'monthlyMovers' => $this->movers($this->stockPerformance->getPerformance($appAdmin, 30)),
+			'priceDownloads' => [
+				'stocks' => $this->downloads(
+					new DashboardPriceDownloads($this->stockAssets->findWithPositionsForAppAdmin($appAdmin, true)),
+				),
+				'crypto' => $this->downloads(
+					new DashboardPriceDownloads($this->cryptoAssets->findWithPositionsForAppAdmin($appAdmin, true)),
+				),
+				'portu' => $this->portuPrices->findLastForAppAdmin($appAdmin)?->getDate()->format('Y-m-d'),
 			],
+		];
+	}
+
+	/** @return array{latest: string|null, oldest: string|null, missing: int} */
+	private function downloads(DashboardPriceDownloads $data): array
+	{
+		return [
+			'latest' => $data->latest?->format(DATE_ATOM),
+			'oldest' => $data->oldest?->format(DATE_ATOM),
+			'missing' => $data->missing,
+		];
+	}
+
+	/**
+	 * @param list<array{id: string, name: string, ticker: string, trend: float}> $performance
+	 * @return array<string, mixed>
+	 */
+	private function movers(array $performance): array
+	{
+		return [
+			'best' => array_map($this->stockMover(...), array_slice($performance, 0, 4)),
+			'worst' => array_map($this->stockMover(...), array_slice(array_reverse($performance), 0, 4)),
 		];
 	}
 

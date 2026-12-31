@@ -57,6 +57,29 @@ export const summary: DashboardSummary = {
 		moneyWeightedReturnPercent: 20.15,
 		xirrPercent: null,
 	},
+	priceDownloads: {
+		stocks: { latest: '2026-10-24T11:00:00+02:00', oldest: null, missing: 1 },
+		crypto: { latest: null, oldest: null, missing: 0 },
+		portu: '2026-10-23',
+	},
+	weeklyMovers: {
+		best: [
+			{
+				stock: { id: 'stock-tech', name: 'Example Technology', ticker: 'EXM' },
+				changePercent: 7.7,
+			},
+		],
+		worst: [],
+	},
+	monthlyMovers: {
+		best: [
+			{
+				stock: { id: 'stock-tech', name: 'Example Technology', ticker: 'EXM' },
+				changePercent: 12.3,
+			},
+		],
+		worst: [],
+	},
 	stockMovers: {
 		best: [
 			{

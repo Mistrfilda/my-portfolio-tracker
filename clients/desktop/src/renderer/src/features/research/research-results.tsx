@@ -11,7 +11,7 @@ import {
 	AnalysisValues,
 	Suggestion,
 } from '../analyses/analysis-values';
-import { dateTime } from '../dashboard/format';
+import { dateTime, percent, tone, unitPrice } from '../dashboard/format';
 import { Empty, Panel } from '../dashboard/section';
 import { estimate, splitAnalysisText } from './format';
 
@@ -25,6 +25,73 @@ const availability = {
 	missing_data: 'Chybí data',
 	invalid_data: 'Neplatná data',
 };
+
+function PriceComparison({ data }: { data: StockResearch }) {
+	const { quote, consensus, mean, analysts, ai } = data.valuation;
+	const market = quote.price;
+	const rows = [
+		{ label: 'Konsenzus', price: consensus },
+		{ label: 'Průměr modelů', price: mean },
+		{ label: 'Analytici', price: analysts },
+		{ label: 'Odhad AI', price: ai },
+		...data.models.filter(
+			(m) => m.purpose === 'price' && m.availability === 'available',
+		),
+	].flatMap(({ label, price }) => {
+		if (!price || price.price <= 0) return [];
+		const delta =
+			market && market > 0 && price.currency === quote.currency
+				? ((price.price - market) / market) * 100
+				: null;
+		return [{ label, price, delta }];
+	});
+	if (!rows.length) return null;
+	const extent = Math.max(1, ...rows.map((row) => Math.abs(row.delta ?? 0)));
+	return (
+		<Panel
+			title="Srovnání s trhem"
+			caption={
+				market === null ? 'Chybí tržní cena' : unitPrice(market, quote.currency)
+			}
+		>
+			<div className="divide-y text-xs tabular-nums">
+				{rows.map(({ label, price, delta }, i) => (
+					<div
+						key={i}
+						className="grid grid-cols-[minmax(8rem,1fr)_1.6fr_7rem_5rem] items-center gap-3 py-2"
+					>
+						<span className="font-medium">{label}</span>
+						<div className="relative h-2 rounded-full bg-muted">
+							<span className="absolute -top-1 left-1/2 h-4 border-l border-muted-foreground" />
+							{delta !== null && (
+								<i
+									className={cn(
+										'absolute top-0 h-2 rounded-full',
+										delta >= 0 ? 'bg-positive' : 'bg-negative',
+									)}
+									style={{
+										left: 50 + (Math.min(0, delta) * 48) / extent + '%',
+										width: (Math.abs(delta) * 48) / extent + '%',
+										minWidth: 2,
+									}}
+								/>
+							)}
+						</div>
+						<span className="text-right">{estimate(price)}</span>
+						<strong className={cn('text-right', tone(delta))}>
+							{percent(delta)}
+						</strong>
+					</div>
+				))}
+			</div>
+			<p className="mt-3 text-xs text-muted-foreground">
+				Střed označuje tržní cenu. Průměr dává všem platným cenovým modelům
+				stejnou váhu. Konsenzus vychází z mediánů skupin modelů. Odhady
+				analytiků a AI jsou samostatné. Rozdíly uvádíme jen ve stejné měně.
+			</p>
+		</Panel>
+	);
+}
 
 export function Models({ data }: { data: StockResearch }) {
 	const row = data.valuation;
@@ -65,6 +132,7 @@ export function Models({ data }: { data: StockResearch }) {
 					</p>
 				))}
 			</Panel>
+			<PriceComparison data={data} />
 			{Object.entries(groups).map(([purpose, label]) => {
 				const models = data.models.filter((model) => model.purpose === purpose);
 				return (

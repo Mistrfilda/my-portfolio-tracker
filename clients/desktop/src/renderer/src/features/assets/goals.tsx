@@ -1,3 +1,5 @@
+import { useLocation } from 'react-router';
+import { useSession } from '@/lib/session';
 import { useCallback, useState } from 'react';
 import {
 	CalendarDays,
@@ -41,7 +43,17 @@ export default function Goals() {
 		year: number;
 		years: number[];
 	} | null>(null);
-	const year = choice?.year ?? null;
+	const { state } = useSession();
+	const location = useLocation();
+	const params = new URLSearchParams(
+		location.state === state?.revision ? location.search : '',
+	);
+	const linkedYear = Number(params.get('year'));
+	const year =
+		choice?.year ??
+		(Number.isInteger(linkedYear) && linkedYear >= 1900 && linkedYear <= 2200
+			? linkedYear
+			: null);
 	const report = useResource(
 		useCallback(() => window.desktop!.reports.goalOverview(year), [year]),
 	);
@@ -80,7 +92,11 @@ export default function Goals() {
 		>
 			{data &&
 				(data.items.length ? (
-					<Overview key={data.year} data={data} />
+					<Overview
+						key={data.year}
+						data={data}
+						linkedId={choice ? '' : (params.get('goal') ?? '')}
+					/>
 				) : (
 					<Empty>Pro rok {data.year} zatím nemáte žádné cíle.</Empty>
 				))}
@@ -88,11 +104,17 @@ export default function Goals() {
 	);
 }
 
-function Overview({ data }: { data: GoalOverview }) {
+function Overview({
+	data,
+	linkedId,
+}: {
+	data: GoalOverview;
+	linkedId: string;
+}) {
 	const { results, annualResults, items } = data;
 	const [filter, setFilter] = useState<Filter>('all');
 	const [month, setMonth] = useState<MonthSelection | null>(null);
-	const [selected, setSelected] = useState('');
+	const [selected, setSelected] = useState(linkedId);
 	const group = month && data.monthly.find((g) => g.name === month.name);
 	const ids = month && group && new Set(group.months[month.index]);
 	const visible = items.filter((item) =>

@@ -27,6 +27,7 @@ export interface Estimate {
 
 export interface Valuation {
 	quote: ResearchQuote;
+	mean?: Estimate | null;
 	consensus: Estimate | null;
 	analysts: Estimate | null;
 	ai: Estimate | null;
@@ -85,7 +86,15 @@ export interface StockAnalysis {
 	sections: { label: string; text: string }[];
 }
 
+export interface ResearchPurchase {
+	date: string;
+	price: number;
+	pieces: number;
+}
+
 export interface StockResearch {
+	purchases?: ResearchPurchase[];
+	netDividends?: number | null;
 	generatedAt: string;
 	valuation: Valuation;
 	industry: string | null;

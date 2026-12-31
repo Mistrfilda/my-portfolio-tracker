@@ -2192,22 +2192,41 @@ components:
                         annualizedTimeWeightedReturnPercent: {type: number, nullable: true}
                         moneyWeightedReturnPercent: {type: number, nullable: true}
                         xirrPercent: {type: number, nullable: true}
-                stockMovers:
+                stockMovers: {$ref: '#/components/schemas/StockMovers'}
+                weeklyMovers: {$ref: '#/components/schemas/StockMovers'}
+                monthlyMovers: {$ref: '#/components/schemas/StockMovers'}
+                priceDownloads:
                     type: object
                     additionalProperties: false
-                    description: Best and worst four owned open stocks versus the previous trading day. Lists can overlap; missing price history follows the web's zero-change behavior.
-                    required: [best, worst]
+                    required: [stocks, crypto, portu]
                     properties:
-                        best:
-                            type: array
-                            maxItems: 4
-                            items:
-                                $ref: '#/components/schemas/StockMover'
-                        worst:
-                            type: array
-                            maxItems: 4
-                            items:
-                                $ref: '#/components/schemas/StockMover'
+                        stocks: {$ref: '#/components/schemas/PriceDownloads'}
+                        crypto: {$ref: '#/components/schemas/PriceDownloads'}
+                        portu: {type: string, format: date, nullable: true}
+        PriceDownloads:
+            type: object
+            additionalProperties: false
+            required: [latest, oldest, missing]
+            properties:
+                latest: {type: string, format: date-time, nullable: true}
+                oldest: {type: string, format: date-time, nullable: true}
+                missing: {type: integer, minimum: 0}
+        StockMovers:
+            description: Best and worst four open holdings over one trading day, seven days or thirty days respectively. Lists can overlap. Missing history follows the web's zero-change behavior.
+            type: object
+            additionalProperties: false
+            required: [best, worst]
+            properties:
+                best:
+                    type: array
+                    maxItems: 4
+                    items:
+                        $ref: '#/components/schemas/StockMover'
+                worst:
+                    type: array
+                    maxItems: 4
+                    items:
+                        $ref: '#/components/schemas/StockMover'
         DashboardHistory:
             type: object
             additionalProperties: false
@@ -3110,6 +3129,8 @@ components:
             properties:
                 quote:
                     $ref: '#/components/schemas/ResearchQuote'
+                mean:
+                    $ref: '#/components/schemas/StockAssetValuationPrice'
                 consensus:
                     $ref: '#/components/schemas/StockAssetValuationPrice'
                 analysts:
@@ -3135,6 +3156,22 @@ components:
                 industry: {type: string, nullable: true}
                 isin: {type: string, nullable: true}
                 pieces: {type: integer, minimum: 0}
+                purchases:
+                    type: array
+                    description: Open purchases of this investor only, in the trading currency.
+                    maxItems: 20000
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [date, pieces, price]
+                        properties:
+                            date: {type: string, format: date}
+                            pieces: {type: integer, minimum: 1}
+                            price: {type: number}
+                netDividends:
+                    type: number
+                    nullable: true
+                    description: All personal net dividend records in the trading currency. Null if currencies differ.
                 history:
                     type: array
                     items:

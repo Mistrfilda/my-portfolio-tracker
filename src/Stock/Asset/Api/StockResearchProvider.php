@@ -13,6 +13,7 @@ use App\Stock\Asset\StockAssetRepository;
 use App\Stock\Asset\Watchlist\StockAssetWatchlistRepository;
 use App\Stock\Asset\Watchlist\UI\StockAssetWatchlistQuotes;
 use App\Stock\Dividend\Api\StockDividendSerializer;
+use App\Stock\Dividend\Record\StockAssetDividendRecordRepository;
 use App\Stock\Dividend\Safety\StockDividendSafetyScoreProvider;
 use App\Stock\Dividend\StockAssetDividend;
 use App\Stock\Dividend\StockAssetDividendRepository;
@@ -37,6 +38,7 @@ final readonly class StockResearchProvider
 		private StockAssetPriceRecordRepository $history,
 		private StockAssetDividendRepository $dividends,
 		private StockDividendSerializer $dividendSerializer,
+		private StockAssetDividendRecordRepository $records,
 		private StockValuationFacade $valuations,
 		private StockValuationModelConsensusProvider $consensus,
 		private StockValuationPriceProvider $prices,
@@ -100,11 +102,27 @@ final readonly class StockResearchProvider
 	{
 		$now = $this->clock->createNow();
 		$pieces = 0;
+		$purchases = [];
 		foreach ($this->positions->findByAssetForAppAdmin($stock->getId(), $owner, true) as $position) {
 			$pieces += $position->getOrderPiecesCount();
+			$purchases[] = [
+				'date' => $position->getOrderDate()->format('Y-m-d'),
+				'pieces' => $position->getOrderPiecesCount(),
+				'price' => $position->getPricePerPiece()->getPrice(),
+			];
 		}
 
 		$currency = $stock->getAssetCurrentPrice()->getCurrency();
+		$net = 0.0;
+		foreach ($this->records->findByStockAsset($stock, $owner) as $record) {
+			if ($record->getCurrency() !== $currency) {
+				$net = null;
+				break;
+			}
+
+			$net += $record->getSummaryPrice()->getPrice();
+		}
+
 		$history = [];
 		foreach ($this->history->findByStockAssetSinceDate($stock, $now->deductDaysFromDatetime(365)) as $record) {
 			if ($record->getCurrency() === $currency && $record->getPrice() > 0 && $record->getDate() <= $now) {
@@ -117,6 +135,8 @@ final readonly class StockResearchProvider
 			'industry' => $stock->getIndustry()?->getName(),
 			'isin' => $stock->getIsin(),
 			'pieces' => $pieces,
+			'purchases' => $purchases,
+			'netDividends' => $net,
 			'history' => $history,
 			...$this->valuation($stock, $owner, true),
 		];
@@ -141,6 +161,7 @@ final readonly class StockResearchProvider
 			'valuation' => [
 				'quote' => $this->quote($stock),
 				'consensus' => $this->price($consensus->getPrice()),
+				'mean' => $this->price($consensus->getArithmeticMeanPrice()),
 				'analysts' => $this->price($analysts),
 				'ai' => $this->price($ai),
 				'validModels' => $consensus->getValidModelsCount(),

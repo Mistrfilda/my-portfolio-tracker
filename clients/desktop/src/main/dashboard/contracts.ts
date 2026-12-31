@@ -56,12 +56,30 @@ function mover(value: unknown): StockMover {
 	};
 }
 
+function parseMovers(value: unknown) {
+	const movers = object(value);
+	return {
+		best: list(movers.best, mover, 4),
+		worst: list(movers.worst, mover, 4),
+	};
+}
+
+function parseDownloads(value: unknown) {
+	const data = object(value);
+	return {
+		latest: nullable(data.latest, timestamp),
+		oldest: nullable(data.oldest, timestamp),
+		missing: integer(data.missing, 0, Number.MAX_SAFE_INTEGER),
+	};
+}
+
 export function parseSummary(value: unknown): DashboardSummary {
 	const data = object(value);
 	if (data.currency !== 'CZK') return invalid();
 	const stocks = object(data.stocks);
 	const dividends = object(data.dividends);
-	const movers = object(data.stockMovers);
+	const prices =
+		data.priceDownloads === undefined ? null : object(data.priceDownloads);
 	return {
 		generatedAt: timestamp(data.generatedAt),
 		currency: 'CZK',
@@ -106,10 +124,22 @@ export function parseSummary(value: unknown): DashboardSummary {
 				xirrPercent: nullable(item.xirrPercent, number),
 			};
 		}),
-		stockMovers: {
-			best: list(movers.best, mover, 4),
-			worst: list(movers.worst, mover, 4),
-		},
+		stockMovers: parseMovers(data.stockMovers),
+		...(data.weeklyMovers === undefined
+			? {}
+			: { weeklyMovers: parseMovers(data.weeklyMovers) }),
+		...(data.monthlyMovers === undefined
+			? {}
+			: { monthlyMovers: parseMovers(data.monthlyMovers) }),
+		...(prices
+			? {
+					priceDownloads: {
+						stocks: parseDownloads(prices.stocks),
+						crypto: parseDownloads(prices.crypto),
+						portu: nullable(prices.portu, date),
+					},
+				}
+			: {}),
 	};
 }
 

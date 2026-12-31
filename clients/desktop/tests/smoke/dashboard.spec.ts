@@ -97,6 +97,7 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 			page.getByRole('progressbar', { name: /Příjem z dividend/ }),
 		).toHaveAttribute('aria-valuetext', /125,38\s%/);
 		await expect(page.getByText('Nad cílem 5 075 Kč')).toBeVisible();
+		await expect(page.getByText('Poslední stažení cen')).toBeVisible();
 		const graph = page.getByRole('img', { name: /Vývoj hodnoty portfolia/ });
 		await expect(graph).toBeVisible();
 		await page.locator('main').evaluate((element) => {

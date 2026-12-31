@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, CircleCheck, History } from 'lucide-react';
+import { useSession } from '@/lib/session';
 import { Link } from 'react-router';
 import type { PortfolioGoal } from '../../../../shared/dashboard';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ function GoalCard({
 	detail: boolean;
 	today?: string;
 }) {
+	const { state } = useSession();
 	const label = goal.name ?? labels[goal.type];
 	const completion = percent(goal.completionPercent, false);
 	const progress = Math.min(100, Math.max(0, goal.completionPercent));
@@ -113,7 +115,21 @@ function GoalCard({
 					{goal.pace?.projectedValue != null && (
 						<p>Odhad za rok {amount(goal.pace.projectedValue)}</p>
 					)}
-					<p>Aktualizováno {dateTime(goal.updatedAt)}</p>
+					<div className="flex flex-wrap justify-between gap-2">
+						<span>Aktualizováno {dateTime(goal.updatedAt)}</span>
+						<Link
+							className="font-medium text-primary hover:underline"
+							to={
+								'/goals?year=' +
+								goal.endDate.slice(0, 4) +
+								'&goal=' +
+								encodeURIComponent(goal.id)
+							}
+							state={state?.revision}
+						>
+							Vývoj cíle
+						</Link>
+					</div>
 				</div>
 			)}
 		</article>

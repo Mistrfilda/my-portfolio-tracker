@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { cn } from '@/lib/utils';
 import type {
 	StockHolding,
 	StockPurchasePosition,
@@ -18,6 +20,18 @@ export function HoldingDetail({
 	onSale: (position: StockPurchasePosition) => void;
 }) {
 	const { stock, amounts, brokerAmounts, dividends } = holding;
+	const [pinned, pin] = useState<string | null>(null);
+	const [hover, preview] = useState<string | null>(null);
+	const selected = holding.positions.find((p) => p.id === (hover ?? pinned));
+	const prices = [
+		stock.currentPrice,
+		...holding.positions.map((p) => p.purchasePrice),
+	];
+	const min = Math.min(...prices),
+		max = Math.max(...prices);
+	const offset = (price: number) =>
+		(max === min ? 50 : 3 + ((price - min) / (max - min)) * 94) + '%';
+	const toggle = (id: string) => pin(pinned === id ? null : id);
 	const metrics = [
 		{
 			label: 'Počet akcií',
@@ -42,7 +56,15 @@ export function HoldingDetail({
 			actions={<ResearchButton stock={stock} />}
 			description={`${stock.ticker} · ${stock.exchange} · ${holding.positions.length} otevřených pozic`}
 		>
-			<div className="space-y-6">
+			<div
+				className="space-y-6"
+				onKeyDown={(event) => {
+					if (event.key === 'Escape') {
+						pin(null);
+						preview(null);
+					}
+				}}
+			>
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<Badge variant="secondary" className="text-primary">
 						Cena akcie: {money(stock.currentPrice, stock.currency, 2)}
@@ -63,6 +85,54 @@ export function HoldingDetail({
 						</div>
 					))}
 				</dl>
+				<div className="rounded-xl border p-4 text-xs tabular-nums">
+					<div className="flex flex-wrap justify-between gap-2">
+						<strong>Cena za akcii</strong>
+						<span className="text-muted-foreground">
+							Svislá čára · aktuální cena
+						</span>
+					</div>
+					<div className="relative my-5 h-2 rounded-full bg-muted">
+						<span
+							className="absolute -top-2 h-6 border-l-2 border-foreground"
+							style={{ left: offset(stock.currentPrice) }}
+						/>
+						{holding.positions.map((p) => (
+							<button
+								type="button"
+								key={p.id}
+								style={{ left: offset(p.purchasePrice) }}
+								className={cn(
+									'absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-chart-1 hover:z-10 focus:z-10',
+									selected === p && 'z-10 ring-2 ring-primary',
+								)}
+								aria-pressed={pinned === p.id}
+								aria-label={
+									'Nákup za ' +
+									money(p.purchasePrice, stock.currency, 2) +
+									' · ' +
+									date(p.orderDate)
+								}
+								onMouseEnter={() => preview(p.id)}
+								onMouseLeave={() => preview(null)}
+								onClick={() => toggle(p.id)}
+							/>
+						))}
+					</div>
+					<div className="flex flex-wrap justify-between gap-2">
+						<span>{money(min, stock.currency, 2)}</span>
+						<span className="font-medium text-primary" aria-live="polite">
+							{selected
+								? date(selected.orderDate) +
+									' · ' +
+									selected.pieces +
+									' ks × ' +
+									money(selected.purchasePrice, stock.currency, 2)
+								: 'Vyberte nákup na ose nebo v tabulce'}
+						</span>
+						<span>{money(max, stock.currency, 2)}</span>
+					</div>
+				</div>
 				<div className="overflow-x-auto rounded-lg border">
 					<table className="w-full min-w-[680px] text-sm">
 						<caption className="sr-only">
@@ -92,9 +162,29 @@ export function HoldingDetail({
 						</thead>
 						<tbody className="divide-y">
 							{holding.positions.map((position) => (
-								<tr key={position.id}>
+								<tr
+									key={position.id}
+									className={cn(
+										'cursor-pointer',
+										selected === position && 'bg-accent',
+									)}
+									aria-selected={selected === position}
+									onMouseEnter={() => preview(position.id)}
+									onMouseLeave={() => preview(null)}
+									onClick={(e) => {
+										if (!(e.target as HTMLElement).closest('button'))
+											toggle(position.id);
+									}}
+								>
 									<td className="whitespace-nowrap px-4 py-3">
-										{date(position.orderDate)}
+										<button
+											type="button"
+											aria-pressed={pinned === position.id}
+											className="hover:underline"
+											onClick={() => toggle(position.id)}
+										>
+											{date(position.orderDate)}
+										</button>
 										{position.brokerName && (
 											<div className="text-xs text-muted-foreground">
 												{position.brokerName}

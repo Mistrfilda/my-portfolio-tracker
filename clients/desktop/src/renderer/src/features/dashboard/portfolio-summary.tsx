@@ -241,7 +241,7 @@ export function PortfolioSummary({ summary }: { summary: DashboardSummary }) {
 						/>
 					</div>
 				)}
-				<StockMovers movers={summary.stockMovers} />
+				<StockMovers summary={summary} />
 			</Panel>
 			<div className="grid items-start gap-4 min-[1380px]:grid-cols-2">
 				{[

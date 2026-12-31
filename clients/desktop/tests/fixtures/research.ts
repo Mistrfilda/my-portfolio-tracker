@@ -128,6 +128,11 @@ export function researchFixture(): StockResearch {
 		industry: 'Technologie',
 		isin: 'US0000000001',
 		pieces: 10,
+		purchases: [
+			{ date: '2026-05-04', price: 100, pieces: 4 },
+			{ date: '2026-06-02', price: 120, pieces: 6 },
+		],
+		netDividends: 24,
 		history: Array.from({ length: 220 }, (_, index) => ({
 			date: new Date(Date.UTC(2026, 11, 18) - (219 - index) * 86400000)
 				.toISOString()

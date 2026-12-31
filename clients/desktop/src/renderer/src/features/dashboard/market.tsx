@@ -8,6 +8,7 @@ import {
 	Minus,
 	PoundSterling,
 } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import type {
 	DashboardSummary,
@@ -17,7 +18,7 @@ import type {
 import { cn } from '@/lib/utils';
 import { useSession } from '@/lib/session';
 import { date, percent, tint } from './format';
-import { DataIssue, Empty, Panel } from './section';
+import { DataIssue, Empty, Panel, Segments } from './section';
 import type { DashboardSection } from './use-dashboard';
 
 function Movers({ title, items }: { title: string; items: StockMover[] }) {
@@ -70,24 +71,47 @@ function Movers({ title, items }: { title: string; items: StockMover[] }) {
 	);
 }
 
-export function StockMovers({
-	movers,
-}: {
-	movers: DashboardSummary['stockMovers'];
-}) {
+export function StockMovers({ summary }: { summary: DashboardSummary }) {
+	const [period, setPeriod] = useState<'1' | '7' | '30'>('1');
+	const extended = summary.weeklyMovers && summary.monthlyMovers;
+	const movers =
+		(extended &&
+			(period === '7'
+				? summary.weeklyMovers
+				: period === '30'
+					? summary.monthlyMovers
+					: null)) ??
+		summary.stockMovers;
+	const suffix =
+		extended && period !== '1' ? 'změna za ' + period + ' dní' : 'denní změna';
 	return (
 		<div className="mt-5 border-t pt-4">
+			{extended && (
+				<div className="mb-3 flex justify-end">
+					<Segments
+						label="Období výkonnosti akcií"
+						value={period}
+						options={[
+							{ value: '1', label: '1 den' },
+							{ value: '7', label: '7 dní' },
+							{ value: '30', label: '30 dní' },
+						]}
+						onChange={setPeriod}
+					/>
+				</div>
+			)}
 			{!movers.best.length && !movers.worst.length ? (
 				<Empty>V portfoliu zatím nejsou otevřené akciové pozice.</Empty>
 			) : (
 				<>
 					<div className="grid gap-6 min-[1050px]:grid-cols-2">
-						<Movers title="Nejlepší denní změna" items={movers.best} />
-						<Movers title="Nejhorší denní změna" items={movers.worst} />
+						<Movers title={'Nejlepší ' + suffix} items={movers.best} />
+						<Movers title={'Nejhorší ' + suffix} items={movers.worst} />
 					</div>
 					<p className="mt-2 text-xs leading-5 text-muted-foreground">
-						Oproti předchozímu obchodnímu dni. Při chybějící cenové historii se
-						zobrazuje 0 %.
+						{(!extended || period === '1') &&
+							'Oproti předchozímu obchodnímu dni. '}
+						Při chybějící cenové historii se zobrazuje 0 %.
 					</p>
 				</>
 			)}

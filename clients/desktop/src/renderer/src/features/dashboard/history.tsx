@@ -48,7 +48,9 @@ const titles = {
 };
 
 interface PriceRange {
-	label: '1M' | '6M' | '1R';
+	label: '1D' | '5D' | '1M' | '2M' | '3M' | '6M' | '1R';
+	average?: number | null;
+	purchases?: { date: string; price: number; pieces: number }[];
 	currency: Currency;
 	points: { date: string; price: number }[];
 }
@@ -65,6 +67,20 @@ interface BalanceRange extends HistoryRange {
 
 function draw(canvas: HTMLCanvasElement, range: BalanceRange | PriceRange) {
 	const { label, points } = range;
+	const purchases = 'currency' in range ? (range.purchases ?? []) : [];
+	const average = 'currency' in range ? range.average : null;
+	const dates = [
+		...new Set([...points.map((p) => p.date), ...purchases.map((p) => p.date)]),
+	].sort();
+	const prices = new Map(
+		points.map((p) => [p.date, 'price' in p ? p.price : p.currentValue]),
+	);
+	const lots = new Map<string, { price: number; pieces: number }[]>();
+	for (const purchase of purchases) {
+		const day = lots.get(purchase.date) ?? [];
+		day.push(purchase);
+		lots.set(purchase.date, day);
+	}
 	const currency = 'currency' in range ? range.currency : null;
 	const series = 'series' in range ? range.series : undefined;
 	const styles = getComputedStyle(canvas);
@@ -82,13 +98,12 @@ function draw(canvas: HTMLCanvasElement, range: BalanceRange | PriceRange) {
 	return new Chart(canvas, {
 		type: 'line',
 		data: {
-			labels: points.map((point) => point.date),
+			labels: dates,
 			datasets: [
 				{
 					label: currency ? 'Cena' : (series?.label ?? 'Hodnota'),
-					data: points.map((point) =>
-						'price' in point ? point.price : point.currentValue,
-					),
+					data: dates.map((d) => prices.get(d) ?? null),
+					spanGaps: true,
 					borderColor: line,
 					borderWidth: 3,
 					fill: 'start',
@@ -121,6 +136,36 @@ function draw(canvas: HTMLCanvasElement, range: BalanceRange | PriceRange) {
 						return gradient;
 					},
 				},
+				...(average
+					? [
+							{
+								label: 'Průměrný nákup',
+								data: dates.map(() => average),
+								borderDash: [5, 5],
+								borderWidth: 2,
+								borderColor: styles.getPropertyValue('--chart-2'),
+							},
+						]
+					: []),
+				...Array.from(
+					{
+						length: Math.max(
+							0,
+							...Array.from(lots.values(), (day) => day.length),
+						),
+					},
+					(_, i) => ({
+						label: 'Nákup',
+						showLine: false,
+						order: -1,
+						pointRadius: 5,
+						pointHoverRadius: 7,
+						pointBackgroundColor: styles.getPropertyValue('--positive'),
+						pointBorderColor: styles.getPropertyValue('--card'),
+						pointBorderWidth: 2,
+						data: dates.map((d) => lots.get(d)?.[i]?.price ?? null),
+					}),
+				),
 				...(series?.plan
 					? [
 							{

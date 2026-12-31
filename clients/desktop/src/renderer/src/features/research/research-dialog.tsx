@@ -139,6 +139,7 @@ function Detail({ stock, initial }: { stock: StockReference; initial: Tab }) {
 									}
 								>
 									<PriceHistory
+										research={data}
 										currency={data.valuation.quote.currency}
 										generatedAt={data.generatedAt}
 										history={data.history}
