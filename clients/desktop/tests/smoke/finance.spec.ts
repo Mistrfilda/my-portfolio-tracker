@@ -149,6 +149,14 @@ test('reads personal finances, filters expenses and opens saved work and tax rep
 		const category = main.getByRole('button', { name: /Hypermarket/ });
 		await expect(category).toBeVisible();
 		await capture('expenses');
+		await main.getByLabel('Včetně investic').check();
+		await main.getByLabel('Hledat v platbách').fill('Jízdenky');
+		await expect(main.getByRole('cell', { name: /Jízdenky/ })).toBeVisible();
+		await main.getByLabel('Bankovní účet').selectOption('Investiční (KB)');
+		await expect(
+			main.getByText('Výběru neodpovídají žádné platby.'),
+		).toBeVisible();
+		await main.getByRole('button', { name: 'Zrušit filtr' }).click();
 		await main.getByRole('button', { name: /Dovolená/ }).click();
 		await expect(main.getByRole('button', { name: /Bydlení/ })).toHaveCount(0);
 		await category.click();
@@ -160,6 +168,15 @@ test('reads personal finances, filters expenses and opens saved work and tax rep
 		await open('Příjmy z práce');
 		await expect(main.getByText('19,5 h', { exact: true })).toBeVisible();
 		await capture('income');
+		await main.getByRole('button', { name: 'Všechny (12)' }).click();
+		await expect(main.getByText('Ø / pracovní den')).toBeVisible();
+		await main.getByRole('button', { name: 'Kalkulačka', exact: true }).click();
+		await main.getByRole('button', { name: 'Za měsíc' }).click();
+		await main.getByRole('button', { name: '150 h', exact: true }).click();
+		await expect(
+			main.getByText('150 000 Kč', { exact: true }).first(),
+		).toBeVisible();
+		await main.getByRole('button', { name: 'Hodiny', exact: true }).click();
 		await main.getByLabel('Zkusit cílový příjem v Kč').fill('90000');
 		await expect(main.getByText('Cíl je splněn.')).toBeVisible();
 		await main.getByRole('button', { name: 'Předchozí rok' }).click();

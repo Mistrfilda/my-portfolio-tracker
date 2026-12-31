@@ -14,6 +14,9 @@ final readonly class ExpenseOverviewTrend
 
 	public string $chart;
 
+	/** @var array<string, mixed> */
+	public array $series;
+
 	public bool $hasData;
 
 	public int $categoryCount;
@@ -83,7 +86,7 @@ final readonly class ExpenseOverviewTrend
 
 		$this->hasData = $hasData;
 		$this->categoryCount = count($selected);
-		$this->chart = Json::encode([
+		$this->series = [
 			'year' => $year,
 			'month' => $month,
 			'months' => $months,
@@ -91,7 +94,8 @@ final readonly class ExpenseOverviewTrend
 			'previous' => $spending[$year - 1],
 			'investments' => $investments[$year],
 			'previousInvestments' => $investments[$year - 1],
-		]);
+		];
+		$this->chart = Json::encode($this->series);
 
 		$current = array_sum(array_column($amounts, $year));
 		$rows = [];

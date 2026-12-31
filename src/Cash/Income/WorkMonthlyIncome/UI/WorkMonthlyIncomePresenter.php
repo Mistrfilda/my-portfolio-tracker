@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Cash\Income\WorkMonthlyIncome\UI;
 
+use App\Cash\Income\WorkMonthlyIncome\WorkIncomePlan;
 use App\Cash\Income\WorkMonthlyIncome\WorkMonthlyIncomeFacade;
 use App\Cash\Income\WorkMonthlyIncome\WorkMonthlyIncomeRepository;
 use App\Goal\PortfolioGoalRepository;
@@ -21,42 +22,6 @@ class WorkMonthlyIncomePresenter extends BaseAdminPresenter
 {
 
 	public const DEFAULT_YEAR = 2026;
-
-	public const MONEY_GOALS = [
-		90000,
-		95000,
-		100000,
-		105000,
-		110000,
-		115000,
-		120000,
-		125000,
-		130000,
-		135000,
-		140000,
-		145000,
-	];
-
-	public const HOURS = [
-		80,
-		90,
-		100,
-		105,
-		110,
-		115,
-		120,
-		125,
-		130,
-		135,
-		140,
-		145,
-		150,
-		155,
-		160,
-		165,
-		170,
-		175,
-	];
 
 	#[Persistent]
 	public int $selectedYear = self::DEFAULT_YEAR;
@@ -90,26 +55,17 @@ class WorkMonthlyIncomePresenter extends BaseAdminPresenter
 			$this->workMonthlyIncomeRepository->findAll($selectedYear - 1),
 		);
 
-		$daysLeft = $now->modify('last day of this month')->getDay() - $now->getDay() + 1;
-		$weekdays = ['Mon' => 'Po', 'Tue' => 'Út', 'Wed' => 'St', 'Thu' => 'Čt', 'Fri' => 'Pá'];
-		$days = [];
-		for ($i = 0; $i < $daysLeft; $i++) {
-			$date = $now->addDaysToDatetime($i);
-			$weekday = $weekdays[$date->format('D')] ?? null;
-			if ($weekday !== null && !$this->czechHolidayService->isDateTimeHoliday($date)) {
-				$days[] = $weekday . ' ' . $date->format('j.');
-			}
-		}
-
 		$earned = $current->getSummaryPrice()->getPrice();
 		$goal = $this->portfolioGoalRepository->findFirstActiveByType(
 			PortfolioGoalTypeEnum::MONTHLY_INCOME,
 		)?->getGoal();
 		$goal = $goal !== null && $goal > 0 ? $goal : null;
-		$goals = array_map('floatval', self::MONEY_GOALS);
-		if ($goal !== null && !in_array($goal, $goals, true)) {
-			$goals[] = $goal;
-			sort($goals);
+		$plan = new WorkIncomePlan($now, $this->czechHolidayService, $goal);
+		$goals = $plan->milestones;
+		$weekdays = ['Mon' => 'Po', 'Tue' => 'Út', 'Wed' => 'St', 'Thu' => 'Čt', 'Fri' => 'Pá'];
+		$days = [];
+		foreach ($plan->workingDays as $date) {
+			$days[] = $weekdays[$date->format('D')] . ' ' . $date->format('j.');
 		}
 
 		$reached = array_filter($goals, static fn (float $value): bool => $value <= $earned);
@@ -117,7 +73,7 @@ class WorkMonthlyIncomePresenter extends BaseAdminPresenter
 		$this->template->workingDays = $days;
 		$this->template->goals = $goals;
 		$this->template->visibleGoals = array_slice($goals, max(0, min(count($goals) - 5, count($reached) - 1)), 5);
-		$this->template->hours = self::HOURS;
+		$this->template->hours = WorkIncomePlan::HOURS;
 		$this->template->activeGoal = $goal;
 		$this->template->activeGoalProgressPercentage = $goal === null ? null : round($earned / $goal * 100, 1);
 		$this->template->plan = Json::encode([
@@ -127,7 +83,7 @@ class WorkMonthlyIncomePresenter extends BaseAdminPresenter
 			'next' => $next,
 			'maxGoal' => max($goals),
 			'days' => count($days),
-			'calendarDays' => $daysLeft,
+			'calendarDays' => $plan->calendarDays,
 		]);
 	}
 

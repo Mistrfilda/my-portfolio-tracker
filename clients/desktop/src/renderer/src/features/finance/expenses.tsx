@@ -8,7 +8,9 @@ import {
 } from 'lucide-react';
 import type { ExpenseOverview, ExpenseItem } from '../../../../shared/finance';
 import { Button } from '@/components/ui/button';
-import { date, money, percent } from '../dashboard/format';
+import { FinanceTrend } from './finance-trend';
+import { normalize } from '../stocks/filter';
+import { date, money, percent, change } from '../dashboard/format';
 import { Empty, Panel } from '../dashboard/section';
 import { Metric } from '../dashboard/totals';
 import { ReportLayout } from '../reports/report-layout';
@@ -48,17 +50,39 @@ export default function Expenses() {
 
 function Overview({ data }: { data: ExpenseOverview }) {
 	const [selected, setSelected] = useState<number | null>(null);
+	const [query, setQuery] = useState('');
+	const [account, setAccount] = useState('');
+	const [investments, include] = useState(false);
+	const { trend } = data;
 	const tag = data.tags.find((t) => t.id === selected);
 	const names = new Map(data.tags.map((t) => [t.id, t.name]));
 	const count = data.categories.reduce(
 		(total, category) => total + category.items.length,
 		0,
 	);
-	const groups = tag
+	const term = normalize(query.trim());
+	const filtering = !!tag || !!term || !!account;
+	const groups = filtering
 		? data.categories
 				.map((group) => {
-					const items = group.items.filter((item) =>
-						item.tagIds.includes(tag.id),
+					const items = group.items.filter(
+						(item) =>
+							(!tag || item.tagIds.includes(tag.id)) &&
+							(!account || item.account === account) &&
+							(!term ||
+								normalize(
+									[
+										group.name,
+										item.account,
+										item.type,
+										item.mainTag,
+										...item.tagIds.map((id) => names.get(id)),
+										item.amount,
+										money(item.amount, 'CZK', 2),
+										item.settled,
+										item.transaction,
+									].join(' '),
+								).includes(term)),
 					);
 					return {
 						name: group.name,
@@ -69,7 +93,11 @@ function Overview({ data }: { data: ExpenseOverview }) {
 				.filter((group) => group.items.length)
 				.sort((a, b) => a.amount - b.amount)
 		: data.categories;
-	const total = tag?.amount ?? data.total;
+	const total = filtering
+		? groups.reduce((sum, g) => sum + g.amount, 0)
+		: data.total;
+	const series = (values: number[], extra: number[]) =>
+		values.map((n, i) => n + (investments ? extra[i]! : 0));
 	return (
 		<>
 			<div className="grid grid-cols-3 gap-3">
@@ -99,29 +127,121 @@ function Overview({ data }: { data: ExpenseOverview }) {
 					caption={'Počet plateb · ' + count}
 				/>
 			</div>
+			{trend && (
+				<div className="grid gap-4 min-[1190px]:grid-cols-[1.65fr_1fr]">
+					<FinanceTrend
+						year={data.year}
+						month={data.month}
+						count={trend.months}
+						current={series(trend.current, trend.investments)}
+						previous={series(trend.previous, trend.previousInvestments)}
+						expenses
+						actions={
+							<label className="flex items-center gap-2 text-xs">
+								<input
+									type="checkbox"
+									className="accent-primary"
+									checked={investments}
+									onChange={(event) => include(event.target.checked)}
+								/>
+								Včetně investic
+							</label>
+						}
+					/>
+					<Panel
+						title="Změny kategorií"
+						caption={'Oproti stejnému období ' + (data.year - 1)}
+					>
+						<div className="max-h-64 divide-y overflow-y-auto">
+							{[...trend.categories]
+								.sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+								.map((row, i) => (
+									<div
+										key={i}
+										className="flex items-center justify-between gap-2 py-2 text-sm tabular-nums"
+									>
+										<div>
+											{row.name}
+											<p className="text-xs text-muted-foreground">
+												{money(row.amount)}
+											</p>
+										</div>
+										<div
+											className={
+												row.change > 0
+													? 'text-negative'
+													: row.change < 0
+														? 'text-positive'
+														: 'text-muted-foreground'
+											}
+										>
+											{change(row.change)}
+											<p className="text-right text-xs">
+												{percent(row.relativeChange, true, 1)}
+											</p>
+										</div>
+									</div>
+								))}
+							{!trend.categories.length && (
+								<Empty>Bez výdajů v obou obdobích.</Empty>
+							)}
+						</div>
+					</Panel>
+				</div>
+			)}
 			<div className="grid items-start gap-4 min-[1140px]:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
 				<Panel
 					title="Výdaje podle kategorií"
-					caption={tag ? tag.name + ' · ' + money(tag.amount) : undefined}
+					caption={
+						filtering
+							? [tag?.name, money(total, 'CZK', 2)].filter(Boolean).join(' · ')
+							: undefined
+					}
 					actions={
-						tag && (
+						filtering && (
 							<Button
 								variant="outline"
 								size="sm"
-								onClick={() => setSelected(null)}
+								onClick={() => {
+									setSelected(null);
+									setAccount('');
+									setQuery('');
+								}}
 							>
 								Zrušit filtr
 							</Button>
 						)
 					}
 				>
+					<div className="mb-2 flex gap-2">
+						<input
+							type="search"
+							aria-label="Hledat v platbách"
+							placeholder="Tag, kategorie, částka…"
+							className="h-9 min-w-0 flex-1 rounded-lg border px-3 text-sm"
+							value={query}
+							onChange={(event) => setQuery(event.target.value)}
+						/>
+						<select
+							aria-label="Bankovní účet"
+							value={account}
+							onChange={(event) => setAccount(event.target.value)}
+							className="h-9 max-w-[46%] rounded-lg border bg-card px-2 text-sm"
+						>
+							<option value="">Všechny účty</option>
+							{[...new Set(data.accounts.map((a) => a.name))].map((name) => (
+								<option key={name}>{name}</option>
+							))}
+						</select>
+					</div>
 					{groups.length ? (
 						<div className="divide-y" key={tag?.id ?? 0}>
 							{groups.map((group, index) => {
 								const share = total ? (group.amount / total) * 100 : 0;
 								return (
 									<Category
-										key={group.name}
+										key={group.name + String(!!term)}
+										defaultOpen={!!term}
 										group={group}
 										names={names}
 										share={share}
@@ -135,7 +255,11 @@ function Overview({ data }: { data: ExpenseOverview }) {
 							})}
 						</div>
 					) : (
-						<Empty>Za toto období nejsou zaúčtované žádné výdaje.</Empty>
+						<Empty>
+							{filtering
+								? 'Výběru neodpovídají žádné platby.'
+								: 'Za toto období nejsou zaúčtované žádné výdaje.'}
+						</Empty>
 					)}
 				</Panel>
 				<div className="grid min-w-0 gap-4 max-[1139px]:grid-cols-2">
@@ -223,17 +347,19 @@ function Row({
 }
 
 function Category({
+	defaultOpen,
 	group,
 	names,
 	share,
 	color,
 }: {
+	defaultOpen: boolean;
 	group: ExpenseOverview['categories'][number];
 	names: Map<number, string>;
 	share: number;
 	color: string;
 }) {
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(defaultOpen);
 	return (
 		<div>
 			<button

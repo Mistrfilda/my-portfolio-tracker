@@ -1,4 +1,19 @@
+export interface ExpenseTrend {
+	months: number;
+	current: number[];
+	previous: number[];
+	investments: number[];
+	previousInvestments: number[];
+	categories: {
+		name: string;
+		amount: number;
+		change: number;
+		relativeChange: number | null;
+	}[];
+}
+
 export interface ExpenseOverview {
+	trend?: ExpenseTrend;
 	generatedAt: string;
 	year: number;
 	currency: 'CZK';
@@ -42,7 +57,22 @@ export interface ExpenseItem {
 	amount: number;
 }
 
+export interface WorkIncomePlan {
+	today: string;
+	calendarDays: number;
+	workingDays: string[];
+	goal: number | null;
+	milestones: number[];
+	hourOptions: number[];
+	hours: number;
+	hourlyRate: number | null;
+	amount: number;
+	updatedAt: string | null;
+}
+
 export interface WorkIncomeOverview {
+	plan?: WorkIncomePlan;
+	previous?: IncomeMonth[];
 	generatedAt: string;
 	year: number;
 	currency: 'CZK';

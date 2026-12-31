@@ -10,19 +10,25 @@ use App\Cash\Bank\Account\BankAccountRepository;
 use App\Cash\Bank\Account\BankAccountTypeEnum;
 use App\Cash\Expense\Bank\BankExpenseRepository;
 use App\Cash\Expense\Category\ExpenseCategoryEnum;
+use App\Cash\Expense\Category\ExpenseCategoryRepository;
+use App\Cash\Expense\UI\Control\ExpenseCategoryComparison;
 use App\Cash\Expense\UI\Control\ExpenseOverviewDataSet;
+use App\Cash\Expense\UI\Control\ExpenseOverviewTrend;
 use App\Cash\Income\Bank\BankIncomeRepository;
 use App\Cash\Income\WorkMonthlyIncome\WorkMonthlyIncomeRepository;
 use App\Currency\CurrencyConversionFacade;
 use App\Currency\CurrencyEnum;
 use App\Stock\Dividend\Record\StockAssetDividendRecordRepository;
 use Doctrine\ORM\NoResultException;
+use Mistrfilda\Datetime\DatetimeFactory;
 
 final readonly class ExpenseOverviewProvider
 {
 
 	public function __construct(
 		private CurrentAppAdminGetter $currentUser,
+		private ExpenseCategoryRepository $categories,
+		private DatetimeFactory $clock,
 		private BankExpenseRepository $expenses,
 		private BankAccountRepository $accounts,
 		private BankIncomeRepository $income,
@@ -48,8 +54,25 @@ final readonly class ExpenseOverviewProvider
 			$work->addWorkMonthlyIncome($income);
 		}
 
+		$trend = new ExpenseOverviewTrend(
+			$year,
+			$month,
+			$this->expenses->findOverviewTotals($year),
+			$this->categories->findAll(),
+			$this->clock->createNow(),
+		);
+		$series = $trend->series;
+		unset($series['year'], $series['month']);
+		$series['categories'] = array_map(static fn (ExpenseCategoryComparison $row): array => [
+			'name' => $row->category?->getEnumName()->format() ?? 'Bez hlavního tagu',
+			'amount' => $row->amount,
+			'change' => $row->change,
+			'relativeChange' => $row->relativeChange,
+		], $trend->categories);
+
 		return [
 			...$expenses,
+			'trend' => $series,
 			'personalIncome' => $personal->getPrice(),
 			'workIncome' => $work->getPrice(),
 			'dividendIncome' => $this->dividendIncome($year, $month),

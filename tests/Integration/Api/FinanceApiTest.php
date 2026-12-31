@@ -108,6 +108,11 @@ class FinanceApiTest extends ApiTestCase
 		$empty = $this->getUserOAuthAccessToken($other, ['finance:read']);
 		$expenses = $this->get('expenses?year=2026&month=6', $token);
 		self::assertSame(-750.0, $expenses['total']);
+		self::assertIsArray($expenses['trend']);
+		self::assertIsArray($expenses['trend']['current']);
+		self::assertIsArray($expenses['trend']['investments']);
+		self::assertSame(250.0, $expenses['trend']['current'][5]);
+		self::assertSame(500.0, $expenses['trend']['investments'][5]);
 		self::assertSame(-500.0, $expenses['investments']);
 		self::assertSame(-250.0, $expenses['excludingInvestments']);
 		self::assertSame(5_000.0, $expenses['personalIncome']);
@@ -119,6 +124,11 @@ class FinanceApiTest extends ApiTestCase
 		self::assertSame(-850.0, $this->get('expenses?year=2026', $token)['total']);
 		$income = $this->get('work-income?year=2026', $token);
 		self::assertSame(125.75, $income['hours']);
+		self::assertIsArray($income['plan']);
+		self::assertIsArray($income['plan']['milestones']);
+		self::assertContains(90_000.0, $income['plan']['milestones']);
+		self::assertSame($income['items'], $this->get('work-income?year=2027', $token)['previous']);
+		self::assertSame([], $this->get('work-income?year=2027', $empty)['previous']);
 		self::assertSame(124_700.0, $income['total']);
 		$year = $this->getDatetimeFactory()->createNow()->getYear();
 		self::assertSame([], $this->get('work-income?year=' . $year, $empty)['items']);

@@ -1,5 +1,7 @@
 import type {
 	ExpenseOverview,
+	ExpenseTrend,
+	WorkIncomePlan,
 	ExpenseAccount,
 	ExpenseTag,
 	ExpenseCategory,
@@ -68,6 +70,62 @@ export function parseWorkReports(value: unknown, page: number): WorkReportPage {
 	return parseReportPage(value, page, parseWorkReportHeader);
 }
 
+function series(value: unknown) {
+	const entries = list(value, number, 12);
+	return entries.length === 12 ? entries : invalid();
+}
+
+function parseTrend(value: unknown): ExpenseTrend {
+	const data = object(value);
+	return {
+		months: financeMonth(data.months),
+		current: series(data.current),
+		previous: series(data.previous),
+		investments: series(data.investments),
+		previousInvestments: series(data.previousInvestments),
+		categories: list(
+			data.categories,
+			(value) => {
+				const row = object(value);
+				return {
+					name: string(row.name),
+					amount: number(row.amount),
+					change: number(row.change),
+					relativeChange: nullable(row.relativeChange, number),
+				};
+			},
+			1000,
+		),
+	};
+}
+
+function parsePlan(value: unknown): WorkIncomePlan {
+	const data = object(value);
+	const today = date(data.today);
+	const workingDays = list(data.workingDays, date, 31);
+	if (
+		workingDays.some(
+			(day, i) =>
+				day < today ||
+				day.slice(0, 7) !== today.slice(0, 7) ||
+				(i > 0 && day <= workingDays[i - 1]!),
+		)
+	)
+		return invalid();
+	return {
+		today,
+		workingDays,
+		calendarDays: integer(data.calendarDays, 1, 31),
+		goal: nullable(data.goal, number),
+		milestones: list(data.milestones, number, 100),
+		hourOptions: list(data.hourOptions, (value) => integer(value, 1, 744), 100),
+		hours: number(data.hours),
+		hourlyRate: nullable(data.hourlyRate, number),
+		amount: number(data.amount),
+		updatedAt: nullable(data.updatedAt, timestamp),
+	};
+}
+
 export function parseExpenseOverview(
 	value: unknown,
 	year: number,
@@ -86,6 +144,7 @@ export function parseExpenseOverview(
 		personalIncome: number(data.personalIncome),
 		workIncome: number(data.workIncome),
 		dividendIncome: nullable(data.dividendIncome, number),
+		...(data.trend === undefined ? {} : { trend: parseTrend(data.trend) }),
 		accounts: list(data.accounts, parseExpenseAccount, 1_000),
 		tags: list(data.tags, parseExpenseTag, 10_000),
 		categories: list(data.categories, parseExpenseCategory, 1_000),
@@ -147,6 +206,10 @@ export function parseWorkIncomeOverview(
 		currentMonth: nullable(data.currentMonth, financeMonth),
 		workingDaysLeft: nullable(data.workingDaysLeft, days),
 		goal: nullable(data.goal, number),
+		...(data.plan === undefined ? {} : { plan: parsePlan(data.plan) }),
+		...(data.previous === undefined
+			? {}
+			: { previous: list(data.previous, parseIncomeMonth, 12) }),
 		items: list(data.items, parseIncomeMonth, 12),
 	};
 }

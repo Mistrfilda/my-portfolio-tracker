@@ -21,6 +21,16 @@ export function expenseFixture(): ExpenseOverview {
 	return {
 		...common,
 		month: null,
+		trend: {
+			months: 6,
+			current: [0, 0, 0, 0, 0, 32650, 0, 0, 0, 0, 0, 0],
+			previous: [0, 0, 0, 0, 0, 25000, 0, 0, 0, 0, 0, 0],
+			investments: [0, 0, 0, 0, 0, 20000, 0, 0, 0, 0, 0, 0],
+			previousInvestments: Array<number>(12).fill(0),
+			categories: [
+				{ name: 'Bydlení', amount: 18500, change: 3500, relativeChange: 23.33 },
+			],
+		},
 		total: -52650,
 		investments: -20000,
 		excludingInvestments: -32650,
@@ -101,6 +111,21 @@ export function incomeFixture(): WorkIncomeOverview {
 	return {
 		...common,
 		currentMonth: 6,
+		plan: {
+			today: '2026-06-15',
+			calendarDays: 16,
+			workingDays: [15, 16, 17, 18, 19, 22, 23, 24, 25, 26].map(
+				(day) => '2026-06-' + day,
+			),
+			goal: 110000,
+			milestones: Array.from({ length: 12 }, (_, i) => 90000 + 5000 * i),
+			hourOptions: [100, 125, 150, 175],
+			hours: 90.5,
+			hourlyRate: 1000,
+			amount: 90500,
+			updatedAt: generatedAt,
+		},
+		previous: [{ ...items[0]!, hours: 80, amount: 80000 }],
 		goal: 110000,
 		workingDaysLeft: 10,
 		hours: 786.25,

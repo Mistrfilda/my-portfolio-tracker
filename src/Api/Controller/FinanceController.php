@@ -53,7 +53,7 @@ final readonly class FinanceController
 	public function income(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
 	{
 		$year = TypeValidator::validateInt($request->getQueryParams()['year']);
-		return $this->json($response, $this->income->get($year));
+		return $this->json($response, $this->income->get($year, includePlan: true));
 	}
 
 	public function reports(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
