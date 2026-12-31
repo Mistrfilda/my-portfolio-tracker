@@ -193,6 +193,7 @@ export interface ReportsBridge {
 	aiAnalyses: (
 		page: number,
 		type: AnalysisType,
+		search?: string,
 	) => Promise<DashboardResult<AnalysisPage>>;
 	aiAnalysis: (id: string) => Promise<DashboardResult<AnalysisDetail>>;
 	investmentPlans: (

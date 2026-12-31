@@ -31,14 +31,16 @@ const scopes = [
 ] as const;
 
 export default function Analyses() {
+	const [query, setQuery] = useState('');
+	const [search, setSearch] = useState('');
 	const [page, setPage] = useState(1);
 	const [type, setType] = useState<AnalysisType>('all');
 	const [selected, setSelected] = useState<string | null>(null);
 	const controls = useRef<HTMLDivElement>(null);
 	const history = useResource(
 		useCallback(
-			() => window.desktop!.reports.aiAnalyses(page, type),
-			[page, type],
+			() => window.desktop!.reports.aiAnalyses(page, type, search),
+			[page, type, search],
 		),
 	);
 	const data = history.view?.data;
@@ -71,7 +73,37 @@ export default function Analyses() {
 				if (id) detail.refresh();
 			}}
 			controls={
-				<div ref={controls}>
+				<div ref={controls} className="flex flex-wrap items-center gap-2">
+					<form
+						className="flex gap-1"
+						onSubmit={(e) => {
+							e.preventDefault();
+							setSearch(query.trim());
+							changePage(1);
+						}}
+					>
+						<input
+							type="search"
+							maxLength={100}
+							value={query}
+							aria-label="Hledat v historii analýz"
+							placeholder="Firma nebo ticker…"
+							className="h-9 w-48 rounded-lg border bg-card px-3 text-sm"
+							onChange={(e) => {
+								setQuery(e.target.value);
+								if (!e.target.value) {
+									setSearch('');
+									changePage(1);
+								}
+							}}
+						/>
+						<button
+							className="rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"
+							type="submit"
+						>
+							Hledat
+						</button>
+					</form>
 					<Segments
 						label="Typ analýzy"
 						options={scopes}
@@ -140,9 +172,11 @@ export default function Analyses() {
 						<Empty>
 							{page > 1
 								? 'Na této stránce už nejsou žádné analýzy.'
-								: type === 'all'
-									? 'Zatím nemáte žádné uložené AI analýzy. Vytvořit je můžete ve webové aplikaci.'
-									: 'Pro vybraný typ nemáte žádné analýzy.'}
+								: search
+									? 'Pro zadanou firmu nebyly nalezeny žádné analýzy.'
+									: type === 'all'
+										? 'Zatím nemáte žádné uložené AI analýzy. Vytvořit je můžete ve webové aplikaci.'
+										: 'Pro vybraný typ nemáte žádné analýzy.'}
 						</Empty>
 						<ReportPager
 							page={page}
@@ -189,6 +223,14 @@ function Run({
 				>
 					{dateTime(item.createdAt)}
 				</span>
+				{item.summary && (
+					<span
+						className="mt-1 line-clamp-2 text-xs text-muted-foreground"
+						title={item.summary}
+					>
+						{item.summary}
+					</span>
+				)}
 				{!item.processedAt && (
 					<span className="mt-1 flex items-center gap-1.5 text-xs">
 						<Clock3 className="size-3" aria-hidden="true" />

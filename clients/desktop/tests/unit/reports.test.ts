@@ -219,6 +219,7 @@ describe('personal portfolio reports', () => {
 		const detail = analysisFixture();
 		const { id } = detail.run;
 		expect(() => reports.aiAnalyses(0, 'all')).toThrow();
+		expect(() => reports.aiAnalyses(1, 'all', 'x'.repeat(101))).toThrow();
 		expect(() =>
 			reports.aiAnalyses(1, 'market&user=other' as 'market'),
 		).toThrow();
@@ -251,7 +252,9 @@ describe('personal portfolio reports', () => {
 		expect((await reports.aiAnalyses(1, 'all')).data).toEqual(
 			analysesFixture(),
 		);
-		expect((await reports.aiAnalyses(2, 'portfolio')).data).toEqual(filtered);
+		expect((await reports.aiAnalyses(2, 'portfolio', 'A&B')).data).toEqual(
+			filtered,
+		);
 		const result = reports.aiAnalysis(id);
 		expect(reports.aiAnalysis(id)).toBe(result);
 		expect((await result).data).toEqual(detail);
@@ -262,7 +265,7 @@ describe('personal portfolio reports', () => {
 			}),
 		).toEqual([
 			'GET /api/v1/portfolio/ai-analyses?page=1',
-			'GET /api/v1/portfolio/ai-analyses?page=2&type=portfolio',
+			'GET /api/v1/portfolio/ai-analyses?page=2&type=portfolio&search=A%26B',
 			'GET /api/v1/portfolio/ai-analyses/' + id,
 		]);
 	});

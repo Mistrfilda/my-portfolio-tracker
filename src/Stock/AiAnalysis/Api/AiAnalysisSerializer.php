@@ -5,6 +5,8 @@ declare(strict_types = 1);
 namespace App\Stock\AiAnalysis\Api;
 
 use App\Stock\AiAnalysis\StockAiAnalysisRun;
+use App\Stock\AiAnalysis\UI\StockAiAnalysisOverview;
+use App\Stock\AiAnalysis\UI\StockAiAnalysisQuickSummary;
 use App\Stock\Asset\Api\StockAnalysisSerializer;
 use App\Utils\TypeValidator;
 use const DATE_ATOM;
@@ -22,6 +24,7 @@ final readonly class AiAnalysisSerializer
 		$scope = $run->isDailyBrief() ? 'Denní přehled' : $run->getScopeLabel();
 		return [
 			'id' => $run->getId()->toString(),
+			'summary' => $run->getProcessedAt() !== null ? (new StockAiAnalysisOverview($run, []))->summary : null,
 			'scope' => $scope === '---' ? 'Analýza akcií' : $scope,
 			'createdAt' => $run->getCreatedAt()->format(DATE_ATOM),
 			'processedAt' => $run->getProcessedAt()?->format(DATE_ATOM),
@@ -39,6 +42,7 @@ final readonly class AiAnalysisSerializer
 				'name' => $result->getStockName() ?? $result->getStockAsset()?->getName() ?? $run->getStockName(),
 				'ticker' => $result->getStockTicker() ?? $result->getStockAsset()?->getTicker() ?? $run->getStockTicker(),
 				'type' => $result->getType()->value,
+				'summary' => StockAiAnalysisQuickSummary::fromResult($result),
 				'analysis' => $this->stocks->serialize($result),
 			];
 		}

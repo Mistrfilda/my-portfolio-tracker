@@ -12,6 +12,7 @@ export const analysisTypes = [
 export type AnalysisType = (typeof analysisTypes)[number];
 
 export interface AnalysisHeader {
+	summary?: string | null;
 	id: string;
 	scope: string;
 	createdAt: string;
@@ -27,6 +28,7 @@ export interface AnalysisPage {
 }
 
 export interface AnalysisCompany {
+	summary?: string;
 	id: string;
 	name: string | null;
 	ticker: string | null;

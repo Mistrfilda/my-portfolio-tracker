@@ -128,6 +128,10 @@ test('AI analysis history, summaries and saved company recommendations', async (
 		await expect(
 			main.getByRole('button', { name: /Čeká na zpracování/ }),
 		).toBeDisabled();
+		await expect(main.getByText('Souhrn doporučení')).toBeVisible();
+		await main.getByLabel('Skupina firem').selectOption('portfolio');
+		await expect(main.getByLabel('Skupina firem')).toHaveValue('portfolio');
+		await main.getByLabel('Skupina firem').selectOption('');
 		await capture('analyses');
 		await main.getByText(/Další části analýzy/).click();
 		await expect(main.getByText('Rizika koncentrace')).toBeVisible();

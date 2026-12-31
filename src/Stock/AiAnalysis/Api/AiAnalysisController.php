@@ -40,6 +40,7 @@ final readonly class AiAnalysisController
 			TypeValidator::validateNullableString($request->getQueryParams()['type'] ?? null),
 			self::PAGE_SIZE + 1,
 			($page - 1) * self::PAGE_SIZE,
+			TypeValidator::validateNullableString($request->getQueryParams()['search'] ?? null),
 		);
 
 		return $this->json($response, [

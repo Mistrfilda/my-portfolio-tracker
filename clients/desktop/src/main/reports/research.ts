@@ -198,6 +198,9 @@ function analysisHeader(value: unknown): AnalysisHeader {
 	return {
 		id: uuid(data.id),
 		scope: string(data.scope),
+		...(data.summary === undefined
+			? {}
+			: { summary: nullable(data.summary, text) }),
 		createdAt: timestamp(data.createdAt),
 		processedAt: nullable(data.processedAt, timestamp),
 		source: nullable(data.source, string),
@@ -234,6 +237,7 @@ export function parseAiAnalysis(value: unknown, id: string): AnalysisDetail {
 					'single_stock',
 				]),
 				analysis: result,
+				...(item.summary === undefined ? {} : { summary: text(item.summary) }),
 			};
 		},
 		1000,

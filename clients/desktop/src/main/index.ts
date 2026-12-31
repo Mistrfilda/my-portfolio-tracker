@@ -317,7 +317,7 @@ if (hasInstanceLock)
 		ipcMain.handle(
 			REPORT_CHANNELS.aiAnalyses,
 			(event, ...args: Parameters<ReportsBridge['aiAnalyses']>) => {
-				assertTrustedSender(event, args, 2);
+				assertTrustedSender(event, args, 3);
 				return reports.aiAnalyses(...args);
 			},
 		);

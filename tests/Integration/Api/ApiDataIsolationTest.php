@@ -629,6 +629,10 @@ class ApiDataIsolationTest extends ApiTestCase
 		self::assertCount(10, $page['items']);
 		self::assertTrue($page['hasMore']);
 		self::assertNull($page['items'][1]['processedAt']);
+		$search = $path . '?search=' . rawurlencode($this->stock->getTicker());
+		self::assertCount(1, $this->data($this->api('GET', $search, $token))['items']);
+		self::assertSame([], $this->data($this->api('GET', $search, $other))['items']);
+		self::assertSame('Portfolio overview', $page['items'][0]['summary']);
 		$next = $this->data($this->api('GET', $path . '?page=2', $token));
 		self::assertFalse($next['hasMore']);
 		self::assertCount(1, $next['items']);

@@ -63,6 +63,7 @@ class StockAiAnalysisRunRepository extends BaseRepository
 		string|null $type = null,
 		int $limit = 5,
 		int $offset = 0,
+		string|null $search = null,
 	): array
 	{
 		$qb = $this->createQueryBuilder($appAdmin);
@@ -93,6 +94,21 @@ class StockAiAnalysisRunRepository extends BaseRepository
 					$qb->expr()->isNotNull('stockAiAnalysisRun.stockTicker'),
 				),
 			);
+		}
+
+		if ($search !== null && trim($search) !== '') {
+			$qb->distinct();
+			$qb->leftJoin('stockAiAnalysisRun.results', 'company');
+			$qb->leftJoin('company.stockAsset', 'asset');
+			$qb->andWhere($qb->expr()->orX(
+				'LOCATE(:search, stockAiAnalysisRun.stockName) > 0',
+				'LOCATE(:search, stockAiAnalysisRun.stockTicker) > 0',
+				'LOCATE(:search, company.stockName) > 0',
+				'LOCATE(:search, company.stockTicker) > 0',
+				'LOCATE(:search, asset.name) > 0',
+				'LOCATE(:search, asset.ticker) > 0',
+			));
+			$qb->setParameter('search', trim($search));
 		}
 
 		$qb->addOrderBy('stockAiAnalysisRun.id', 'DESC');

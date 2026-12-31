@@ -708,6 +708,10 @@ paths:
                 - name: page
                   in: query
                   schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}
+                - name: search
+                  in: query
+                  description: Name or ticker of the requested stock or an included company. Applied before pagination.
+                  schema: {type: string, maxLength: 100}
                 - name: type
                   in: query
                   schema: {type: string, enum: [portfolio, watchlist, market, daily_brief, single_stock]}
@@ -2527,6 +2531,7 @@ components:
             properties:
                 id: {type: string, format: uuid}
                 scope: {type: string}
+                summary: {type: string, nullable: true}
                 createdAt: {type: string, format: date-time}
                 processedAt: {type: string, format: date-time, nullable: true}
                 source: {type: string, nullable: true}
@@ -2554,6 +2559,7 @@ components:
                 id: {type: string, format: uuid}
                 name: {type: string, nullable: true}
                 ticker: {type: string, nullable: true}
+                summary: {type: string}
                 type: {type: string, enum: [portfolio, watchlist, simple_watchlist, single_stock]}
                 analysis:
                     $ref: '#/components/schemas/ResearchAnalysis'

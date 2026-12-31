@@ -50,7 +50,7 @@ import type {
 } from '../../shared/reports';
 import { ApiClient } from '../api/client';
 import type { SessionService } from '../auth/session-service';
-import { nullable, option, uuid } from '../api/contracts';
+import { nullable, option, uuid, invalid } from '../api/contracts';
 import {
 	analysisTypes,
 	type AnalysisDetail,
@@ -243,12 +243,14 @@ export class ReportsClient extends ApiClient {
 					this.get(path, token, parseSystemOverview),
 				);
 			},
-			aiAnalyses: (page, type) => {
+			aiAnalyses: (page, type, search = '') => {
+				if (typeof search !== 'string' || search.length > 100) return invalid();
 				const filter = option(type, analysisTypes);
 				const path =
 					'portfolio/ai-analyses?page=' +
 					reportPage(page) +
-					(filter === 'all' ? '' : '&type=' + filter);
+					(filter === 'all' ? '' : '&type=' + filter) +
+					(search.trim() ? '&search=' + encodeURIComponent(search.trim()) : '');
 				return read(aiAnalyses, path, (token) =>
 					this.get(path, token, (value) => parseAiAnalyses(value, page)),
 				);

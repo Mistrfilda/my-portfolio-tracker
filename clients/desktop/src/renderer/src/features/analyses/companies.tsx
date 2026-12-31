@@ -36,6 +36,7 @@ function columns(showMarket: boolean) {
 
 export function Companies({ companies }: { companies: AnalysisCompany[] }) {
 	const [search, setSearch] = useState('');
+	const [group, setGroup] = useState('');
 	const [action, setAction] = useState('');
 	const sorted = useMemo(
 		() => [...companies].sort(compareCompanies),
@@ -49,7 +50,8 @@ export function Companies({ companies }: { companies: AnalysisCompany[] }) {
 		[companies],
 	);
 	const visible = sorted.filter(
-		({ name, ticker, analysis }) =>
+		({ name, ticker, analysis, type }) =>
+			(!group || group === type) &&
 			(!action || (analysis.action ?? 'unknown') === action) &&
 			matches({ name: name ?? '', ticker: ticker ?? '' }, search),
 	);
@@ -63,6 +65,29 @@ export function Companies({ companies }: { companies: AnalysisCompany[] }) {
 
 	return (
 		<Card className="@container gap-0 overflow-hidden py-0">
+			<div className="flex flex-wrap items-center gap-2 border-b p-4 text-xs xl:px-5">
+				<span className="mr-1 font-medium text-muted-foreground">
+					Souhrn doporučení
+				</span>
+				{Array.from(available).map((key) => (
+					<button
+						type="button"
+						className={cn(
+							'rounded-lg px-2.5 py-1.5 font-medium aria-pressed:ring-2 aria-pressed:ring-primary',
+							actions[key].color,
+						)}
+						key={key}
+						aria-pressed={key === action}
+						onClick={() => setAction(action === key ? '' : key)}
+					>
+						{actions[key].label} ·{' '}
+						{
+							companies.filter((c) => (c.analysis.action ?? 'unknown') === key)
+								.length
+						}
+					</button>
+				))}
+			</div>
 			<div className="flex flex-wrap items-center justify-between gap-3 p-4 xl:p-5">
 				<h2 className="flex items-center gap-2 font-semibold tracking-tight">
 					Společnosti
@@ -73,6 +98,20 @@ export function Companies({ companies }: { companies: AnalysisCompany[] }) {
 				</h2>
 				<div className="flex flex-wrap items-center gap-2">
 					<ReportSearch value={search} onChange={setSearch} />
+					<select
+						aria-label="Skupina firem"
+						className="h-9 rounded-lg border bg-card px-2 text-sm"
+						value={group}
+						onChange={(e) => setGroup(e.target.value)}
+					>
+						<option value="">Všechny skupiny</option>
+						{Array.from(new Set(companies.map((c) => c.type))).map((type) => (
+							<option key={type} value={type}>
+								{sources[type]} (
+								{companies.filter((c) => c.type === type).length})
+							</option>
+						))}
+					</select>
 					<select
 						className="h-9 rounded-lg border bg-card px-2 text-sm"
 						aria-label="Doporučení AI"
@@ -137,6 +176,7 @@ export function Companies({ companies }: { companies: AnalysisCompany[] }) {
 						onClick={() => {
 							setSearch('');
 							setAction('');
+							setGroup('');
 						}}
 					>
 						Zrušit filtry
@@ -185,6 +225,11 @@ function Company({
 					)}
 				</span>
 				<Suggestion analysis={analysis} />
+				{company.summary && (
+					<span className="order-last col-span-full line-clamp-2 text-xs leading-5 text-muted-foreground">
+						{company.summary}
+					</span>
+				)}
 				{showMarket && (
 					<span
 						className={cn(
