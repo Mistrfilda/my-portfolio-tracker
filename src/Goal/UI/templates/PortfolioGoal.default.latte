@@ -108,22 +108,29 @@
 						<nav aria-label="Cíl v grafu" class="relative mt-3 grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2 @min-[880px]:max-h-[28rem] @min-[880px]:grid-cols-1">
 							{foreach $overview->goals as $id => $goal}
 								{var $closed = App\Goal\PortfolioGoalResults::isClosed($goal)}
+								{var $status = $goal->isActive() ? 'active' : ($closed ? 'closed' : 'planned')}
 								{var $progress = $goal->getCompletionPercentage()}
-								<a n:href="default#vyvoj, year: $overview->year, goalId: $id" data-goal="{$id}" data-status="{$goal->isActive() ? 'active' : ($closed ? 'closed' : 'planned')}"
+								<a n:href="default#vyvoj, year: $overview->year, goalId: $id" data-goal="{$id}" data-status="{$status}"
 									x-show="filter === 'all' || filter === $el.dataset.status" @click="select($el, $event)"
 									:aria-current="selected === $el.dataset.goal ? 'true' : null"
-									class="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 rounded-xl border border-gray-200 px-3 py-2 text-xs tabular-nums transition-colors hover:border-blue-300 hover:bg-blue-50/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 aria-[current=true]:border-blue-600 aria-[current=true]:bg-blue-50 sm:gap-y-2 sm:py-3">
+									class="@container grid grid-cols-[1fr_auto] grid-rows-[1fr_auto] items-center gap-x-2 gap-y-1.5 rounded-xl border border-gray-200 px-3 py-2 text-xs tabular-nums transition-colors hover:border-blue-300 hover:bg-blue-50/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 aria-[current=true]:border-blue-600 aria-[current=true]:bg-blue-50 sm:gap-y-2 sm:py-3">
 									<span class="wrap-anywhere text-[13px] font-semibold text-gray-900 sm:text-sm">{$goal->getTitle()}</span>
 									<span class="flex justify-end" :class="filter === 'active' && 'max-sm:sr-only'">{include goalStatus, $goal}</span>
-									<span class="text-gray-500" :class="filter === 'active' && 'max-sm:sr-only'">
-										{$goal->getStartDate()|datetimeFormat:'j. n. Y'} – {$goal->getEndDate()|datetimeFormat:'j. n. Y'}
+									<span class="col-span-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-gray-500">
+										<span :class="filter === 'active' && 'max-sm:sr-only'">
+											{$goal->getStartDate()|datetimeFormat:'j. n. Y'} – {$goal->getEndDate()|datetimeFormat:'j. n. Y'}
+										</span>
+										<span class="ml-auto flex items-baseline justify-between gap-1.5 @max-[324px]:w-full" :class="filter === 'active' && 'max-sm:w-full'">
+											{if $status === 'planned'}
+												Cíl <strong class="text-right text-gray-900">{$goal->getGoal()|goalValue:$goal}</strong>
+											{else}
+												{var $value = $closed ? $goal->getValueAtEnd() : $goal->getCurrentValue()}
+												{$closed ? 'Výsledek' : 'Aktuálně'}
+												<strong n:class="'text-right', $value >= $goal->getGoal() ? 'text-emerald-700' : ($closed || $value < 0 ? 'text-red-700' : 'text-blue-700')">{$value|goalValue:$goal}</strong>
+											{/if}
+										</span>
 									</span>
-									{if $goal->isActive() || $closed}
-										<strong n:class="'text-right', $goal->getRemainingAmount() <= 0 ? 'text-emerald-700' : ($closed ? 'text-red-700' : 'text-blue-700')">{$progress|number:1,',',' '} %</strong>
-									{else}
-										<strong class="text-right text-gray-900">{$goal->getGoal()|goalValue:$goal}</strong>
-									{/if}
-									<span n:if="$goal->isActive() || $closed" class="relative col-span-2 my-0.5 h-1.5 rounded-full bg-gray-200" aria-hidden="true">
+									<span n:if="$status !== 'planned'" class="relative col-span-2 my-0.5 h-1.5 rounded-full bg-gray-200" aria-hidden="true">
 										<span n:class="'block h-full rounded-full', $goal->isActive() ? 'bg-blue-600' : ($goal->getValueAtEnd() >= $goal->getGoal() ? 'bg-emerald-600' : 'bg-red-500')" style="width: {round(min(100, max(0, $progress / 1.5)))}%"></span>
 										<span class="absolute -top-1 left-2/3 h-3.5 w-0.5 rounded bg-gray-800 ring-1 ring-white"></span>
 									</span>

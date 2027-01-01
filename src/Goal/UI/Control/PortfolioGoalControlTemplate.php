@@ -4,17 +4,20 @@ declare(strict_types = 1);
 
 namespace App\Goal\UI\Control;
 
-use App\Goal\PortfolioGoal;
 use App\UI\Base\BaseControlTemplate;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
 
 class PortfolioGoalControlTemplate extends BaseControlTemplate
 {
 
-	/** @var array<PortfolioGoal> */
-	public array $goals;
+	/** @var list<DashboardGoalGroup> */
+	public array $groups;
+
+	public int $total;
 
 	public int $completed = 0;
+
+	public bool $hasPerformance;
 
 	public ImmutableDateTime $now;
 

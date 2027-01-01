@@ -1,124 +1,233 @@
 import { useState } from 'react';
-import { ChevronDown, CircleCheck, History } from 'lucide-react';
-import { useSession } from '@/lib/session';
+import {
+	Banknote,
+	BriefcaseBusiness,
+	ChartColumnIncreasing,
+	ChevronDown,
+	CircleCheck,
+	Coins,
+	CreditCard,
+	History,
+	Presentation,
+} from 'lucide-react';
 import { Link } from 'react-router';
-import type { PortfolioGoal } from '../../../../shared/dashboard';
 import { Button } from '@/components/ui/button';
+import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
-import { date, dateTime, percent } from './format';
-import { goalPeriod, goalValue, labels, repetition } from './goal-period';
+import type { PortfolioGoal } from '../../../../shared/dashboard';
+import { date, dateTime } from './format';
+import {
+	cardValue,
+	completedCount,
+	groupGoals,
+	type GoalGroup,
+} from './goal-groups';
+import { labels, repetition } from './goal-period';
 import { DataIssue, Empty, Panel } from './section';
 import type { DashboardSection } from './use-dashboard';
 
-const relative = new Intl.RelativeTimeFormat('cs-CZ', { numeric: 'auto' });
+const income = {
+	label: 'Příjem z práce',
+	icon: ChartColumnIncreasing,
+	color: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+};
+const dividends = {
+	label: 'Čisté dividendy',
+	icon: Banknote,
+	color: 'bg-positive/10 text-positive',
+};
+
+const appearance = {
+	annual_performance: {
+		label: 'Výkonnost portfolia (TWR)',
+		icon: Presentation,
+		color: 'bg-primary/10 text-primary',
+	},
+	portfolio_value: {
+		label: 'Hodnota portfolia',
+		icon: BriefcaseBusiness,
+		color: 'bg-chart-2/10 text-violet-700 dark:text-violet-300',
+	},
+	total_invested_amount: {
+		label: 'Investovaná částka',
+		icon: Coins,
+		color: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
+	},
+	total_dividend_amount: dividends,
+	average_monthly_dividend: {
+		...dividends,
+		label: 'Průměrné měsíční dividendy',
+	},
+	total_income: income,
+	monthly_income: income,
+	own_contributions: {
+		label: 'Vlastní vklady (odhad)',
+		icon: CreditCard,
+		color: 'bg-teal-500/10 text-teal-700 dark:text-teal-300',
+	},
+};
+
+function Segments({
+	count,
+	percent,
+	color,
+	track,
+}: {
+	count: number;
+	percent: number;
+	color: string;
+	track: string;
+}) {
+	return Array.from({ length: count }, (_, index) => (
+		<span key={index} className={cn('flex-1 rounded-[3px]', track)}>
+			<span
+				className={cn('block h-full rounded-[3px]', color)}
+				style={{
+					width:
+						Math.min(100, Math.max(0, percent * count - 100 * index)) + '%',
+				}}
+			/>
+		</span>
+	));
+}
 
 function GoalCard({
 	goal,
+	group,
 	detail,
-	today,
 }: {
 	goal: PortfolioGoal;
+	group: GoalGroup;
 	detail: boolean;
-	today?: string;
 }) {
 	const { state } = useSession();
-	const label = goal.name ?? labels[goal.type];
-	const completion = percent(goal.completionPercent, false);
+	const { icon: Icon, label, color } = appearance[goal.type];
+	const title = goal.name ?? label;
 	const progress = Math.min(100, Math.max(0, goal.completionPercent));
-	const done = goal.completionPercent >= 100;
-	const amount = (value: number) => goalValue(goal, value);
+	const done = progress >= 100;
+	const amount = (value: number, difference = false) =>
+		cardValue(goal, value, difference);
+	const current = amount(goal.currentValue);
+	const start = amount(goal.valueAtStart);
+	const target = amount(goal.targetValue);
+	const change = goal.currentValue - goal.valueAtStart;
 	return (
-		<article className="min-w-0 space-y-2 rounded-xl bg-muted/55 px-3.5 py-3 tabular-nums">
-			<div className="flex items-center justify-between gap-2">
-				<h4 className="wrap-anywhere text-sm font-semibold">{label}</h4>
-				<strong
-					className={cn(
-						'flex shrink-0 items-center gap-1 text-sm',
-						done ? 'text-positive' : 'text-primary',
-					)}
-				>
-					{done && <CircleCheck className="size-3.5" aria-hidden="true" />}
-					{completion}
-				</strong>
-			</div>
-			<div
-				role="progressbar"
-				aria-label={
-					label + ' · ' + date(goal.startDate) + ' – ' + date(goal.endDate)
-				}
-				aria-valuemin={0}
-				aria-valuemax={100}
-				aria-valuenow={progress}
-				aria-valuetext={completion}
-				className="h-1.5 overflow-hidden rounded-full bg-border"
-			>
-				<div
-					className={cn(
-						'h-full rounded-full',
-						done ? 'bg-positive' : 'bg-chart-1',
-					)}
-					style={{ width: progress + '%' }}
-				/>
-			</div>
-			<div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-				<strong className="text-sm font-semibold">
-					{amount(goal.currentValue)}
-				</strong>
+		<article className="@container flex min-w-0 flex-col rounded-xl border bg-card px-4 py-3.5">
+			<div className="flex min-h-8 items-center gap-2">
 				<span
 					className={cn(
-						'text-xs',
-						done ? 'text-positive' : 'text-muted-foreground',
+						'grid size-8 shrink-0 place-items-center rounded-lg',
+						color,
 					)}
 				>
-					{goal.remainingAmount === 0
-						? 'Cíl splněn'
-						: (goal.remainingAmount < 0 ? 'Nad cílem ' : 'Zbývá ') +
-							goalValue(goal, Math.abs(goal.remainingAmount), true)}
+					<Icon className="size-[18px]" aria-hidden="true" />
 				</span>
+				<h4 className="text-sm leading-4 font-semibold tracking-tight wrap-anywhere @min-[335px]:text-[15px]">
+					{title}
+				</h4>
+				{done && (
+					<span className="ml-auto flex shrink-0 items-center gap-1 text-xs font-semibold text-positive">
+						<CircleCheck className="size-4" aria-hidden="true" />
+						<span className="sr-only @min-[335px]:not-sr-only">Splněno</span>
+					</span>
+				)}
 			</div>
+			<dl className="mt-3 grid grid-cols-2 items-baseline gap-x-1 gap-y-0.5 text-xs text-muted-foreground">
+				<div className="contents">
+					<dt>Aktuálně</dt>
+					<dd
+						className={cn(
+							'row-start-2 text-lg leading-tight font-bold tracking-tight wrap-anywhere @min-[284px]:text-xl @min-[335px]:text-[22px]',
+							goal.currentValue < 0
+								? 'text-negative'
+								: done
+									? 'text-positive'
+									: 'text-primary',
+						)}
+					>
+						{current}
+					</dd>
+				</div>
+				<div className={cn('contents text-right', done && 'text-positive')}>
+					<dt>{goal.remainingAmount < 0 ? 'Nad cílem' : 'Zbývá'}</dt>
+					<dd
+						className={cn(
+							'row-start-2 text-base leading-tight font-semibold tracking-tight wrap-anywhere @min-[335px]:text-lg',
+							!done && 'text-foreground',
+						)}
+					>
+						{amount(Math.abs(goal.remainingAmount), true)}
+					</dd>
+				</div>
+			</dl>
+			<div
+				role="progressbar"
+				aria-label={title + ' · ' + group.periodLabel}
+				aria-valuenow={progress}
+				aria-valuetext={
+					'Aktuálně ' + current + ', start ' + start + ', cíl ' + target
+				}
+				className="relative mt-3.5 flex h-2.5 gap-1"
+			>
+				<Segments
+					count={4}
+					percent={progress}
+					track="bg-muted"
+					color={done ? 'bg-positive' : 'bg-chart-1'}
+				/>
+				{group.time && (
+					<span
+						aria-hidden="true"
+						className="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded bg-foreground ring-[1.5px] ring-card"
+						style={{ left: group.time.elapsedPercent + '%' }}
+					/>
+				)}
+			</div>
+			<dl className="mt-2.5 grid grid-cols-2 gap-1 text-xs text-muted-foreground">
+				<div className="flex flex-col @min-[284px]:flex-row @min-[284px]:flex-wrap @min-[284px]:gap-x-1">
+					<dt>Start</dt>
+					<dd className="font-medium text-foreground">{start}</dd>
+				</div>
+				<div className="flex flex-col justify-end text-right @min-[284px]:flex-row @min-[284px]:flex-wrap @min-[284px]:gap-x-1">
+					<dt>Cíl</dt>
+					<dd className="font-medium text-foreground">{target}</dd>
+				</div>
+			</dl>
 			{detail && (
-				<div className="space-y-2 border-t pt-2 text-xs text-muted-foreground">
-					<p>
-						{date(goal.startDate)} – {date(goal.endDate)}
-						{goal.repeatable && ' · ' + repetition[goal.repeatable]}
-					</p>
-					{goal.name && <p>{labels[goal.type]}</p>}
-					{today && (
-						<p>
-							Konec období{' '}
-							{relative.format(
-								(Date.parse(goal.endDate) - Date.parse(today)) / 86_400_000,
-								'day',
-							)}
-						</p>
+				<div className="mt-3 flex min-h-[7.375rem] flex-1 flex-col gap-1.5 border-t pt-3 text-xs text-muted-foreground">
+					{goal.name && goal.name !== labels[goal.type] && (
+						<p className="font-semibold">{labels[goal.type]}</p>
 					)}
-					<dl className="flex flex-wrap justify-between gap-2">
-						<div>
-							<dt>Start</dt>
-							<dd className="mt-1 font-semibold text-foreground">
-								{amount(goal.valueAtStart)}
-							</dd>
-						</div>
-						<div>
-							<dt>Cíl</dt>
-							<dd className="mt-1 font-semibold text-foreground">
-								{amount(goal.targetValue)}
-							</dd>
-						</div>
-					</dl>
+					<div className="flex flex-wrap justify-between gap-1">
+						<span>
+							{date(goal.startDate)} – {date(goal.endDate)}
+							{goal.repeatable && ' · ' + repetition[goal.repeatable]}
+						</span>
+						{group.time && <span>Zbývá {group.time.remaining}</span>}
+					</div>
+					<p className="flex flex-wrap justify-between gap-1">
+						Změna od začátku
+						<strong
+							className={change < 0 ? 'text-negative' : 'text-foreground'}
+						>
+							{change > 0 ? '+' : ''}
+							{amount(change, true)}
+						</strong>
+					</p>
 					{goal.pace && (
-						<p>
-							Plán k dnešku {amount(goal.pace.plannedValue)} · uplynulo{' '}
-							{percent(goal.pace.elapsedPercent, false, 1)} období
+						<p className="flex flex-wrap justify-between gap-1">
+							Plán k dnešku <strong>{amount(goal.pace.plannedValue)}</strong>
 						</p>
 					)}
 					{goal.pace?.projectedValue != null && (
-						<p>Odhad za rok {amount(goal.pace.projectedValue)}</p>
+						<p className="flex flex-wrap justify-between gap-1">
+							Odhad za rok <strong>{amount(goal.pace.projectedValue)}</strong>
+						</p>
 					)}
-					<div className="flex flex-wrap justify-between gap-2">
+					<div className="mt-auto flex flex-wrap justify-between gap-1">
 						<span>Aktualizováno {dateTime(goal.updatedAt)}</span>
 						<Link
-							className="font-medium text-primary hover:underline"
+							className="font-semibold text-primary hover:underline"
 							to={
 								'/goals?year=' +
 								goal.endDate.slice(0, 4) +
@@ -136,7 +245,82 @@ function GoalCard({
 	);
 }
 
-export function PortfolioGoals({
+function GoalSection({ group, detail }: { group: GoalGroup; detail: boolean }) {
+	const { time, goals } = group;
+	// Add a time summary only when a free column remains in the last row.
+	const two = goals.length % 2 !== 0;
+	const three = goals.length % 3 !== 0;
+	const days = time && time.elapsedDays + ' z ' + time.days + ' dní';
+	return (
+		<section aria-labelledby={'goals-' + group.key}>
+			<div className="mb-2.5 flex items-center gap-3">
+				<h3 id={'goals-' + group.key} className="text-base font-semibold">
+					{group.title}
+				</h3>
+				<span className="text-sm font-medium text-muted-foreground">
+					{group.periodLabel}
+				</span>
+				<div className="h-px flex-1 bg-border" />
+				{time && (
+					<span
+						className={cn(
+							'text-xs text-muted-foreground',
+							two && '@min-[640px]:@max-[880px]:hidden',
+							three && '@min-[880px]:hidden',
+						)}
+					>
+						{time.elapsedDays === 1 ? 'Uplynul' : 'Uplynulo'} {days}
+					</span>
+				)}
+			</div>
+			<div className="grid auto-rows-fr grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[880px]:grid-cols-3">
+				{goals.map((goal) => (
+					<GoalCard key={goal.id} goal={goal} group={group} detail={detail} />
+				))}
+				{time && (two || three) && (
+					<aside
+						className={cn(
+							'hidden flex-col justify-center gap-4 rounded-xl border bg-muted/65 p-4 text-muted-foreground',
+							two && '@min-[640px]:@max-[880px]:flex',
+							three && '@min-[880px]:flex',
+						)}
+					>
+						<div className="flex items-baseline justify-between gap-2">
+							<h4 className="text-sm font-semibold text-foreground">
+								Uplynulý čas
+							</h4>
+							<span className="text-xs font-semibold">{days}</span>
+						</div>
+						<div className="flex h-6 gap-0.5" aria-hidden="true">
+							<Segments
+								count={time.ticks}
+								percent={time.elapsedPercent}
+								track="bg-border"
+								color="bg-muted-foreground"
+							/>
+						</div>
+						<dl className="flex justify-between gap-2 text-xs">
+							<div>
+								<dt>{group.remaining}</dt>
+								<dd className="mt-1 text-lg font-semibold text-foreground">
+									{time.remaining}
+								</dd>
+							</div>
+							<div className="text-right">
+								<dt>Splněné cíle</dt>
+								<dd className="mt-1 text-lg font-semibold text-foreground">
+									{completedCount(goals)}
+								</dd>
+							</div>
+						</dl>
+					</aside>
+				)}
+			</div>
+		</section>
+	);
+}
+
+export default function PortfolioGoals({
 	section,
 	today,
 }: {
@@ -144,22 +328,13 @@ export function PortfolioGoals({
 	today?: string;
 }) {
 	const [detail, setDetail] = useState(false);
-	const groups = [
-		{ key: 'yearly', title: 'Roční cíle' },
-		{ key: 'monthly', title: 'Měsíční cíle' },
-		{ key: 'other', title: 'Další cíle portfolia' },
-	] as const;
 	const goals = section.data ?? [];
-	const completed = goals.filter(
-		(goal) => goal.completionPercent >= 100,
-	).length;
+	const groups = groupGoals(goals, today);
 	return (
 		<Panel
 			title="Aktuální cíle portfolia"
 			className="gap-3 xl:py-4"
-			caption={
-				goals.length > 0 && 'Splněno ' + completed + ' / ' + goals.length
-			}
+			caption={goals.length > 0 && 'Splněno ' + completedCount(goals)}
 			actions={
 				<>
 					{goals.length > 0 && (
@@ -196,41 +371,30 @@ export function PortfolioGoals({
 				<Empty>Zatím nemáte žádné aktivní cíle portfolia.</Empty>
 			)}
 			{goals.length > 0 && (
-				<div id="portfolio-goals" className="flex flex-wrap gap-3">
-					{groups.map((group) => {
-						const members = goals.filter(
-							(goal) => goalPeriod(goal) === group.key,
-						);
-						if (!members.length) return null;
-						return (
-							<section
-								key={group.key}
-								aria-labelledby={'goals-' + group.key}
-								className="min-w-0 basis-0"
-								style={{
-									flexGrow: members.length,
-									minWidth: 'min(100%, 16rem)',
-								}}
-							>
-								<h3
-									id={'goals-' + group.key}
-									className="mb-2 text-xs font-medium text-muted-foreground"
-								>
-									{group.title}
-								</h3>
-								<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
-									{members.map((goal) => (
-										<GoalCard
-											key={goal.id}
-											goal={goal}
-											detail={detail}
-											today={today}
-										/>
-									))}
-								</div>
-							</section>
-						);
-					})}
+				<div id="portfolio-goals" className="@container space-y-5 tabular-nums">
+					<div className="flex gap-4 text-xs text-muted-foreground">
+						<span className="flex items-center gap-1.5">
+							<span className="h-2 w-5 rounded-xs bg-chart-1" />
+							Postup k cíli
+						</span>
+						{groups.some((group) => group.time) && (
+							<span className="flex items-center gap-1.5">
+								<span className="h-4 w-[3px] rounded bg-foreground" />
+								Uplynulý čas
+							</span>
+						)}
+					</div>
+					{groups.map((group) => (
+						<GoalSection key={group.key} group={group} detail={detail} />
+					))}
+					{detail && goals.some((goal) => goal.unit === 'percent') && (
+						<p className="rounded-lg bg-muted/65 p-3 text-xs leading-relaxed text-muted-foreground">
+							<strong className="text-foreground">Jak číst TWR?</strong>{' '}
+							Aktuální výnos je v procentech, rozdíl do cíle v procentních
+							bodech. Každý dílek je čtvrtina cesty od startu k cíli. Při
+							poklesu pod start zůstává pruh prázdný.
+						</p>
+					)}
 				</div>
 			)}
 		</Panel>

@@ -7,7 +7,7 @@ import {
 	test,
 	type ElectronApplication,
 } from '@playwright/test';
-import { dashboardFixture } from '../fixtures/dashboard';
+import { dashboardFixture, goals } from '../fixtures/dashboard';
 import type { DashboardSnapshot } from '../../src/shared/dashboard';
 
 test('renders the dashboard, refresh errors, empty data and logout in an isolated profile', async () => {
@@ -31,6 +31,50 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 			page.getByRole('button', { name: 'Přihlásit se', exact: true }),
 		).toBeVisible();
 		// Replace responses only in the isolated test process. Production never has a fixture path.
+		const initial = dashboardFixture();
+		initial.goals = {
+			issue: null,
+			data: [
+				...goals,
+				{
+					...goals[2]!,
+					id: 'contributions',
+					type: 'own_contributions',
+					targetValue: 20000,
+					currentValue: 23000,
+					completionPercent: 115,
+					remainingAmount: -3000,
+				},
+				{
+					...goals[1]!,
+					id: 'performance',
+					type: 'annual_performance',
+					unit: 'percent',
+					targetValue: 5,
+					currentValue: -0.021,
+					remainingAmount: 5.021,
+					completionPercent: -0.42,
+				},
+				{
+					...goals[0]!,
+					id: 'portfolio',
+					type: 'portfolio_value',
+					targetValue: 2000000,
+					currentValue: 1600000,
+					completionPercent: 60,
+					remainingAmount: 400000,
+				},
+				{
+					...goals[1]!,
+					id: 'income',
+					type: 'total_income',
+					targetValue: 900000,
+					currentValue: 720000,
+					completionPercent: 80,
+					remainingAmount: 180000,
+				},
+			],
+		};
 		await application.evaluate(({ ipcMain, BrowserWindow }, snapshot) => {
 			const state = {
 				revision: 100,
@@ -55,7 +99,7 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 				'session:changed',
 				state,
 			);
-		}, dashboardFixture());
+		}, initial);
 		await expect(page.getByText('Načítám vaše portfolio…')).toBeVisible();
 		await expect
 			.poll(() =>
@@ -90,13 +134,48 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 		await expect(
 			page.getByRole('progressbar', { name: /Investovaná částka/ }),
 		).toHaveAttribute('aria-valuenow', '42.5');
+		const dashboardGoals = page.locator('#portfolio-goals');
+		await expect(dashboardGoals.getByRole('heading', { level: 3 })).toHaveText([
+			'Měsíční cíle',
+			'Roční cíle',
+		]);
+		const dividends = dashboardGoals.getByRole('progressbar', {
+			name: /Čisté dividendy/,
+		});
+		await expect(dividends).toHaveAttribute('aria-valuenow', '100');
+		await expect(dividends).toHaveAttribute(
+			'aria-valuetext',
+			/Aktuálně 25\s075\sKč, start 0\sKč, cíl 20\s000\sKč/,
+		);
 		await expect(
-			page.getByRole('progressbar', { name: /Příjem z dividend/ }),
-		).toHaveAttribute('aria-valuenow', '100');
+			dashboardGoals.getByText('Nad cílem', { exact: true }),
+		).toHaveCount(2);
 		await expect(
-			page.getByRole('progressbar', { name: /Příjem z dividend/ }),
-		).toHaveAttribute('aria-valuetext', /125,38\s%/);
-		await expect(page.getByText('Nad cílem 5 075 Kč')).toBeVisible();
+			dashboardGoals.getByText('5 075 Kč', { exact: true }),
+		).toBeVisible();
+		await expect(
+			dashboardGoals.getByText('25 z 31 dní', { exact: true }),
+		).toBeVisible();
+		const twr = dashboardGoals.getByRole('progressbar', {
+			name: /Výkonnost portfolia \(TWR\)/,
+		});
+		await expect(twr).toHaveAttribute('aria-valuenow', '0');
+		await expect(twr).toHaveAttribute(
+			'aria-valuetext',
+			'Aktuálně -0,02 %, start 0,00 %, cíl 5,00 %',
+		);
+		await expect(dashboardGoals.getByText('5,02 p. b.')).toBeVisible();
+		const widths = await dashboardGoals
+			.getByRole('progressbar')
+			.evaluateAll((elements) =>
+				elements.map((element) => element.clientWidth),
+			);
+		expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+		await dashboardGoals.screenshot({
+			path: test.info().outputPath('dashboard-goals.png'),
+			animations: 'disabled',
+			scale: 'css',
+		});
 		await expect(page.getByText('Poslední stažení cen')).toBeVisible();
 		const graph = page.getByRole('img', { name: /Vývoj hodnoty portfolia/ });
 		await expect(graph).toBeVisible();
@@ -141,7 +220,10 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 		await detail.click();
 		await expect(page.getByText('1 500 000 Kč', { exact: true })).toBeVisible();
 		await expect(
-			page.getByRole('link', { name: 'Vývoj cíle' }).first(),
+			dashboardGoals
+				.getByRole('article')
+				.filter({ hasText: 'Investovaná částka' })
+				.getByRole('link', { name: 'Vývoj cíle' }),
 		).toHaveAttribute('href', '/goals?year=2026&goal=goal-invested');
 		await page.getByRole('button', { name: 'Skrýt detail' }).click();
 		const period = page.getByRole('group', { name: 'Období výkonnosti akcií' });
@@ -180,6 +262,7 @@ test('renders the dashboard, refresh errors, empty data and logout in an isolate
 
 		const performance = page.getByRole('heading', {
 			name: 'Výkonnost portfolia',
+			exact: true,
 		});
 		await performance.scrollIntoViewIfNeeded();
 		await expect(page.getByRole('button', { name: /Lis 2026/ })).toBeDisabled();

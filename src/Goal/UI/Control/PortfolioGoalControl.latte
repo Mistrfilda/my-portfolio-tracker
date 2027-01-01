@@ -1,59 +1,138 @@
 {templateType App\Goal\UI\Control\PortfolioGoalControlTemplate}
 
-<section n:if="$goals" x-data="{ open: false }" class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-900/5 sm:p-6">
-	<div class="flex items-center justify-between gap-2">
-		<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-			<h2 class="text-lg font-semibold tracking-tight text-gray-900">Aktuální cíle</h2>
-			<span class="text-xs text-gray-500 sm:text-sm">Splněno {$completed} / {count($goals)}</span>
+<section n:if="$groups" x-data="{ open: false }" aria-labelledby="goals-title" class="@container rounded-2xl bg-white p-3 shadow-sm ring-1 ring-gray-900/5 sm:p-6">
+	<div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+		<div class="mr-auto flex flex-col gap-x-3 @sm:flex-row @sm:items-baseline">
+			<h2 id="goals-title" class="text-lg font-semibold tracking-tight text-gray-900">Aktuální cíle</h2>
+			<span class="text-xs text-gray-500 @sm:text-sm">Splněno {include completedCount, $completed, $total}</span>
 		</div>
-		<button type="button" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 sm:text-sm"
+		<div class="order-last flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600 @min-[680px]:order-none @min-[680px]:w-auto">
+			<span class="flex items-center gap-1.5"><span class="h-2 w-5 rounded-xs bg-blue-600"></span>Postup k cíli</span>
+			<span class="flex items-center gap-1.5"><span class="h-4 w-[3px] rounded bg-slate-800"></span>Uplynulý čas</span>
+		</div>
+		<button type="button" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 @sm:px-2 @sm:text-sm"
 			@click="open = !open" :aria-expanded="open.toString()" aria-controls="portfolio-goals">
 			<span x-text="open ? 'Skrýt detail' : 'Detail cílů'">Detail cílů</span>
 			<span :class="open && 'rotate-180'">{renderSvg App\UI\Icon\SvgIcon::CHEVRON_DOWN->value, ['class' => 'size-4']}</span>
 		</button>
 	</div>
-	<div id="portfolio-goals" class="mt-4 grid gap-3 lg:grid-cols-2">
-		{foreach $goals as $goal}
-			{var $progress = $goal->getCompletionPercentage()}
-			{var $done = $progress >= 100}
-			{var $remaining = $goal->getRemainingAmount()}
-			<article class="flex min-w-0 flex-col gap-1.5 rounded-xl border border-gray-200 px-3 py-2.5 tabular-nums sm:gap-2 sm:px-4 sm:py-3.5">
-				<div class="flex items-center justify-between gap-3">
-					<h3 class="wrap-anywhere text-sm font-semibold text-gray-900">{$goal->getTitle()}</h3>
-					<strong n:class="'shrink-0 text-base font-semibold', $done ? 'text-emerald-700' : 'text-blue-700'">{$progress|percentage}</strong>
-				</div>
-				<div class="h-2 overflow-hidden rounded-full bg-gray-100">
-					<div n:class="'h-full rounded-full', $done ? 'bg-emerald-500' : 'bg-blue-600'" style="width: {round(min(100, max(0, $progress)))}%"></div>
-				</div>
-				<div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-					<strong class="text-sm font-semibold text-gray-900 sm:text-base">{$goal->getCurrentValue()|goalValue:$goal}</strong>
-					<span n:class="'text-xs sm:text-sm', $done ? 'text-emerald-700' : 'text-gray-500'">
-						{if $remaining == 0}Cíl splněn{else}{if $remaining < 0}Nad cílem{else}Zbývá{/if} <b class="font-semibold">{abs($remaining)|goalValue:$goal, true}</b>{/if}
+	<div id="portfolio-goals" class="space-y-5 tabular-nums">
+		{foreach $groups as $index => $group}
+			{var $count = count($group->cards)}
+			<section aria-labelledby="goal-group-{$index}">
+				<div class="mb-2.5 flex items-center gap-2 @sm:gap-3">
+					<h3 id="goal-group-{$index}" class="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-gray-900 @sm:text-base">
+						{$group->title}
+						<span class="text-xs font-medium text-slate-500 @sm:text-sm">{$group->period}</span>
+					</h3>
+					<div class="h-px flex-1 bg-slate-200"></div>
+					<span n:class="'shrink-0 text-xs text-slate-600', $count % 2 ? '@min-[640px]:@max-[880px]:hidden', $count % 3 ? '@min-[880px]:hidden'">
+						<span class="hidden @sm:inline">{$group->elapsedDays === 1 ? 'Uplynul' : 'Uplynulo'}</span>
+						{$group->elapsedDays} z {$group->days} dní
 					</span>
 				</div>
-				<div x-cloak x-show="open" class="mt-1 border-t border-gray-100 pt-3 text-xs text-gray-500">
-					<p n:if="$goal->getName() !== null" class="mb-1 font-semibold">{$goal->getType()->format()}</p>
-					<div class="flex flex-wrap justify-between gap-1">
-						<span>{$goal->getStartDate()|datetimeFormat:'j. n. Y'} – {$goal->getEndDate()|datetimeFormat:'j. n. Y'}</span>
-						<span>Do konce období {$goal->getRemainingDays($now)} dní</span>
-					</div>
-					<dl class="my-2 grid gap-2 sm:grid-cols-3">
-						{foreach ['Start' => $goal->getValueAtStart(), 'Aktuálně' => $goal->getCurrentValue(), 'Cíl' => $goal->getGoal()] as $label => $amount}
-							<div class="flex flex-wrap justify-between gap-1 sm:block">
-								<dt>{$label}</dt>
-								<dd class="font-semibold text-gray-900 sm:mt-0.5">{$amount|goalValue:$goal}</dd>
+				<div class="grid auto-rows-fr grid-cols-1 gap-3 @min-[640px]:grid-cols-2 @min-[880px]:grid-cols-3">
+					{foreach $group->cards as $card}
+						{include goalCard, $card, $group, $now}
+					{/foreach}
+					<aside n:if="$count % 2 || $count % 3"
+						n:class="'hidden flex-col justify-center gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4 text-slate-600', $count % 2 ? '@min-[640px]:@max-[880px]:flex', $count % 3 ? '@min-[880px]:flex'">
+						<div class="flex items-baseline justify-between gap-2">
+							<h4 class="text-sm font-semibold text-slate-800">Uplynulý čas</h4>
+							<span class="text-xs font-semibold">{$group->elapsedDays} z {$group->days} dní</span>
+						</div>
+						<div class="flex h-6 gap-0.5" aria-hidden="true">
+							{include segments, $group->ticks, $group->elapsedPercent, 'bg-slate-500', 'bg-slate-200'}
+						</div>
+						<dl class="flex justify-between gap-2 text-xs">
+							<div>
+								<dt>{$group->remainingLabel}</dt>
+								<dd class="mt-1 text-lg font-semibold text-slate-800">{$group->remainingTime()}</dd>
 							</div>
-						{/foreach}
-					</dl>
-					{var $pace = $goal->getPace($now)}
-					<p class="mb-2">Plán k dnešku <strong>{$pace->plannedValue|goalValue:$goal}</strong> · uplynulo {$pace->elapsedPercent|number:1,',',' '} % období</p>
-					<p n:if="$pace->projectedValue !== null" class="mb-2">Odhad za rok <strong>{$pace->projectedValue|goalValue:$goal}</strong></p>
-					<div class="flex flex-wrap justify-between gap-2">
-						<span>Aktualizováno {$goal->getUpdatedAt()|datetimeFormat}</span>
-						<a href="{plink PortfolioGoal:default#vyvoj, year: $goal->getEndDate()->getYear(), goalId: $goal->getId()->toString()}" class="font-semibold text-blue-700 hover:underline">Vývoj cíle</a>
-					</div>
+							<div class="text-right">
+								<dt>Splněné cíle</dt>
+								<dd class="mt-1 text-lg font-semibold text-slate-800">{include completedCount, $group->completed, $count}</dd>
+							</div>
+						</dl>
+					</aside>
 				</div>
-			</article>
+			</section>
 		{/foreach}
+		<p n:if="$hasPerformance" x-cloak x-show="open" class="rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
+			<strong class="text-slate-900">Jak číst TWR?</strong> Aktuální výnos je v procentech, rozdíl do cíle v procentních bodech. Každý dílek je čtvrtina cesty od startu k cíli. Při poklesu pod start zůstává pruh prázdný.
+		</p>
 	</div>
 </section>
+
+{define goalCard App\Goal\UI\Control\DashboardGoalCard $card, App\Goal\UI\Control\DashboardGoalGroup $group, Mistrfilda\Datetime\Types\ImmutableDateTime $now}
+	{var $goal = $card->goal}
+	{var $current = $card->format($goal->getCurrentValue())}
+	{var $target = $card->format($goal->getGoal())}
+	{var $start = $card->format($goal->getValueAtStart())}
+	{var $remaining = $goal->getRemainingAmount()}
+	<article class="@container flex min-w-0 flex-col rounded-xl border border-slate-200 p-3.5 sm:px-4">
+		<div class="flex min-h-8 items-center gap-2">
+			<span class="grid size-8 shrink-0 place-items-center rounded-lg {$card->iconColor}" aria-hidden="true">
+				{renderSvg $card->icon->value, ['class' => 'size-5']}
+			</span>
+			<h4 class="text-sm leading-4 font-semibold tracking-tight wrap-anywhere text-gray-900 @min-[335px]:text-[15px]">{$card->title}</h4>
+			<span n:if="$card->done" class="ml-auto flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700">
+				{renderSvg App\UI\Icon\SvgIcon::CHECK_CIRCLE->value, ['class' => 'size-4']}
+				<span class="sr-only @min-[335px]:not-sr-only">Splněno</span>
+			</span>
+		</div>
+		<dl class="mt-3 grid grid-cols-2 items-baseline gap-x-1 gap-y-0.5 text-xs text-slate-600">
+			<div class="contents">
+				<dt>Aktuálně</dt>
+				<dd n:class="'row-start-2 text-lg leading-tight font-bold tracking-tight wrap-anywhere @min-[284px]:text-xl @min-[335px]:text-[22px]', $goal->getCurrentValue() < 0 ? 'text-red-700' : ($card->done ? 'text-emerald-700' : 'text-blue-700')">{$current}</dd>
+			</div>
+			<div n:class="'contents text-right', $card->done ? 'text-emerald-700'">
+				<dt>{$remaining < 0 ? 'Nad cílem' : 'Zbývá'}</dt>
+				<dd n:class="'row-start-2 text-base leading-tight font-semibold tracking-tight wrap-anywhere @min-[335px]:text-lg', !$card->done ? 'text-slate-800'">{$card->format(abs($remaining), true)}</dd>
+			</div>
+		</dl>
+		<div role="progressbar" aria-label="{$card->title} · {$group->period}" aria-valuenow="{$card->progress}"
+			aria-valuetext="Aktuálně {$current}, start {$start}, cíl {$target}" class="relative mt-3.5 flex h-2.5 gap-1">
+			{include segments, 4, $card->progress, $card->done ? 'bg-emerald-600' : 'bg-blue-600', 'bg-slate-100'}
+			<span aria-hidden="true" class="absolute -top-1 h-[18px] w-[3px] -translate-x-1/2 rounded bg-slate-800 ring-[1.5px] ring-white" n:attr="style: 'left: ' . $group->elapsedPercent . '%'"></span>
+		</div>
+		<dl class="mt-2.5 grid grid-cols-2 gap-1 text-xs text-slate-600">
+			<div class="flex flex-col @min-[284px]:flex-row @min-[284px]:flex-wrap @min-[284px]:gap-x-1">
+				<dt>Start</dt>
+				<dd class="font-medium text-slate-700">{$start}</dd>
+			</div>
+			<div class="flex flex-col justify-end text-right @min-[284px]:flex-row @min-[284px]:flex-wrap @min-[284px]:gap-x-1">
+				<dt>Cíl</dt>
+				<dd class="font-medium text-slate-700">{$target}</dd>
+			</div>
+		</dl>
+		<div x-cloak x-show="open" class="mt-3 flex min-h-[7.375rem] flex-1 flex-col gap-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600">
+			{var $pace = $goal->getPace($now)}
+			{var $change = $goal->getCurrentValue() - $goal->getValueAtStart()}
+			<p n:if="$goal->getName() !== null && $goal->getName() !== $goal->getType()->format()" class="font-semibold">{$goal->getType()->format()}</p>
+			<div class="flex flex-wrap justify-between gap-1">
+				<span>{$goal->getStartDate()|datetimeFormat:'j. n. Y'} – {$goal->getEndDate()|datetimeFormat:'j. n. Y'}</span>
+				<span>Zbývá {$group->remainingTime()}</span>
+			</div>
+			<p class="flex flex-wrap justify-between gap-1">Změna od začátku <strong n:class="$change < 0 ? 'text-red-700' : 'text-slate-800'">{$change > 0 ? '+' : ''}{$card->format($change, true)}</strong></p>
+			<p class="flex flex-wrap justify-between gap-1">Plán k dnešku <strong>{$card->format($pace->plannedValue)}</strong></p>
+			<p n:if="$pace->projectedValue !== null" class="flex flex-wrap justify-between gap-1">Odhad za rok <strong>{$card->format($pace->projectedValue)}</strong></p>
+			<div class="mt-auto flex flex-wrap justify-between gap-1">
+				<span>Aktualizováno {$goal->getUpdatedAt()|datetimeFormat:'j. n. Y H:i'}</span>
+				<a href="{plink PortfolioGoal:default#vyvoj, year: $goal->getEndDate()->getYear(), goalId: $goal->getId()->toString()}" class="font-semibold text-blue-700 hover:underline">Vývoj cíle</a>
+			</div>
+		</div>
+	</article>
+{/define}
+
+{define segments int $count, float $percent, string $fill, string $track}
+	{for $i = 0; $i < $count; $i++}
+		<span class="flex-1 rounded-[3px] {$track}">
+			<span class="block h-full rounded-[3px] {$fill}" n:attr="style: 'width: ' . min(100, max(0, $percent * $count - $i * 100)) . '%'"></span>
+		</span>
+	{/for}
+{/define}
+
+{define completedCount int $completed, int $total}
+	{$completed} {in_array($total, [2, 3, 4, 6, 7], true) ? 'ze' : 'z'} {$total}
+{/define}

@@ -2,32 +2,43 @@
 {var $totals = $dashboardValueGroups['total_values']->getPositions()}
 {var $returns = array_slice($totals, 4)}
 
+<section aria-labelledby="dashboard-updates" class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-900/5 sm:px-5 xl:flex xl:items-center xl:gap-6">
+	<h2 id="dashboard-updates" class="flex items-center gap-2 text-sm font-semibold text-gray-900">
+		{renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN_TRAY->value, ['class' => 'size-5 text-blue-600', 'aria-hidden' => 'true']}
+		Poslední stažení cen
+	</h2>
+	<dl class="mt-2 divide-y divide-gray-100 text-sm tabular-nums md:mt-4 md:grid md:auto-cols-fr md:grid-flow-col md:divide-x md:divide-y-0 xl:mt-0 xl:flex-1 xl:border-l xl:border-gray-100">
+		{foreach $priceDownloads as $label => $downloads}
+			{include #update, label: $label, date: $downloads->latest, oldest: $downloads->oldest, missing: $downloads->missing}
+		{/foreach}
+		{if $lastPortuDate}
+			{include #update, label: 'Poslední zápis Portu', date: $lastPortuDate, dateOnly: true}
+		{/if}
+		{if $history->to}
+			{include #update, label: 'TWR k datu', date: $history->to}
+		{/if}
+	</dl>
+</section>
+
+{define update string $label, DateTimeImmutable|null $date, bool $dateOnly = false, DateTimeImmutable|null $oldest = null, int $missing = 0}
+	<div class="flex items-baseline justify-between gap-2 py-2 last:pb-0 md:block md:py-0 md:not-first:pl-4 xl:pl-4"
+		n:attr="title: $oldest ? 'Nejstarší stažení v otevřených pozicích: ' . ($oldest|datetimeFormat) : null">
+		<dt class="text-xs font-medium text-gray-600">{$label}</dt>
+		<dd class="text-right font-semibold text-gray-900 md:mt-1 md:text-left">
+			{if $date !== null}
+				<time class="whitespace-nowrap" datetime="{$date|datetimeFormat:($dateOnly ? 'Y-m-d' : 'c')}">
+					{$date|dateFormat}{if !$dateOnly} {$date|datetimeFormat:'H:i'}{/if}
+				</time>
+			{else}
+				—
+			{/if}
+			<span n:if="$missing" class="block text-xs font-medium text-amber-700">{$missing} bez data</span>
+		</dd>
+	</div>
+{/define}
+
 <section aria-labelledby="dashboard-totals">
 	<h2 id="dashboard-totals" class="sr-only">Celkové hodnoty portfolia</h2>
-	<div class="mb-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-gray-500 tabular-nums sm:flex sm:flex-wrap sm:items-center sm:gap-x-5">
-		<span class="col-span-2 inline-flex items-center gap-1.5 font-medium text-gray-700">
-			{renderSvg App\UI\Icon\SvgIcon::ARROW_DOWN_TRAY->value, ['class' => 'size-4 text-blue-600']}
-			Poslední stažení cen
-		</span>
-		{foreach $priceDownloads as $label => $downloads}
-			<span class="flex flex-col gap-x-1.5 sm:flex-row" n:attr="title: $downloads->oldest ? 'Nejstarší stažení v otevřených pozicích: ' . ($downloads->oldest|datetimeFormat) : null">
-				{$label}
-				{if $downloads->latest}
-					<time class="font-medium text-gray-800" datetime="{$downloads->latest|datetimeFormat:'c'}">{$downloads->latest|datetimeFormat:'j. n. Y H:i'}</time>
-				{else}
-					—
-				{/if}
-				<span n:if="$downloads->missing" class="text-amber-700">({$downloads->missing} bez data)</span>
-			</span>
-		{/foreach}
-		<span n:if="$lastPortuDate" class="flex flex-col gap-x-1.5 sm:flex-row">
-			Poslední zápis Portu <time class="font-medium text-gray-800" datetime="{$lastPortuDate|datetimeFormat:'Y-m-d'}">{$lastPortuDate|datetimeFormat:'j. n. Y'}</time>
-		</span>
-		<span n:if="$history->to" class="flex flex-col gap-x-1.5 sm:flex-row">
-			<span>TWR<span class="hidden sm:inline"> k</span></span>
-			<time class="font-medium text-gray-800" datetime="{$history->to|datetimeFormat:'c'}">{$history->to|datetimeFormat:'j. n. Y H:i'}</time>
-		</span>
-	</div>
 	<dl class="grid grid-cols-2 gap-3 tabular-nums lg:grid-cols-4 sm:gap-4">
 		{include #metric,
 			label: 'Hodnota portfolia', icon: App\UI\Icon\SvgIcon::BRIEFCASE->value, iconClass: 'bg-blue-50 text-blue-700',

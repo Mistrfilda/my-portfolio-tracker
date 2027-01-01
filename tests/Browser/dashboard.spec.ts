@@ -5,6 +5,72 @@ import { login } from './support/login';
 
 const contentRoute = /\/dashboard\/content(?:[/?]|$)/;
 
+test('active goal cards use equal scales across periods and open their details', async ({ page }) => {
+	test.setTimeout(60_000);
+	const frontendErrors = watchFrontendErrors(page);
+	try {
+		await login(page);
+		await expect(page.getByRole('region', { name: 'Poslední stažení cen' })).toBeVisible({ timeout: 30_000 });
+		const panel = page.getByRole('region', { name: 'Aktuální cíle', exact: true });
+		test.skip(await panel.count() === 0, 'This account has no active goals.');
+		const cards = panel.getByRole('article');
+		const bars = panel.getByRole('progressbar');
+		const count = await cards.count();
+		expect(count).toBeGreaterThan(0);
+		await expect(bars).toHaveCount(count);
+		for (const width of [320, 390, 768, 1024, 1440]) {
+			await page.setViewportSize({ width, height: 900 });
+			const sizes = await cards.evaluateAll(elements => elements.map(card => ({
+				width: card.getBoundingClientRect().width,
+				overflow: card.scrollWidth > card.clientWidth,
+			})));
+			const widths = sizes.map(size => size.width);
+			expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
+			expect(sizes.some(size => size.overflow)).toBe(false);
+			expect(await bars.evaluateAll(elements => elements.every(bar => {
+				const value = Number(bar.getAttribute('aria-valuenow'));
+				const parts = Array.from(bar.children).slice(0, 4);
+				const fill = parts.reduce((sum, part) => sum + (part.firstElementChild?.getBoundingClientRect().width ?? 0), 0);
+				const track = parts.reduce((sum, part) => sum + part.getBoundingClientRect().width, 0);
+				return track > 0 && Math.abs(fill / track * 100 - value) < 0.1
+					&& (bar.lastElementChild as HTMLElement).style.left.endsWith('%');
+			}))).toBe(true);
+		}
+		await panel.getByRole('button', { name: 'Detail cílů' }).click();
+		await expect(panel.getByRole('link', { name: 'Vývoj cíle' })).toHaveCount(count);
+		await panel.getByRole('button', { name: 'Skrýt detail' }).click();
+		await expect(panel.getByRole('link', { name: 'Vývoj cíle' })).toHaveCount(0);
+		frontendErrors.assertNoErrors();
+	} finally {
+		frontendErrors.dispose();
+	}
+});
+
+test('dashboard aligns update times on phones and desktops', async ({ page }) => {
+	test.setTimeout(60_000);
+	const frontendErrors = watchFrontendErrors(page);
+	try {
+		await login(page);
+		const updates = page.getByRole('region', { name: 'Poslední stažení cen' });
+		await expect(updates).toBeVisible({ timeout: 30_000 });
+		await expect(updates.getByText('Akcie', { exact: true })).toBeVisible();
+		await expect(updates.getByText('Krypto', { exact: true })).toBeVisible();
+		for (const [width, edge] of [[320, 'right'], [390, 'right'], [768, 'top'], [1440, 'top']] as const) {
+			await page.setViewportSize({ width, height: 900 });
+			const positions = await updates.locator('dd').evaluateAll(
+				(elements, edge) => elements.map(element => element.getBoundingClientRect()[edge]),
+				edge,
+			);
+			expect(positions.length).toBeGreaterThanOrEqual(2);
+			expect(new Set(positions).size).toBe(1);
+			expect(await updates.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+		}
+		frontendErrors.assertNoErrors();
+	} finally {
+		frontendErrors.dispose();
+	}
+});
+
 test('dashboard loads data after the mobile menu is ready', async ({ page }) => {
 	test.setTimeout(60_000);
 	await page.setViewportSize({ width: 390, height: 844 });

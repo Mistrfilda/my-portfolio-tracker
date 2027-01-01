@@ -4,7 +4,6 @@ import { PageHeader } from '@/components/page-header';
 import { cn } from '@/lib/utils';
 import { AssetAllocation } from './asset-allocation';
 import { RecentDividends } from './dividends';
-import { PortfolioGoals } from './goals';
 import { ExchangeRates } from './market';
 import { Performance } from './performance';
 import { PortfolioSummary } from './portfolio-summary';
@@ -14,6 +13,7 @@ import { Totals } from './totals';
 import { useDashboard } from './use-dashboard';
 
 const History = lazy(() => import('./history'));
+const PortfolioGoals = lazy(() => import('./goals'));
 
 export function Dashboard() {
 	const { view, loading, refresh } = useDashboard();
@@ -115,10 +115,19 @@ export function Dashboard() {
 				{summary && <AssetAllocation summary={summary} />}
 			</div>
 			{view && (
-				<PortfolioGoals
-					section={view.goals}
-					today={summary?.generatedAt.slice(0, 10)}
-				/>
+				<Suspense
+					fallback={
+						<div
+							className="h-52 animate-pulse rounded-2xl bg-card"
+							aria-label="Načítám cíle"
+						/>
+					}
+				>
+					<PortfolioGoals
+						section={view.goals}
+						today={summary?.generatedAt.slice(0, 10)}
+					/>
+				</Suspense>
 			)}
 			{summary && <PortfolioSummary summary={summary} />}
 			{view && (

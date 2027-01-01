@@ -368,6 +368,12 @@ function Calendar({
 	);
 }
 
+const valueLabels = {
+	active: 'Aktuálně',
+	closed: 'Výsledek',
+	planned: 'Cíl',
+};
+
 function GoalRow({
 	item,
 	active,
@@ -378,7 +384,12 @@ function GoalRow({
 	onClick: () => void;
 }) {
 	const { goal } = item;
-	const state = states[status(item)];
+	const result = status(item);
+	const state = states[result];
+	const value =
+		item.status === 'planned'
+			? goal.targetValue
+			: (item.finalValue ?? goal.currentValue);
 	return (
 		<button
 			type="button"
@@ -392,24 +403,35 @@ function GoalRow({
 					{state.label}
 				</span>
 			</span>
-			<span className="flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+			<span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground">
 				<span>
 					{date(goal.startDate)} – {date(goal.endDate)}
 				</span>
-				<strong className="text-foreground">
-					{item.status === 'planned'
-						? goalValue(goal, goal.targetValue)
-						: percent(goal.completionPercent, false, 1)}
-				</strong>
+				<span className="ml-auto flex items-baseline gap-1.5">
+					{valueLabels[item.status]}
+					<strong
+						className={cn(
+							'text-foreground',
+							result === 'active' && 'text-primary',
+							(result === 'missed' || (result === 'active' && value < 0)) &&
+								'text-negative',
+							result !== 'planned' &&
+								value >= goal.targetValue &&
+								'text-positive',
+						)}
+					>
+						{goalValue(goal, value)}
+					</strong>
+				</span>
 			</span>
 			{item.status !== 'planned' && (
 				<span className="block h-1.5 overflow-hidden rounded-full bg-muted">
 					<span
 						className={cn(
 							'block h-full rounded-full',
-							status(item) === 'met'
+							result === 'met'
 								? 'bg-positive'
-								: status(item) === 'missed'
+								: result === 'missed'
 									? 'bg-negative'
 									: 'bg-chart-1',
 						)}

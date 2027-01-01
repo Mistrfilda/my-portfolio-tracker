@@ -43,6 +43,7 @@ use App\UI\Base\BaseAdminPresenter;
 use App\UI\Extension\Vite\ViteAssetsFactory;
 use App\Utils\TypeValidator;
 use Doctrine\ORM\EntityManagerInterface;
+use Dom\HTMLDocument;
 use Mistrfilda\Amqp\RabbitMQPublisher;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Mistrfilda\Datetime\Types\ImmutableDateTime;
@@ -60,6 +61,7 @@ use Nette\Utils\Helpers;
 use Nette\Utils\Json;
 use PHPUnit\Framework\Attributes\TestWith;
 use Ramsey\Uuid\Uuid;
+use const LIBXML_NOERROR;
 
 class GoalOwnershipTest extends IntegrationTestCase
 {
@@ -516,11 +518,7 @@ class GoalOwnershipTest extends IntegrationTestCase
 	public function testDashboardLinksToTheActiveGoalOfTheCurrentUser(): void
 	{
 		$presenter = $this->createPresenter('Dashboard');
-		$presenter->run(new Request('Admin:Dashboard', 'GET', ['action' => 'default']));
-		$control = $presenter->getComponent('portfolioGoalControl');
-		self::assertInstanceOf(PortfolioGoalControl::class, $control);
-
-		$html = Helpers::capture($control->render(...));
+		$html = $this->renderDashboardGoals($presenter);
 		$link = $presenter->link('PortfolioGoal:default#vyvoj', [
 			'year' => 2026,
 			'goalId' => $this->goals[0]->getId()->toString(),
@@ -529,9 +527,35 @@ class GoalOwnershipTest extends IntegrationTestCase
 		self::assertStringNotContainsString($this->goals[1]->getId()->toString(), $html);
 	}
 
+	public function testDashboardShowsAnnualReturnAndTargetInsteadOfRelativeCompletion(): void
+	{
+		$goal = new PortfolioGoal(
+			$this->fixture->admins[0],
+			new ImmutableDateTime('2026-01-01'),
+			new ImmutableDateTime('2026-12-31'),
+			PortfolioGoalTypeEnum::ANNUAL_PERFORMANCE,
+			5,
+			null,
+			$this->now,
+		);
+		$goal->start(0, -0.021, $this->now);
+		$this->em->persist($goal);
+		$this->em->flush();
+
+		$html = $this->renderDashboardGoals($this->createPresenter('Dashboard'));
+		self::assertStringContainsString('aria-valuetext="Aktuálně -0,02 %, start 0,00 %, cíl 5,00 %"', $html);
+		self::assertStringContainsString('aria-valuenow="0"', $html);
+		self::assertStringContainsString('5,02 p. b.', $html);
+		self::assertStringNotContainsString('Letos', $html);
+		self::assertStringNotContainsString('-0.42 %', $html);
+		self::assertStringNotContainsString('-0,42 %', $html);
+		self::assertMatchesRegularExpression('~Měsíční cíle.*Červen 2026.*Roční cíle.*Výkonnost portfolia~s', $html);
+	}
+
 	public function testPortfolioGoalPageRendersNamesUnitsPlanAndCalculatorLink(): void
 	{
 		$owner = $this->fixture->admins[0];
+		$this->goals[0]->end(750.5, $this->now);
 		$start = new ImmutableDateTime('2026-01-01');
 		$end = new ImmutableDateTime('2026-12-31');
 		$performance = new PortfolioGoal(
@@ -560,6 +584,12 @@ class GoalOwnershipTest extends IntegrationTestCase
 		$this->em->flush();
 
 		$html = $this->renderPage('PortfolioGoal', 'default');
+		$list = HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelector('nav[aria-label="Cíl v grafu"]');
+		self::assertNotNull($list);
+		self::assertSame('-2.00 %', $list->querySelector('[data-status="active"] strong')?->textContent);
+		self::assertSame('750.50 CZK', $list->querySelector('[data-status="closed"] strong')?->textContent);
+		self::assertSame('30 000.00 CZK', $list->querySelector('[data-status="planned"] strong')?->textContent);
+		self::assertStringNotContainsString('-25,0 %', $list->textContent);
 		self::assertStringContainsString('My annual return', $html);
 		self::assertStringContainsString('10,00 p. b.', $html);
 		self::assertStringContainsString('Tempo plnění', $html);
@@ -588,6 +618,14 @@ class GoalOwnershipTest extends IntegrationTestCase
 		self::assertStringContainsString('Vytvořit cíl z tohoto scénáře', $html);
 		self::assertStringContainsString('name="goal"', $html);
 		self::assertStringContainsString('value="30000"', $html);
+	}
+
+	private function renderDashboardGoals(BaseAdminPresenter $presenter): string
+	{
+		$presenter->run(new Request('Admin:Dashboard', 'GET', ['action' => 'default']));
+		$control = $presenter->getComponent('portfolioGoalControl');
+		self::assertInstanceOf(PortfolioGoalControl::class, $control);
+		return Helpers::capture($control->render(...));
 	}
 
 	/** @param array<string, int> $parameters */

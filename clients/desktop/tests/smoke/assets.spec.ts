@@ -155,8 +155,14 @@ test('crypto, Portu and goals', async () => {
 		await expect(
 			main.getByRole('list', { name: 'Milníky plnění' }),
 		).toBeVisible();
+		await expect(
+			main.getByRole('button', { name: /^Investovaná částka/ }),
+		).toHaveAccessibleName(/Aktuálně 875\s000\sKč$/);
 		await screenshot('goals');
-		await main.getByRole('button', { name: /Můj roční výnos/ }).click();
+		const performance = main.getByRole('button', { name: /Můj roční výnos/ });
+		await expect(performance).toHaveAccessibleName(/Aktuálně -2\s%$/);
+		await expect(performance).not.toContainText('-25 %');
+		await performance.click();
 		await expect(
 			main.getByRole('img', { name: 'Vývoj plnění · Můj roční výnos' }),
 		).toBeVisible();
@@ -167,10 +173,16 @@ test('crypto, Portu and goals', async () => {
 			.scrollIntoViewIfNeeded();
 		await screenshot('goals-twr');
 		await button('Měsíční příjem z práce · Bře · Nesplněno').click();
+		await expect(
+			main.getByRole('button', { name: /^Měsíční příjem z práce Nesplněno/ }),
+		).toHaveAccessibleName(/Výsledek 32\s000\sKč$/);
 		await expect(main.getByText('Chybělo')).toBeVisible();
 		await expect(main.locator('dd').last()).toContainText('18 000');
 		await button('Zrušit filtr měsíce').click();
 		await button('Plánované').click();
+		await expect(
+			main.getByRole('button', { name: /^Měsíční příjem z práce Plánováno/ }),
+		).toHaveAccessibleName(/Cíl 50\s000\sKč$/);
 		await expect(main.getByText(/Plnění se začne/)).toBeVisible();
 		await main.getByRole('combobox').selectOption('2025');
 		await expect(main.getByText(/Nejdelší série/)).toHaveCount(0);
