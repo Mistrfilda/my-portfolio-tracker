@@ -24,6 +24,7 @@ import financeTrend from "./FinanceTrend";
 import incomePlan from "./IncomePlan";
 import expensePayments from "./ExpensePayments";
 import portfolioGoals from "./PortfolioGoals";
+import oneTimeCode from "./OneTimeCode";
 
 naja.initialize();
 registerExtensions(naja);
@@ -91,6 +92,7 @@ Alpine.data('flashMessage', () => ({
 
 
 Alpine.data('searchableSelect', searchableSelect);
+Alpine.data('oneTimeCode', oneTimeCode);
 
 Alpine.data('datagrid', datagrid);
 Alpine.data('positionTable', positionTable);

@@ -5,11 +5,11 @@ declare(strict_types = 1);
 namespace App\Security\TwoFactor;
 
 use App\Admin\AppAdmin;
-use App\Doctrine\BaseRepository;
+use App\Doctrine\BaseAppAdminRepository;
 use Doctrine\ORM\QueryBuilder;
 
-/** @extends BaseRepository<TwoFactorAuthentication> */
-class TwoFactorAuthenticationRepository extends BaseRepository
+/** @extends BaseAppAdminRepository<TwoFactorAuthentication> */
+class TwoFactorAuthenticationRepository extends BaseAppAdminRepository
 {
 
 	public function findForAccount(AppAdmin $account): TwoFactorAuthentication|null

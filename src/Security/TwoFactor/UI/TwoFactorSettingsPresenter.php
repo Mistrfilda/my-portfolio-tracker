@@ -56,8 +56,14 @@ class TwoFactorSettingsPresenter extends BaseAdminPresenter
 		$this->template->challengeExpirationMinutes = $this->twoFactorConfig->challengeExpirationMinutes;
 		$this->template->secureConnection = $this->getHttpRequest()->isSecured();
 		$account = $this->currentAppAdminGetter->getAppAdmin();
-		$this->template->enabledAt = $this->repository->findForAccount($account)?->getEnabledAt();
-		if ($this->template->enabledAt !== null) {
+		$authentication = $this->repository->findForAccount($account);
+		if ($authentication !== null) {
+			$this->template->enabledAt = $authentication->getEnabledAt();
+			if ($this->twoFactorConfig->trustedDeviceDays > 0 && $this->template->recoveryCodes === []) {
+				$this->template->showTrustedDevices = true;
+				$this->template->trustedDevices = $this->authentication->trustedDevices($account, $authentication);
+			}
+
 			return;
 		}
 
@@ -91,6 +97,22 @@ class TwoFactorSettingsPresenter extends BaseAdminPresenter
 	protected function createComponentCancelForm(): AdminForm
 	{
 		return $this->forms->createCancel(fn () => $this->redirect('this'));
+	}
+
+	protected function createComponentForgetDeviceForm(): AdminForm
+	{
+		return $this->forms->createForgetDevice(function (bool $removed): void {
+			if ($removed) {
+				$this->flashMessage(
+					'Zařízení bylo odebráno. Při dalším přihlášení bude potřeba kód.',
+					FlashMessageType::SUCCESS,
+				);
+			} else {
+				$this->flashMessage('Zařízení už není v seznamu.', FlashMessageType::INFO);
+			}
+
+			$this->redirect('this');
+		});
 	}
 
 	protected function createComponentRegenerateForm(): AdminForm

@@ -8,6 +8,7 @@ use App\UI\Control\Form\Container\AdminFormContainer;
 use App\UI\Control\Form\Input\CustomFileUpload;
 use App\UI\Control\Form\Input\DatePickerInput;
 use App\UI\Control\Form\Input\Multiplier;
+use App\UI\Control\Form\Input\OneTimeCodeInput;
 use Nette\Application\UI\Form;
 use Stringable;
 
@@ -88,6 +89,11 @@ class AdminForm extends Form
 		$this[$name] = $control;
 
 		return $control;
+	}
+
+	public function addOneTimeCode(string $name, bool $allowRecovery = false): OneTimeCodeInput
+	{
+		return $this[$name] = new OneTimeCodeInput($allowRecovery);
 	}
 
 	public function addDatePicker(string $name, string $label): DatePickerInput

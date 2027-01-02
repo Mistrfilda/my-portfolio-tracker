@@ -16,7 +16,7 @@
 			</div>
 			<p class="mt-1 text-sm text-gray-600">Účet {$currentAppAdmin->getUsername()}{if $enabledAt !== null} · Spárováno {$enabledAt|datetimeFormat}{/if}</p>
 			<p class="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-				Tady můžete ověřovací aplikaci spárovat a vyzkoušet. Při přihlášení na web, do desktopu ani přes MCP se zatím kód nevyžaduje.
+				Po spárování bude web při přihlášení vyžadovat heslo a kód. Přihlášení přes OAuth do desktopu a MCP zatím zůstává beze změny.
 			</p>
 		</div>
 
@@ -25,7 +25,8 @@
 				<h3 class="font-semibold text-gray-900">Uložte si záložní kódy</h3>
 				<p class="mt-2 text-sm text-gray-600">
 					Kódy se zobrazí jen jednou. Uschovejte je odděleně od ověřovací aplikace.
-					Pokud k ní ztratíte přístup, můžete pomocí hesla a jednoho záložního kódu TOTP vypnout.
+					Pokud k ní ztratíte přístup, můžete se jedním kódem přihlásit a dalším spolu s heslem TOTP vypnout.
+					Každý kód platí jednou. Po jeho použití budeme znovu vyžadovat ověření i na zapamatovaných zařízeních.
 				</p>
 				<ul class="mt-5 grid gap-2 rounded-lg bg-gray-50 p-4 font-mono text-sm text-gray-900 sm:grid-cols-2 sm:gap-x-6">
 					<li n:foreach="$recoveryCodes as $code" class="select-all break-all">{$code}</li>
@@ -35,12 +36,12 @@
 		{elseif $enabledAt !== null}
 			<details n:attr="open: $presenter['regenerateForm']->hasErrors()" class="border-b border-gray-100 p-5 sm:p-6">
 				<summary class="cursor-pointer font-semibold text-gray-900">Vygenerovat nové záložní kódy</summary>
-				<p class="my-4 text-sm text-gray-600">Původní kódy přestanou platit. Zadejte heslo a dosud nepoužitý kód z ověřovací aplikace.</p>
+				<p class="my-4 text-sm text-gray-600">Původní kódy přestanou platit a při dalším přihlášení budeme vyžadovat kód i na zapamatovaných zařízeních. Zadejte heslo a dosud nepoužitý kód z ověřovací aplikace.</p>
 				{control regenerateForm}
 			</details>
 			<details n:attr="open: $presenter['disableForm']->hasErrors()" class="p-5 sm:p-6">
 				<summary class="cursor-pointer font-semibold text-red-700">Vypnout TOTP</summary>
-				<p class="my-4 text-sm text-gray-600">Tím se zruší párování i všechny záložní kódy. Zadejte heslo a nový kód z aplikace nebo záložní kód včetně pomlček.</p>
+				<p class="my-4 text-sm text-gray-600">Tím se zruší párování i všechny záložní kódy. Potvrďte vypnutí heslem a kódem.</p>
 				{control disableForm}
 			</details>
 		{elseif $totpSecret !== null}
@@ -75,6 +76,42 @@
 				{control beginForm}
 			</div>
 		{/if}
+	</section>
+
+	<section n:if="$showTrustedDevices" class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-200" aria-labelledby="devices-heading">
+		<div class="p-5 sm:p-6">
+			<h2 id="devices-heading" class="text-lg font-semibold text-gray-900">Zapamatovaná zařízení</h2>
+			{if $trustedDevices === []}
+				<p class="mt-2 text-sm text-gray-600">
+					Zatím nemáte žádné zapamatované zařízení. Při přihlášení kódem z aplikace zaškrtněte „Zapamatovat toto zařízení“.
+				</p>
+			{else}
+				<p class="mt-1 text-sm text-gray-600">
+					Těmto prohlížečům po dobu platnosti stačí heslo. Po odebrání bude při příštím přihlášení potřeba i kód.
+					Aktuální přihlášení zůstane platné.
+				</p>
+				<form n:name="forgetDeviceForm" class="mt-5 border-t border-gray-100">
+					<ul role="list" class="divide-y divide-gray-100">
+						<li n:foreach="$trustedDevices as $device" class="flex flex-wrap items-center justify-between gap-3 py-4 last:pb-0">
+							<div class="min-w-0">
+								<div class="flex flex-wrap items-center gap-2">
+									<h3 class="text-sm font-semibold text-gray-900">{$device->name}</h3>
+									<span n:if="$device->current" class="rounded-full bg-green-50 px-2 py-1 text-xs font-medium text-green-800">Tento prohlížeč</span>
+								</div>
+								<div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
+									<span n:if="$device->lastUsedAt !== null">Poslední přihlášení {$device->lastUsedAt|datetimeFormat:App\Utils\Datetime\DatetimeConst::SYSTEM_DATETIME_FORMAT_WITHOUT_SECONDS}</span>
+									<span>Platí do {$device->expiresAt|datetimeFormat:App\Utils\Datetime\DatetimeConst::SYSTEM_DATETIME_FORMAT_WITHOUT_SECONDS}</span>
+								</div>
+							</div>
+							<button n:name="deviceId" value="{$device->id}" aria-label="Odebrat {$device->name}"
+								class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-red-700 shadow-xs ring-1 ring-inset ring-gray-300 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
+								Odebrat
+							</button>
+						</li>
+					</ul>
+				</form>
+			{/if}
+		</div>
 	</section>
 </div>
 {/block}

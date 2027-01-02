@@ -12,7 +12,6 @@ use App\Security\TwoFactor\TwoFactorSetupSession;
 use App\UI\Control\Form\AdminForm;
 use App\UI\Control\Form\AdminFormFactory;
 use App\Utils\TypeValidator;
-use Nette\Forms\Form;
 use Nette\Utils\ArrayHash;
 use SensitiveParameter;
 
@@ -51,7 +50,7 @@ final readonly class TwoFactorFormFactory
 	public function createConfirm(callable $onSuccess): AdminForm
 	{
 		$form = $this->forms->create();
-		$this->addCode($form);
+		$form->addOneTimeCode('code');
 		$form->addSubmit('submit', 'Potvrdit párování');
 		$this->handle($form, function (#[SensitiveParameter] ArrayHash $values) use ($form, $onSuccess): void {
 			$codes = $this->authentication->confirmSetup(
@@ -79,12 +78,27 @@ final readonly class TwoFactorFormFactory
 		return $form;
 	}
 
+	/** @param callable(bool): void $onSuccess */
+	public function createForgetDevice(callable $onSuccess): AdminForm
+	{
+		$form = $this->forms->create();
+		$button = $form->addSubmit('deviceId', 'Odebrat');
+		$form->onSuccess[] = function () use ($button, $onSuccess): void {
+			$deviceId = TypeValidator::validateNullableString($button->getValue());
+			$onSuccess($deviceId !== null && $this->authentication->forgetDevice(
+				$this->currentUser->getAppAdmin(),
+				$deviceId,
+			));
+		};
+		return $form;
+	}
+
 	/** @param callable(list<string>): void $onSuccess */
 	public function createRegenerate(callable $onSuccess): AdminForm
 	{
 		$form = $this->forms->create();
 		$this->addPassword($form);
-		$this->addCode($form);
+		$form->addOneTimeCode('code');
 		$form->addSubmit('submit', 'Nahradit záložní kódy');
 		$this->handle($form, function (#[SensitiveParameter] ArrayHash $values) use ($form, $onSuccess): void {
 			$codes = $this->authentication->regenerateCodes(
@@ -106,7 +120,7 @@ final readonly class TwoFactorFormFactory
 	{
 		$form = $this->forms->create();
 		$this->addPassword($form);
-		$this->addCode($form, true);
+		$form->addOneTimeCode('code', allowRecovery: true);
 		$form->addSubmit('submit', 'Vypnout TOTP');
 		$this->handle($form, function (#[SensitiveParameter] ArrayHash $values) use ($form, $onSuccess): void {
 			if (!$this->authentication->disable(
@@ -129,24 +143,6 @@ final readonly class TwoFactorFormFactory
 		$form->addPassword('password', 'Současné heslo')
 			->setHtmlAttribute('autocomplete', 'current-password')
 			->setRequired('Zadejte současné heslo.');
-	}
-
-	private function addCode(AdminForm $form, bool $allowRecovery = false): void
-	{
-		$input = $form->addText('code', $allowRecovery ? 'Ověřovací nebo záložní kód' : 'Šestimístný kód')
-			->setHtmlAttribute('autocomplete', 'one-time-code')
-			->setRequired('Zadejte kód.');
-		$form->onError[] = static function () use ($input): void {
-			// A valid recovery code must not be echoed back after a password error.
-			$input->setValue('');
-		};
-		if ($allowRecovery) {
-			$input->setMaxLength(24);
-		} else {
-			$input->setHtmlAttribute('inputmode', 'numeric')
-				->setMaxLength(6)
-				->addRule(Form::Pattern, 'Zadejte šest číslic.', '[0-9]{6}');
-		}
 	}
 
 	/** @param callable(ArrayHash): void $operation */
