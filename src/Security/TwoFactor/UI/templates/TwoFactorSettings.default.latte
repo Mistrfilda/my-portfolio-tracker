@@ -1,0 +1,80 @@
+{templateType App\Security\TwoFactor\UI\TwoFactorSettingsTemplate}
+
+{block content}
+<div class="mx-auto max-w-3xl space-y-5">
+	<section class="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-200" aria-labelledby="totp-heading">
+		<div class="border-b border-gray-100 p-5 sm:p-6">
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<h2 id="totp-heading" class="text-lg font-semibold text-gray-900">Ověřovací aplikace (TOTP)</h2>
+				{if $enabledAt !== null}
+					<span class="rounded-full bg-green-50 px-3 py-1 text-sm font-medium text-green-800">Spárováno</span>
+				{elseif $totpSecret !== null}
+					<span class="rounded-full bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">Čeká na ověření</span>
+				{else}
+					<span class="rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700">Nenastaveno</span>
+				{/if}
+			</div>
+			<p class="mt-1 text-sm text-gray-600">Účet {$currentAppAdmin->getUsername()}{if $enabledAt !== null} · Spárováno {$enabledAt|datetimeFormat}{/if}</p>
+			<p class="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+				Tady můžete ověřovací aplikaci spárovat a vyzkoušet. Při přihlášení na web, do desktopu ani přes MCP se zatím kód nevyžaduje.
+			</p>
+		</div>
+
+		{if $recoveryCodes !== []}
+			<div class="p-5 sm:p-6">
+				<h3 class="font-semibold text-gray-900">Uložte si záložní kódy</h3>
+				<p class="mt-2 text-sm text-gray-600">
+					Kódy se zobrazí jen jednou. Uschovejte je odděleně od ověřovací aplikace.
+					Pokud k ní ztratíte přístup, můžete pomocí hesla a jednoho záložního kódu TOTP vypnout.
+				</p>
+				<ul class="mt-5 grid gap-2 rounded-lg bg-gray-50 p-4 font-mono text-sm text-gray-900 sm:grid-cols-2 sm:gap-x-6">
+					<li n:foreach="$recoveryCodes as $code" class="select-all break-all">{$code}</li>
+				</ul>
+				<a n:href="default" class="mt-6 inline-flex rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Kódy mám uložené</a>
+			</div>
+		{elseif $enabledAt !== null}
+			<details n:attr="open: $presenter['regenerateForm']->hasErrors()" class="border-b border-gray-100 p-5 sm:p-6">
+				<summary class="cursor-pointer font-semibold text-gray-900">Vygenerovat nové záložní kódy</summary>
+				<p class="my-4 text-sm text-gray-600">Původní kódy přestanou platit. Zadejte heslo a dosud nepoužitý kód z ověřovací aplikace.</p>
+				{control regenerateForm}
+			</details>
+			<details n:attr="open: $presenter['disableForm']->hasErrors()" class="p-5 sm:p-6">
+				<summary class="cursor-pointer font-semibold text-red-700">Vypnout TOTP</summary>
+				<p class="my-4 text-sm text-gray-600">Tím se zruší párování i všechny záložní kódy. Zadejte heslo a nový kód z aplikace nebo záložní kód včetně pomlček.</p>
+				{control disableForm}
+			</details>
+		{elseif $totpSecret !== null}
+			<div class="p-5 sm:p-6">
+				<div class="grid items-center gap-5 sm:grid-cols-[14rem_1fr]">
+					<img src="data:image/svg+xml;base64,{$qrCode}" width="224" height="224" class="mx-auto w-56 max-w-full" alt="QR kód pro spárování ověřovací aplikace">
+					<div class="min-w-0">
+						<h3 class="font-semibold text-gray-900">Naskenujte QR kód</h3>
+						<p class="mt-2 text-sm leading-6 text-gray-600">
+							V ověřovací aplikaci zvolte přidání účtu. Pokud používáte správce hesel,
+							přidejte jednorázový kód k uloženým přihlašovacím údajům pro tracker.
+							Párování dokončete do {$challengeExpirationMinutes} min od zobrazení kódu.
+						</p>
+						<details class="mt-3 text-sm">
+							<summary class="cursor-pointer font-medium text-blue-700">Zadat klíč ručně</summary>
+							<code class="mt-2 block select-all break-all rounded-lg bg-gray-50 p-3">{$totpSecret}</code>
+						</details>
+					</div>
+				</div>
+				<p class="my-4 text-sm text-gray-600">Pro potvrzení zadejte kód, který aplikace zobrazí. Mění se každých 30 sekund.</p>
+				{control confirmForm}
+				{control cancelForm}
+			</div>
+		{else}
+			<div class="p-5 sm:p-6">
+				<h3 class="font-semibold text-gray-900">Spárovat ověřovací aplikaci</h3>
+				<p class="mt-2 mb-5 text-sm text-gray-600">
+					Použít můžete například Bitwarden Authenticator, 1Password nebo LastPass Authenticator.
+					Po ověření hesla se zobrazí QR kód. Párování dokončíte zadáním šestimístného kódu z aplikace.
+				</p>
+				<p n:if="!$secureConnection" class="mb-5 text-sm font-medium text-amber-800">Spojení není šifrované. Mimo localhost použijte pro nastavení HTTPS.</p>
+				{control beginForm}
+			</div>
+		{/if}
+	</section>
+</div>
+{/block}

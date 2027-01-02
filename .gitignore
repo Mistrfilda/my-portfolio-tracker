@@ -38,6 +38,7 @@ puppeter/node_modules/*
 
 resources/gemini/
 resources/oauth/
+resources/totp/
 
 .playwright-mcp
 

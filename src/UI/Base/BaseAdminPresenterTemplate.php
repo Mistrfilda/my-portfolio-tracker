@@ -16,6 +16,8 @@ abstract class BaseAdminPresenterTemplate extends BasePresenterTemplate
 
 	public AppAdmin $currentAppAdmin;
 
+	public bool $showTwoFactorSettings;
+
 	public string|null $heading;
 
 	/** @var array<MenuItem|MenuGroup> */

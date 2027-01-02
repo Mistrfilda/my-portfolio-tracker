@@ -13,6 +13,15 @@ parameters:
 		pageTitle: 'My portfolio app'
 		storageName: 'my-portfolio-app'
 
+	twoFactorAuthentication:
+		enabled: true
+		encryptionKeyFile: %appDir%/../resources/totp/encryption.key
+		trustedDeviceDays: 7
+		challengeExpirationMinutes: 5
+		maxAttempts: 5
+		attemptWindowMinutes: 5
+		recoveryCodesCount: 10
+
 	twelveData:
 		apiKey: __FILL_API_KEY__
 		updateStockAssetHoursThreshold: 2
@@ -115,7 +124,7 @@ session:
 	expiration: 14 days
 
 tracy:
-	keysToHide: [password, client_secret, secret, secretHash, encryptionKey, privateKey, keyContents, token, access_token, refresh_token, code, code_verifier, Authorization, X-Api-Key, oauth_authorization]
+	keysToHide: [password, client_secret, secret, secretHash, encryptionKey, privateKey, keyContents, token, access_token, refresh_token, code, code_verifier, Authorization, X-Api-Key, oauth_authorization, totpSecret, encryptedSecret, qrCode, recoveryCodes, codeHash]
 	maxDepth: 6
 	showLocation: true
 	dumpTheme: dark
@@ -410,6 +419,21 @@ services:
 	- App\Admin\UI\AppAdminGridFactory
 	- App\Admin\UI\AppAdminFormFactory
 	- App\Admin\UI\AppAdminChangePasswordFormFactory
+
+	# Two-factor authentication
+	- App\Security\TwoFactor\TwoFactorConfig(
+		enabled: %twoFactorAuthentication.enabled%,
+		challengeExpirationMinutes: %twoFactorAuthentication.challengeExpirationMinutes%,
+		maxAttempts: %twoFactorAuthentication.maxAttempts%,
+		attemptWindowMinutes: %twoFactorAuthentication.attemptWindowMinutes%,
+		recoveryCodesCount: %twoFactorAuthentication.recoveryCodesCount%
+	)
+	- App\Security\TwoFactor\TwoFactorAuthenticationRepository(App\Security\TwoFactor\TwoFactorAuthentication)
+	- App\Security\TwoFactor\TotpSecretEncryptor(keyFile: %twoFactorAuthentication.encryptionKeyFile%)
+	- App\Security\TwoFactor\TotpService(clock: App\Security\TwoFactor\TotpClock())
+	- App\Security\TwoFactor\TwoFactorSetupSession
+	- App\Security\TwoFactor\TwoFactorAuthenticationFacade
+	- App\Security\TwoFactor\UI\TwoFactorFormFactory
 
 	- App\UI\Control\Modal\FrontModalControlFactory
 

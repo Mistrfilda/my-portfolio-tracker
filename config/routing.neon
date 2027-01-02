@@ -4,6 +4,7 @@ custompresenterfactory:
 		Admin:Login: App\Login\UI\LoginPresenter
 		Admin:AppAdmin: App\Admin\UI\AppAdminPresenter
 		Admin:AppAdminChangePassword: App\Admin\UI\AppAdminChangePasswordPresenter
+		Admin:TwoFactorSettings: App\Security\TwoFactor\UI\TwoFactorSettingsPresenter
 		Admin:AppAdminEdit: App\Admin\UI\AppAdminEditPresenter
 		Admin:Dashboard: App\Dashboard\UI\DashboardPresenter
 		Admin:StockAsset: App\Stock\Asset\UI\StockAssetPresenter
