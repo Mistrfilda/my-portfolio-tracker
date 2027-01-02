@@ -104,8 +104,28 @@ class OAuthTokenStore
 		);
 	}
 
+	// Lock the account before the grant, in the same order as TOTP activation.
+	// A concurrent exchange must finish before revocation or see the revoked grant.
+	private function lockGrantAccount(string $id, OAuthTokenType $type): bool
+	{
+		if (!$this->connection->isTransactionActive()) {
+			throw new LogicException('Grant token checks require a database transaction.');
+		}
+
+		$userId = $this->connection->fetchOne(
+			'SELECT user_id FROM oauth_token WHERE id = ? AND type = ? AND client_id = ?',
+			[$id, $type->value, $this->context->clientId],
+		);
+		return is_string($userId)
+			&& $this->connection->fetchOne('SELECT id FROM app_admin WHERE id = ? FOR UPDATE', [$userId]) !== false;
+	}
+
 	public function isRevoked(string $id, OAuthTokenType $type): bool
 	{
+		if ($type !== OAuthTokenType::ACCESS && !$this->lockGrantAccount($id, $type)) {
+			return true;
+		}
+
 		$record = $this->find($id, $type, $type !== OAuthTokenType::ACCESS);
 		if ($record === null) {
 			return true;
@@ -157,6 +177,11 @@ class OAuthTokenStore
 	public function revokeClient(string $clientId): void
 	{
 		$this->connection->update('oauth_token', ['revoked' => 1], ['client_id' => $clientId]);
+	}
+
+	public function revokeUser(string $userId): void
+	{
+		$this->connection->update('oauth_token', ['revoked' => 1], ['user_id' => $userId, 'revoked' => 0]);
 	}
 
 	public function revokeAuthorization(OAuthTokenRecord $record): void

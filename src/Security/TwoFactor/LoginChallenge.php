@@ -10,19 +10,22 @@ use SensitiveParameter;
 final readonly class LoginChallenge
 {
 
-	public string $accountId;
-
-	private string $binding;
-
 	public function __construct(
-		AppAdmin $account,
-		TwoFactorAuthentication $authentication,
-		#[SensitiveParameter] string $sessionId,
+		public string $accountId,
+		#[SensitiveParameter] public string $binding,
 		public int $expiresAt,
 	)
 	{
-		$this->accountId = $account->getIdToString();
-		$this->binding = self::bind($account, $authentication, $sessionId);
+	}
+
+	public static function create(
+		AppAdmin $account,
+		TwoFactorAuthentication $authentication,
+		#[SensitiveParameter] string $sessionId,
+		int $expiresAt,
+	): self
+	{
+		return new self($account->getIdToString(), self::bind($account, $authentication, $sessionId), $expiresAt);
 	}
 
 	public function matches(
@@ -31,7 +34,8 @@ final readonly class LoginChallenge
 		#[SensitiveParameter] string $sessionId,
 	): bool
 	{
-		return hash_equals($this->binding, self::bind($account, $authentication, $sessionId));
+		return $this->accountId === $account->getIdToString()
+			&& hash_equals($this->binding, self::bind($account, $authentication, $sessionId));
 	}
 
 	private static function bind(

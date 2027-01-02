@@ -16,7 +16,12 @@
 			</div>
 			<p class="mt-1 text-sm text-gray-600">Účet {$currentAppAdmin->getUsername()}{if $enabledAt !== null} · Spárováno {$enabledAt|datetimeFormat}{/if}</p>
 			<p class="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-				Po spárování bude web při přihlášení vyžadovat heslo a kód. Přihlášení přes OAuth do desktopu a MCP zatím zůstává beze změny.
+				{if $enabledAt === null}
+					Po potvrzení kódu zůstanete přihlášeni jen v tomto prohlížeči. Ostatní prohlížeče odhlásíme
+					a aplikace připojené přes OAuth, včetně desktopu a MCP, bude potřeba připojit znovu.
+				{else}
+					Při připojení aplikace přes OAuth budete potřebovat heslo a kód i v zapamatovaném prohlížeči.
+				{/if}
 			</p>
 		</div>
 

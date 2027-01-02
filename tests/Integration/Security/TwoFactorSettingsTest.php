@@ -6,6 +6,8 @@ namespace App\Test\Integration\Security;
 
 use App\Admin\AppAdminRepository;
 use App\Admin\CurrentAppAdminGetter;
+use App\OAuth2\Token\OAuthTokenStore;
+use App\OAuth2\Token\OAuthTokenType;
 use App\Security\TwoFactor\TotpClock;
 use App\Security\TwoFactor\TwoFactorAuthentication;
 use App\Security\TwoFactor\TwoFactorAuthenticationFacade;
@@ -14,6 +16,7 @@ use App\Security\TwoFactor\TwoFactorConfig;
 use App\Security\TwoFactor\TwoFactorSetupSession;
 use App\Security\TwoFactor\UI\TwoFactorSettingsPresenter;
 use App\Security\TwoFactor\UI\TwoFactorSettingsTemplate;
+use App\UI\Base\BasePresenterParameters;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Nette\Application\BadRequestException;
@@ -22,6 +25,9 @@ use Nette\Application\Request;
 use Nette\Application\Response;
 use Nette\Application\Responses\RedirectResponse;
 use Nette\Application\Responses\TextResponse;
+use Nette\Bridges\SecurityHttp\SessionStorage;
+use Nette\Security\SimpleIdentity;
+use Nette\Security\User;
 use OTPHP\TOTP;
 
 class TwoFactorSettingsTest extends TwoFactorTestCase
@@ -31,6 +37,59 @@ class TwoFactorSettingsTest extends TwoFactorTestCase
 	{
 		parent::setUp();
 		$this->getService(CurrentAppAdminGetter::class)->setApiAppAdmin($this->account);
+	}
+
+	public function testOnlySuccessfulPairingKeepsTheCurrentBrowserAndRevokesTheAccountsGrants(): void
+	{
+		$this->getService(CurrentAppAdminGetter::class)->endApiRequest();
+		$user = $this->getService(User::class);
+		$storage = $user->getStorage();
+		self::assertInstanceOf(SessionStorage::class, $storage);
+		$storage->setNamespace($this->getService(BasePresenterParameters::class)->getStorageName());
+		$user->login($this->account->getUsername(), 'test-password');
+		$otherSession = $user->getIdentity();
+		self::assertNotNull($otherSession);
+		$owner = $this->account->getIdToString();
+		$other = $this->createAccount()->getIdToString();
+		$tokens = $this->getService(OAuthTokenStore::class);
+		$grants = [];
+		foreach ([$owner, $other, null] as $userId) {
+			foreach (OAuthTokenType::cases() as $type) {
+				if ($userId === null && $type !== OAuthTokenType::ACCESS) {
+					continue;
+				}
+
+				$id = bin2hex(random_bytes(40));
+				$tokens->persist($id, $type, 'test', $userId, ['api:read'], $this->now->modify('+10 minutes'));
+				$grants[] = [$id, $type, $userId];
+			}
+		}
+
+		$this->submitAndRedirect('beginForm', ['password' => 'test-password']);
+		$secret = $this->page()->totpSecret;
+		self::assertNotEmpty($secret);
+		$this->page('confirmForm', ['code' => $this->incorrectCode($secret)]);
+		$user->refreshStorage();
+		self::assertTrue($user->isLoggedIn());
+		foreach ($grants as [$id, $type]) {
+			self::assertFalse($tokens->find($id, $type)?->isRevoked());
+		}
+
+		$totp = TOTP::createFromSecret($secret, new TotpClock($this->getDatetimeFactory()));
+		$confirmed = $this->page('confirmForm', ['code' => $totp->now()]);
+		self::assertCount(10, $confirmed->recoveryCodes);
+		$user->refreshStorage();
+		self::assertTrue($user->isLoggedIn());
+		self::assertSame($owner, $user->getId());
+		foreach ($grants as [$id, $type, $userId]) {
+			self::assertSame($userId === $owner, $tokens->find($id, $type)?->isRevoked());
+		}
+
+		foreach ([$otherSession, new SimpleIdentity($owner), new SimpleIdentity($other)] as $identity) {
+			$storage->saveAuthentication($identity);
+			$user->refreshStorage();
+			self::assertSame($identity->getId() === $other, $user->isLoggedIn());
+		}
 	}
 
 	public function testDevicesAreScopedToTheSignedInAccount(): void

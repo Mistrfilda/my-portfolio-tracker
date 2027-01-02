@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace App\OAuth2\Authorization;
 
+use App\Security\TwoFactor\LoginChallenge;
 use App\Utils\TypeValidator;
 use Doctrine\DBAL\Connection;
 use League\OAuth2\Server\Exception\OAuthServerException;
@@ -18,20 +19,27 @@ class OAuthAuthorizationStore
 	}
 
 	/** @param array<string, string> $parameters */
-	public function create(array $parameters, string $csrf): string
+	public function create(array $parameters, string $csrf, LoginChallenge|null $challenge = null): string
 	{
 		$id = bin2hex(random_bytes(32));
+		$expiresAt = $this->datetimeFactory->createNow()->addMinutesToDatetime(10);
+		if ($challenge !== null) {
+			// Keep the password proof server-side. Retrying a code cannot extend its deadline.
+			$parameters['twoFactor'] = $challenge;
+			$expiresAt = $expiresAt->setTimestamp(min($expiresAt->getTimestamp(), $challenge->expiresAt));
+		}
+
 		$this->connection->insert('oauth_authorization_request', [
 			'id' => $id,
 			'csrf_hash' => hash('sha256', $csrf),
 			'parameters' => Json::encode($parameters),
-			'expires_at' => $this->datetimeFactory->createNow()->addMinutesToDatetime(10)->format('Y-m-d H:i:s'),
+			'expires_at' => $expiresAt->format('Y-m-d H:i:s'),
 			'consumed' => 0,
 		]);
 		return $id;
 	}
 
-	/** @return array<string, string> */
+	/** @return array{array<string, string>, LoginChallenge|null} */
 	public function consume(string $id, string $csrf): array
 	{
 		$row = $this->connection->fetchAssociative('SELECT * FROM oauth_authorization_request WHERE id = ?', [$id]);
@@ -57,12 +65,23 @@ class OAuthAuthorizationStore
 		$parameters = TypeValidator::validateArray(
 			Json::decode(TypeValidator::validateString($row['parameters']), true),
 		);
+		$challenge = null;
+		if (isset($parameters['twoFactor'])) {
+			$stored = TypeValidator::validateArray($parameters['twoFactor']);
+			$challenge = new LoginChallenge(
+				TypeValidator::validateString($stored['accountId']),
+				TypeValidator::validateString($stored['binding']),
+				TypeValidator::validateInt($stored['expiresAt']),
+			);
+			unset($parameters['twoFactor']);
+		}
+
 		$result = [];
 		foreach ($parameters as $key => $value) {
 			$result[TypeValidator::validateString($key)] = TypeValidator::validateString($value);
 		}
 
-		return $result;
+		return [$result, $challenge];
 	}
 
 	public function cleanup(): void

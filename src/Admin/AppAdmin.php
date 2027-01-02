@@ -39,6 +39,9 @@ class AppAdmin implements Entity
 	#[ORM\Column(type: Types::BOOLEAN)]
 	private bool $sysAdmin;
 
+	#[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
+	private int $sessionVersion = 0;
+
 	public function __construct(
 		string $name,
 		string $username,
@@ -119,6 +122,16 @@ class AppAdmin implements Entity
 	public function isSysAdmin(): bool
 	{
 		return $this->sysAdmin;
+	}
+
+	public function getSessionVersion(): int
+	{
+		return $this->sessionVersion;
+	}
+
+	public function invalidateSessions(): void
+	{
+		$this->sessionVersion++;
 	}
 
 }
