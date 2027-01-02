@@ -21,6 +21,7 @@ log
 var
 resources/gemini
 resources/oauth
+resources/totp
 test-results
 .phpunit.cache
 

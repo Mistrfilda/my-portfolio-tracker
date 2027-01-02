@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\UI\Base;
 
 use App\Doctrine\NoEntityFoundException;
+use App\Security\TwoFactor\TwoFactorConfig;
 use App\UI\Control\Search\SearchControl;
 use App\UI\Control\Search\SearchControlFactory;
 use App\UI\Menu\MenuBuilder;
@@ -23,6 +24,13 @@ abstract class BaseAdminPresenter extends BasePresenter
 	protected MenuBuilder $menuBuilder;
 
 	protected SearchControlFactory $searchControlFactory;
+
+	protected TwoFactorConfig $twoFactorConfig;
+
+	public function injectTwoFactorConfig(TwoFactorConfig $twoFactorConfig): void
+	{
+		$this->twoFactorConfig = $twoFactorConfig;
+	}
 
 	public function run(Request $request): Response
 	{
@@ -59,6 +67,7 @@ abstract class BaseAdminPresenter extends BasePresenter
 
 		$this->template->pageTitle = $this->basePresenterParameters->getPageTitle();
 		$this->template->currentAppAdmin = $this->currentAppAdminGetter->getAppAdmin();
+		$this->template->showTwoFactorSettings = $this->twoFactorConfig->enabled;
 		$this->template->menuItems = $this->menuBuilder->buildMenu();
 		$this->template->includeBody = true;
 	}

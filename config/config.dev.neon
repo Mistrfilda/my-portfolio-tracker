@@ -1,4 +1,7 @@
 parameters:
+	twoFactorAuthentication:
+		enabled: false
+
 	console:
 		url: http://localhost:8080/
 
