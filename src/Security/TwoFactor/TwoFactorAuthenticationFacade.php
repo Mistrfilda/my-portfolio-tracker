@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Security\TwoFactor;
 
 use App\Admin\AppAdmin;
+use App\OAuth2\Token\OAuthTokenStore;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\DatetimeFactory;
@@ -21,6 +22,7 @@ final readonly class TwoFactorAuthenticationFacade
 		private TwoFactorSetupSession $setup,
 		private Passwords $passwords,
 		private TwoFactorVerification $verification,
+		private OAuthTokenStore $tokens,
 		private TrustedDeviceCookie $devices,
 		private TotpSecretEncryptor $encryptor,
 		private TotpService $totp,
@@ -122,7 +124,10 @@ final readonly class TwoFactorAuthenticationFacade
 			$now = $this->datetimeFactory->createNow();
 			$authentication = new TwoFactorAuthentication($account, $encryptedSecret, $now, $step);
 			$this->entityManager->persist($authentication);
-			return $authentication->replaceRecoveryCodes($this->config->recoveryCodesCount, $this->passwords, $now);
+			$codes = $authentication->replaceRecoveryCodes($this->config->recoveryCodesCount, $this->passwords, $now);
+			$account->invalidateSessions();
+			$this->tokens->revokeUser($account->getIdToString());
+			return $codes;
 		});
 		if ($codes !== null) {
 			$this->setup->clear();

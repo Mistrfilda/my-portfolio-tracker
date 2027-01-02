@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Security\TwoFactor\UI;
 
+use App\Admin\AppAdminIdentity;
 use App\Admin\CurrentAppAdminGetter;
 use App\Security\TwoFactor\TotpKeyException;
 use App\Security\TwoFactor\TwoFactorAttemptsExceeded;
@@ -53,15 +54,15 @@ final readonly class TwoFactorFormFactory
 		$form->addOneTimeCode('code');
 		$form->addSubmit('submit', 'Potvrdit párování');
 		$this->handle($form, function (#[SensitiveParameter] ArrayHash $values) use ($form, $onSuccess): void {
-			$codes = $this->authentication->confirmSetup(
-				$this->currentUser->getAppAdmin(),
-				TypeValidator::validateString($values->code),
-			);
+			$account = $this->currentUser->getAppAdmin();
+			$codes = $this->authentication->confirmSetup($account, TypeValidator::validateString($values->code));
 			if ($codes === null) {
 				$form->addError('Kód není platný. Zadejte nový kód z aplikace.');
 				return;
 			}
 
+			// Only the browser that completed pairing receives the new session version.
+			$this->currentUser->login(new AppAdminIdentity($account));
 			$onSuccess($codes);
 		});
 		return $form;

@@ -35,6 +35,10 @@
 		font-size: 1.5rem;
 		font-weight: 600;
 		letter-spacing: calc(var(--step) - 1ch);
+	}
+
+	/* Only the interactive form replaces the caret with an active slot. */
+	.one-time-code--digits input[data-otp] {
 		caret-color: transparent;
 	}
 

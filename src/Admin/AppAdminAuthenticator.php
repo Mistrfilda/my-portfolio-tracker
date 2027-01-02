@@ -8,12 +8,13 @@ use App\Doctrine\NoEntityFoundException;
 use App\Security\TwoFactor\TwoFactorLogin;
 use Nette\Security\AuthenticationException;
 use Nette\Security\Authenticator;
+use Nette\Security\IdentityHandler;
 use Nette\Security\IIdentity;
 use Nette\Security\Passwords;
 use Nette\Security\SimpleIdentity;
 use SensitiveParameter;
 
-class AppAdminAuthenticator implements Authenticator
+class AppAdminAuthenticator implements Authenticator, IdentityHandler
 {
 
 	public function __construct(
@@ -41,7 +42,29 @@ class AppAdminAuthenticator implements Authenticator
 		}
 
 		$this->twoFactorLogin->checkAfterPassword($user);
-		return new SimpleIdentity($user->getIdToString());
+		return new AppAdminIdentity($user);
+	}
+
+	public function sleepIdentity(IIdentity $identity): IIdentity
+	{
+		return $identity;
+	}
+
+	public function wakeupIdentity(IIdentity $identity): IIdentity|null
+	{
+		$id = $identity->getId();
+		if (!is_string($id) || !$identity instanceof SimpleIdentity) {
+			return null;
+		}
+
+		// Sessions created before versioning are valid until the first invalidation.
+		$version = $identity instanceof AppAdminIdentity ? $identity->sessionVersion : 0;
+		return $this->appAdminRepository->hasSessionVersion($id, $version) ? $identity : null;
+	}
+
+	public function getGuestIdentity(): IIdentity|null
+	{
+		return null;
 	}
 
 }

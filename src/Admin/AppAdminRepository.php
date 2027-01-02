@@ -17,6 +17,14 @@ use function assert;
 class AppAdminRepository extends BaseAppAdminRepository
 {
 
+	public function hasSessionVersion(string $id, int $version): bool
+	{
+		return $this->entityManager->getConnection()->fetchOne(
+			'SELECT 1 FROM app_admin WHERE id = ? AND session_version = ?',
+			[$id, $version],
+		) !== false;
+	}
+
 	public function findById(UuidInterface $appAdminId): AppAdmin
 	{
 		$qb = $this->doctrineRepository->createQueryBuilder('appAdmin');

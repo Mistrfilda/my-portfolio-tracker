@@ -1737,7 +1737,7 @@ paths:
                     description: OAuth signing keys are not configured
         post:
             summary: Authenticate the user and approve or deny the authorization request
-            description: Browser form only. Requires the one-time transaction, its CSRF cookie, credentials and consent. Does not accept a password grant and never returns access tokens here.
+            description: Browser form only. Each submission requires a single-use transaction and its CSRF cookie. After password verification, accounts with TOTP enabled must complete a second form with a new transaction and cookie. Remembered web browsers do not skip this step. Does not accept a password grant and never returns access tokens here.
             security: []
             parameters:
                 - name: oauth_authorization
@@ -1761,12 +1761,23 @@ paths:
                                     enum: [approve, deny]
                                 username:
                                     type: string
-                                    description: Required for approval
+                                    description: Required on the first approval form
                                 password:
                                     type: string
                                     format: password
-                                    description: Required for approval
+                                    description: Required on the first approval form
+                                code:
+                                    type: string
+                                    format: password
+                                    maxLength: 24
+                                    description: Authenticator or recovery code, required on the second approval form only
             responses:
+                '200':
+                    description: HTML second-factor form with a fresh transaction and CSRF cookie
+                    content:
+                        text/html:
+                            schema:
+                                type: string
                 '303':
                     description: GET redirect to the registered application with a code or denial; credentials are never forwarded
                     headers:
@@ -1776,13 +1787,13 @@ paths:
                 '400':
                     description: Expired or invalid transaction
                 '401':
-                    description: Invalid credentials or mandatory password change
+                    description: Invalid credentials, invalid second factor or mandatory password change
                 '403':
                     description: Invalid CSRF proof
                 '429':
                     description: Rate limit exceeded
                 '503':
-                    description: OAuth signing keys are not configured
+                    description: OAuth signing keys or authenticator verification unavailable
 
 components:
     parameters:

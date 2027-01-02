@@ -11,6 +11,7 @@ use Mistrfilda\Datetime\Types\ImmutableDateTime;
 #[ORM\Entity]
 #[ORM\Table('oauth_token')]
 #[ORM\Index(columns: ['client_id'], name: 'oauth_token_client_idx')]
+#[ORM\Index(columns: ['user_id'], name: 'oauth_token_user_idx')]
 #[ORM\Index(columns: ['family_id'], name: 'oauth_token_family_idx')]
 #[ORM\Index(columns: ['expires_at'], name: 'oauth_token_expiry_idx')]
 class OAuthTokenRecord

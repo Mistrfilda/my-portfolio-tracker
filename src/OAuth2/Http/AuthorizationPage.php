@@ -14,6 +14,7 @@ readonly class AuthorizationPage
 		public string $transaction,
 		public string $action,
 		public string|null $error = null,
+		public bool $twoFactorPending = false,
 	)
 	{
 	}

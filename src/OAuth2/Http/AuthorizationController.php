@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace App\OAuth2\Http;
 
+use App\Admin\AppAdmin;
 use App\OAuth2\Authorization\OAuthAuthorizationStore;
 use App\OAuth2\Authorization\OAuthUserAuthenticator;
 use App\OAuth2\OAuthNotConfiguredException;
@@ -13,11 +14,15 @@ use App\OAuth2\Protocol\ScopeRepository;
 use App\OAuth2\Protocol\UserEntity;
 use App\OAuth2\Token\OAuthTokenContext;
 use App\OAuth2\Token\OAuthTokenStore;
+use App\Security\TwoFactor\LoginChallenge;
+use App\Security\TwoFactor\TotpKeyException;
+use App\Security\TwoFactor\TwoFactorAttemptsExceeded;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\RequestTypes\AuthorizationRequestInterface;
 use Nette\Bridges\ApplicationLatte\LatteFactory;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use SensitiveParameter;
 
 class AuthorizationController
 {
@@ -58,7 +63,7 @@ class AuthorizationController
 			}
 
 			$cookie = $request->getCookieParams()['oauth_authorization'] ?? '';
-			$parameters = $this->authorizations->consume($transaction, is_string($cookie) ? $cookie : '');
+			[$parameters, $challenge] = $this->authorizations->consume($transaction, is_string($cookie) ? $cookie : '');
 			$auth = $this->validate($request->withQueryParams($parameters));
 			if (($body['decision'] ?? null) === 'deny') {
 				$uri = $auth->getRedirectUri();
@@ -73,33 +78,15 @@ class AuthorizationController
 				throw OAuthServerException::invalidRequest('decision');
 			}
 
-			$username = $body['username'] ?? null;
-			$password = $body['password'] ?? null;
-			$user = null;
-			if (is_string($username) && is_string($password) && strlen($username) <= 255 && strlen($password) <= 4096) {
-				$user = $this->users->authenticate($username, $password);
-			}
-
-			if ($user === null) {
-				return $this->render(
-					$request,
-					$response->withStatus(401),
-					$parameters,
-					'Přihlášení se nezdařilo. Zkontrolujte údaje; případnou povinnou změnu hesla dokončete ve webové aplikaci.',
-				);
-			}
-
-			$completed = $this->tokens->transaction(
-				function () use ($auth, $request, $parameters, $user, $response): ResponseInterface {
-					$this->tokens->lockClient($auth->getClient()->getIdentifier());
-					$approved = $this->validate($request->withQueryParams($parameters));
-					$approved->setUser(new UserEntity($user->getId()->toString()));
-					$approved->setAuthorizationApproved(true);
-					$server = $this->servers->createAuthorizationServer();
-					return $server->completeAuthorizationRequest($approved, $response)->withStatus(303);
-				},
+			$code = $body['code'] ?? null;
+			return $this->approve(
+				$request,
+				$response,
+				$parameters,
+				$this->resolveUser($body, $challenge),
+				$challenge,
+				is_string($code) && strlen($code) <= 24 ? trim($code) : '',
 			);
-			return $this->secure($completed);
 		} catch (OAuthServerException $e) {
 			// Never redirect invalid authorization requests to an untrusted URI.
 			return $this->secure(
@@ -112,6 +99,92 @@ class AuthorizationController
 		} finally {
 			$this->context->reset();
 		}
+	}
+
+	/** @param array<mixed> $body */
+	private function resolveUser(#[SensitiveParameter] array $body, LoginChallenge|null $challenge): AppAdmin|null
+	{
+		if ($challenge !== null) {
+			return $this->users->findActive($challenge->accountId);
+		}
+
+		$username = $body['username'] ?? null;
+		$password = $body['password'] ?? null;
+		if (!is_string($username) || !is_string($password) || strlen($username) > 255 || strlen($password) > 4096) {
+			return null;
+		}
+
+		return $this->users->authenticate($username, $password);
+	}
+
+	/** @param array<string, string> $parameters */
+	private function approve(
+		ServerRequestInterface $request,
+		ResponseInterface $response,
+		array $parameters,
+		AppAdmin|null $user,
+		LoginChallenge|null $challenge,
+		#[SensitiveParameter] string $code,
+	): ResponseInterface
+	{
+		try {
+			$result = $user === null ? false : $this->tokens->transaction(
+				function () use ($request, $parameters, $user, $response, $challenge, $code): ResponseInterface|LoginChallenge|false {
+					$this->tokens->lockClient($parameters['client_id']);
+					$verified = $this->users->verifyForApproval(
+						$user,
+						$parameters['code_challenge'],
+						$challenge,
+						$code,
+					);
+					if ($verified !== true) {
+						return $verified;
+					}
+
+					$approved = $this->validate($request->withQueryParams($parameters));
+					$approved->setUser(new UserEntity($user->getId()->toString()));
+					$approved->setAuthorizationApproved(true);
+					$server = $this->servers->createAuthorizationServer();
+					return $server->completeAuthorizationRequest($approved, $response)->withStatus(303);
+				},
+			);
+		} catch (TwoFactorAttemptsExceeded) {
+			return $this->render(
+				$request,
+				$response->withStatus(429),
+				$parameters,
+				'Příliš mnoho pokusů. Zkuste to za několik minut.',
+			);
+		} catch (TotpKeyException) {
+			return $this->render(
+				$request,
+				$response->withStatus(503),
+				$parameters,
+				'Kód z aplikace nelze ověřit. Použijte záložní kód nebo kontaktujte správce.',
+				$challenge,
+			);
+		}
+
+		if ($result === false) {
+			return $this->render(
+				$request,
+				$response->withStatus(401),
+				$parameters,
+				'Přihlášení se nezdařilo. Zkontrolujte údaje a případnou povinnou změnu hesla dokončete ve webové aplikaci.',
+			);
+		}
+
+		if ($result instanceof LoginChallenge) {
+			return $this->render(
+				$request,
+				$challenge === null ? $response : $response->withStatus(401),
+				$parameters,
+				$challenge === null ? null : 'Kód není platný nebo už byl použit. Zadejte nový kód.',
+				$result,
+			);
+		}
+
+		return $this->secure($result);
 	}
 
 	/** @return array<string, string> */
@@ -149,18 +222,26 @@ class AuthorizationController
 		ResponseInterface $response,
 		array $parameters,
 		string|null $error = null,
+		LoginChallenge|null $challenge = null,
 	): ResponseInterface
 	{
 		$auth = $this->validate($request->withQueryParams($parameters));
 		$csrf = bin2hex(random_bytes(32));
-		$transaction = $this->authorizations->create($parameters, $csrf);
+		$transaction = $this->authorizations->create($parameters, $csrf, $challenge);
 		$labels = [];
 		foreach ($auth->getScopes() as $scope) {
 			$labels[] = OAuthScope::from($scope->getIdentifier())->getLabel();
 		}
 
 		$path = $request->getUri()->getPath();
-		$page = new AuthorizationPage($auth->getClient()->getName(), $labels, $transaction, $path, $error);
+		$page = new AuthorizationPage(
+			$auth->getClient()->getName(),
+			$labels,
+			$transaction,
+			$path,
+			$error,
+			$challenge !== null,
+		);
 		$response->getBody()->write($this->latteFactory->create()->renderToString(__DIR__ . '/authorize.latte', $page));
 		$cookie = 'oauth_authorization=' . $csrf . '; Path=' . $path . '; Max-Age=600; HttpOnly; SameSite=Strict';
 		if ($request->getUri()->getScheme() === 'https') {

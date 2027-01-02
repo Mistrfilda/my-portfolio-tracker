@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace App\Security\TwoFactor;
 
 use App\Admin\AppAdmin;
+use App\Admin\AppAdminIdentity;
 use App\Admin\AppAdminRepository;
 use App\Doctrine\NoEntityFoundException;
 use Doctrine\DBAL\LockMode;
@@ -12,7 +13,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Nette\Http\Session;
 use Nette\Security\AuthenticationException;
-use Nette\Security\SimpleIdentity;
 use Ramsey\Uuid\Uuid;
 use SensitiveParameter;
 
@@ -64,7 +64,7 @@ final readonly class TwoFactorLogin
 
 		$this->session->regenerateId();
 		$minutes = $this->config->challengeExpirationMinutes;
-		$challenge = new LoginChallenge(
+		$challenge = LoginChallenge::create(
 			$account,
 			$authentication,
 			$this->session->getId(),
@@ -85,7 +85,7 @@ final readonly class TwoFactorLogin
 		$this->session->getSection(self::class)->remove();
 	}
 
-	public function confirm(#[SensitiveParameter] string $code, bool $remember): SimpleIdentity|null
+	public function confirm(#[SensitiveParameter] string $code, bool $remember): AppAdminIdentity|null
 	{
 		$challenge = $this->pending();
 		if ($challenge === null) {
@@ -134,7 +134,7 @@ final readonly class TwoFactorLogin
 		}
 
 		$this->cancel();
-		return new SimpleIdentity($account->getIdToString());
+		return new AppAdminIdentity($account);
 	}
 
 	private function pending(): LoginChallenge|null

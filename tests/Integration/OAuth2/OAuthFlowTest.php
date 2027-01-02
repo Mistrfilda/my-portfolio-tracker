@@ -6,15 +6,24 @@ namespace App\Test\Integration\OAuth2;
 
 use App\Admin\AppAdmin;
 use App\Admin\CurrentAppAdminGetter;
+use App\OAuth2\Authorization\OAuthUserAuthenticator;
 use App\OAuth2\Client\OAuthClientCredentials;
 use App\OAuth2\Client\OAuthClientFacade;
 use App\OAuth2\Token\OAuthTokenStore;
+use App\Security\TwoFactor\TotpClock;
+use App\Security\TwoFactor\TotpSecretEncryptor;
+use App\Security\TwoFactor\TwoFactorAuthentication;
+use App\Security\TwoFactor\TwoFactorConfig;
+use App\Security\TwoFactor\TwoFactorVerification;
 use App\Test\Integration\Api\ApiTestCase;
 use App\UI\Extension\Vite\ViteAssetsFactory;
 use App\Utils\TypeValidator;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Nette\Bootstrap\Configurator;
+use Nette\Security\Passwords;
 use Nette\Utils\Json;
+use OTPHP\TOTP;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -33,16 +42,37 @@ class OAuthFlowTest extends ApiTestCase
 
 	private string $baseUrl = 'https://localhost';
 
+	private string $twoFactorKey;
+
+	protected function configureContainer(Configurator $configurator): void
+	{
+		parent::configureContainer($configurator);
+		$this->twoFactorKey = __DIR__ . '/../../../temp/oauth-tests-' . getmypid() . '/totp-test.key';
+		$configurator->addConfig(['parameters' => ['twoFactorAuthentication' => [
+			'enabled' => true,
+			'encryptionKeyFile' => $this->twoFactorKey,
+		]]]);
+	}
+
 	protected function setUp(): void
 	{
 		parent::setUp();
 		$this->remoteAddress = bin2hex(random_bytes(12));
-		$assets = $this->createStub(ViteAssetsFactory::class);
+		$assets = self::createStub(ViteAssetsFactory::class);
 		$assets->method('getCssAssets')->willReturn('<link rel="stylesheet" href="/build/admin/test.css">');
 		foreach ($this->container->findByType(ViteAssetsFactory::class) as $name) {
 			$this->container->removeService($name);
 			$this->container->addService($name, $assets);
 		}
+	}
+
+	protected function tearDown(): void
+	{
+		if (is_file($this->twoFactorKey)) {
+			unlink($this->twoFactorKey);
+		}
+
+		parent::tearDown();
 	}
 
 	public function testClientCredentialsAndScopeEnforcement(): void
@@ -483,6 +513,150 @@ class OAuthFlowTest extends ApiTestCase
 		self::assertSame(400, $this->app->handle($request)->getStatusCode());
 	}
 
+	public function testTwoFactorConsentRequiresFreshCodeAndKeepsTheOriginalAccountAndPkce(): void
+	{
+		[$user, $totp] = $this->pairedUser();
+		$other = $this->user();
+		$client = $this->client(false);
+		$verifier = bin2hex(random_bytes(32));
+		$form = $this->challenge($user, $client, $verifier);
+		$html = (string) $form->getBody();
+		self::assertTrue(str_contains($html, 'autocomplete="one-time-code"'));
+		self::assertTrue(str_contains(html_entity_decode($html), 'pattern="[0-9]{6}"'));
+		self::assertTrue(str_contains($html, 'Použít záložní kód'));
+		self::assertFalse(str_contains($html, 'name="password"') || str_contains($html, 'name="username"'));
+		self::assertFalse(str_contains($html, self::PASSWORD) || str_contains($html, $totp->getSecret()));
+		self::assertSame('no-store', $form->getHeaderLine('Cache-Control'));
+		self::assertSame('same-origin', $form->getHeaderLine('Referrer-Policy'));
+		self::assertCount(1, $form->getHeader('Set-Cookie'));
+		self::assertFalse($form->hasHeader('Location'));
+		self::assertFalse($this->getService(CurrentAppAdminGetter::class)->isLoggedIn());
+
+		$wrong = $this->approvalRequest($form, ['code' => 'invalid']);
+		self::assertSame(403, $this->app->handle($wrong->withCookieParams([]))->getStatusCode());
+		$retry = $this->app->handle($wrong);
+		self::assertSame(401, $retry->getStatusCode());
+		self::assertFalse($retry->hasHeader('Location'));
+		self::assertSame(400, $this->app->handle($wrong)->getStatusCode());
+		$code = $totp->now();
+		$approve = $this->approvalRequest($retry, [
+			'code' => $code, 'username' => $other->getUsername(), 'password' => self::PASSWORD,
+			'redirect_uri' => 'https://example.invalid/', 'state' => 'changed',
+		]);
+		self::assertSame(
+			403,
+			$this->app->handle($approve->withCookieParams($wrong->getCookieParams()))->getStatusCode(),
+		);
+		$granted = $this->app->handle($approve);
+		self::assertSame(303, $granted->getStatusCode());
+		self::assertTrue(str_starts_with($granted->getHeaderLine('Location'), self::REDIRECT . '?'));
+		parse_str(TypeValidator::validateString(parse_url($granted->getHeaderLine('Location'), PHP_URL_QUERY)), $query);
+		self::assertSame('expected-state', $query['state']);
+		$exchange = $this->exchange($client, TypeValidator::validateString($query['code']), $verifier);
+		self::assertSame(200, $exchange->getStatusCode());
+		$tokens = $this->data($exchange);
+		$me = $this->api('/me', TypeValidator::validateString($tokens['access_token']));
+		self::assertSame($user->getIdToString(), $this->data($me)['id']);
+		self::assertSame(
+			200,
+			$this->refresh($client, TypeValidator::validateString($tokens['refresh_token']))->getStatusCode(),
+		);
+		self::assertFalse($this->getService(CurrentAppAdminGetter::class)->isLoggedIn());
+
+		$this->getService(EntityManagerInterface::class)->clear();
+		$next = $this->challenge($user, $client, $verifier);
+		self::assertSame(401, $this->app->handle($this->approvalRequest($next, ['code' => $code]))->getStatusCode());
+	}
+
+	public function testOAuthRecoveryCodeIsSingleUseEvenWhenTheEncryptionKeyIsUnavailable(): void
+	{
+		$this->baseUrl = 'http://localhost';
+		[$user, $totp, $recovery] = $this->pairedUser();
+		$client = $this->client(false);
+		$verifier = bin2hex(random_bytes(32));
+		$form = $this->challenge($user, $client, $verifier);
+		self::assertStringNotContainsString('Secure', $form->getHeaderLine('Set-Cookie'));
+		file_put_contents($this->twoFactorKey, '');
+		$error = $this->app->handle($this->approvalRequest($form, ['code' => $totp->now()]));
+		self::assertSame(503, $error->getStatusCode());
+		self::assertFalse($error->hasHeader('Location'));
+		$granted = $this->app->handle($this->approvalRequest($error, ['code' => $recovery]));
+		self::assertSame(303, $granted->getStatusCode());
+		$this->getService(EntityManagerInterface::class)->clear();
+		$next = $this->challenge($user, $client, $verifier);
+		$replay = $this->app->handle($this->approvalRequest($next, ['code' => $recovery]));
+		self::assertSame(401, $replay->getStatusCode());
+		self::assertFalse(str_contains((string) $replay->getBody(), $recovery));
+		$denied = $this->app->handle($this->approvalRequest($replay, ['decision' => 'deny']));
+		self::assertSame(303, $denied->getStatusCode());
+		self::assertStringContainsString('error=access_denied', $denied->getHeaderLine('Location'));
+	}
+
+	public function testOAuthChallengeIsInvalidatedByPasswordChangeAndSharesWebLoginLimits(): void
+	{
+		[$user, $totp] = $this->pairedUser();
+		$client = $this->client(false);
+		$verifier = bin2hex(random_bytes(32));
+		$form = $this->challenge($user, $client, $verifier);
+		$user->changePassword(password_hash(self::PASSWORD, PASSWORD_DEFAULT), $this->createDatetime());
+		$this->getService(EntityManagerInterface::class)->flush();
+		$rejected = $this->app->handle($this->approvalRequest($form, ['code' => $totp->now()]));
+		self::assertSame(401, $rejected->getStatusCode());
+		self::assertTrue(str_contains((string) $rejected->getBody(), 'name="password"'));
+
+		$form = $this->challenge($user, $client, $verifier);
+		$verification = $this->getService(TwoFactorVerification::class);
+		for ($i = 0; $i < 4; $i++) {
+			$verification->checkAttempts($user, 'login');
+		}
+
+		$retry = $this->app->handle($this->approvalRequest($form, ['code' => 'bad']));
+		self::assertSame(401, $retry->getStatusCode());
+		$blocked = $this->app->handle($this->approvalRequest($retry, ['code' => $totp->now()]));
+		self::assertSame(429, $blocked->getStatusCode());
+		self::assertFalse($blocked->hasHeader('Location'));
+	}
+
+	public function testOAuthChallengeDeadlineIsNotExtendedOnRetry(): void
+	{
+		[$user, $totp] = $this->pairedUser();
+		$form = $this->challenge($user, $this->client(false), bin2hex(random_bytes(32)));
+		[$id] = $this->formValues($form);
+		$db = $this->getService(Connection::class);
+		$query = 'SELECT expires_at FROM oauth_authorization_request WHERE id = ?';
+		$expiresAt = TypeValidator::validateString($db->fetchOne($query, [$id]));
+		self::assertLessThanOrEqual($this->createDatetime('+5 minutes'), $this->createDatetime($expiresAt));
+		$retry = $this->app->handle($this->approvalRequest($form, ['code' => 'bad']));
+		[$retryId] = $this->formValues($retry);
+		self::assertNotSame($id, $retryId);
+		self::assertSame($expiresAt, $db->fetchOne($query, [$retryId]));
+		$db->update('oauth_authorization_request', ['expires_at' => '2000-01-01 00:00:00'], ['id' => $retryId]);
+		$expired = $this->app->handle($this->approvalRequest($retry, ['code' => $totp->now()]));
+		self::assertSame(400, $expired->getStatusCode());
+		self::assertFalse($expired->hasHeader('Location'));
+	}
+
+	public function testGloballyDisabledTwoFactorAllowsOAuthWithoutAnEncryptionKey(): void
+	{
+		[$user] = $this->pairedUser();
+		unlink($this->twoFactorKey);
+		foreach ($this->container->findByType(TwoFactorConfig::class) as $name) {
+			$this->container->removeService($name);
+			$this->container->addService($name, new TwoFactorConfig(false, 5, 5, 5, 10, 7));
+		}
+
+		foreach ($this->container->findByType(OAuthUserAuthenticator::class) as $name) {
+			$this->container->removeService($name);
+		}
+
+		[, , $form] = $this->authorizationForm($this->client(false), bin2hex(random_bytes(32)));
+		$result = $this->app->handle($this->approvalRequest($form, [
+			'username' => $user->getUsername(), 'password' => self::PASSWORD,
+		]));
+		self::assertSame(303, $result->getStatusCode());
+		self::assertTrue(str_contains($result->getHeaderLine('Location'), 'code='));
+	}
+
 	public function testInvalidPasswordAndForcedPasswordChangeCannotIssueCode(): void
 	{
 		$client = $this->client(false);
@@ -683,6 +857,44 @@ class OAuthFlowTest extends ApiTestCase
 		self::assertSame(401, $this->api('/me', $access)->getStatusCode());
 	}
 
+	/** @return array{AppAdmin, TOTP, string} */
+	private function pairedUser(): array
+	{
+		file_put_contents($this->twoFactorKey, random_bytes(32));
+		$user = $this->user();
+		$totp = TOTP::generate(new TotpClock($this->getDatetimeFactory()), 20);
+		$encrypted = $this->getService(TotpSecretEncryptor::class)->encrypt($totp->getSecret(), $user->getIdToString());
+		$pairing = new TwoFactorAuthentication($user, $encrypted, $this->createDatetime(), 0);
+		$codes = $pairing->replaceRecoveryCodes(1, Passwords::bcrypt(4), $this->createDatetime());
+		$em = $this->getService(EntityManagerInterface::class);
+		$em->persist($pairing);
+		$em->flush();
+		return [$user, $totp, $codes[0]];
+	}
+
+	private function challenge(AppAdmin $user, OAuthClientCredentials $client, string $verifier): ResponseInterface
+	{
+		[, , $form] = $this->authorizationForm($client, $verifier);
+		$response = $this->app->handle($this->approvalRequest($form, [
+			'username' => $user->getUsername(), 'password' => self::PASSWORD,
+		]));
+		self::assertSame(200, $response->getStatusCode());
+		return $response;
+	}
+
+	/** @param array<string, string> $fields */
+	private function approvalRequest(ResponseInterface $form, array $fields): ServerRequestInterface
+	{
+		[$transaction, $cookie] = $this->formValues($form);
+		return $this->request(
+			'POST',
+			'/api/oauth/authorize',
+			$fields + ['transaction' => $transaction, 'decision' => 'approve'],
+		)
+			->withCookieParams(['oauth_authorization' => $cookie])
+			->withHeader('Origin', $this->baseUrl);
+	}
+
 	/** @param list<string> $scopes */
 	private function client(bool $confidential, array $scopes = ['api:read']): OAuthClientCredentials
 	{
@@ -769,12 +981,19 @@ class OAuthFlowTest extends ApiTestCase
 			),
 		);
 		self::assertSame(200, $response->getStatusCode());
+		[$transaction, $cookie] = $this->formValues($response);
+		return [$transaction, $cookie, $response];
+	}
+
+	/** @return array{string, string} */
+	private function formValues(ResponseInterface $response): array
+	{
 		self::assertSame(1, preg_match('/name="transaction" value="([^"]+)"/', (string) $response->getBody(), $match));
 		self::assertSame(
 			1,
 			preg_match('/^oauth_authorization=([^;]+)/', $response->getHeaderLine('Set-Cookie'), $cookie),
 		);
-		return [$match[1], $cookie[1], $response];
+		return [$match[1], $cookie[1]];
 	}
 
 	/** @return array<string, string> */
