@@ -1,0 +1,64 @@
+.one-time-code {
+	position: relative;
+	container-type: inline-size;
+	width: 100%;
+	max-width: 23rem;
+}
+
+.one-time-code input {
+	width: 100%;
+	min-width: 0;
+	height: 3rem;
+	border-radius: .5rem;
+	border-color: var(--color-gray-300);
+	color: var(--color-gray-900);
+	font: 1rem var(--font-mono);
+}
+
+.one-time-code:not(.one-time-code--digits) input:focus {
+	border-color: var(--color-blue-600);
+	box-shadow: 0 0 0 1px var(--color-blue-600);
+}
+
+.one-time-code__slots {
+	display: none;
+}
+
+/* The input paints the digits. Reserve space at the end for the password manager. */
+@supports (width: 1cqi) {
+	.one-time-code--digits input {
+		--step: calc((100cqi - 1.5rem) / 6);
+		padding: 0 0 0 calc((var(--step) - 1ch) / 2);
+		height: clamp(2.875rem, 16cqi, 3.5rem);
+		border: 0;
+		box-shadow: none;
+		font-size: 1.5rem;
+		font-weight: 600;
+		letter-spacing: calc(var(--step) - 1ch);
+		caret-color: transparent;
+	}
+
+	.one-time-code--digits .one-time-code__slots {
+		position: absolute;
+		inset: 0 1.5rem 0 0;
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		pointer-events: none;
+	}
+
+	.one-time-code__slots span {
+		margin-inline: min(1.1cqi, .25rem);
+		border: 1px solid var(--color-gray-300);
+		border-radius: .5rem;
+		box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+	}
+
+	.one-time-code input:focus + .one-time-code__slots .is-current {
+		border-color: var(--color-blue-600);
+		box-shadow: 0 0 0 1px var(--color-blue-600), 0 0 0 4px var(--color-blue-50);
+	}
+
+	.one-time-code input.form-input-error + .one-time-code__slots span {
+		border-color: var(--color-red-400);
+	}
+}

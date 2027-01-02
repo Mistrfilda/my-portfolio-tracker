@@ -3,6 +3,7 @@ declare global {
         frontMenu: unknown;
         dropdown: unknown;
         Alpine: unknown;
+        LiveForm: { removeError(input: HTMLInputElement): void };
         flashMessage: unknown;
         datagridFilter: unknown;
         photosModal: unknown;

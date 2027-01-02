@@ -24,4 +24,8 @@
             <directory suffix=".php">src</directory>
         </include>
     </source>
+    <php>
+        <!-- Match Nette's 14-day session lifetime when using a simulated HTTP session. -->
+        <ini name="session.gc_maxlifetime" value="1209600"/>
+    </php>
 </phpunit>

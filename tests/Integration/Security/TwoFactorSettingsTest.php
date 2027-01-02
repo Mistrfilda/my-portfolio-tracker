@@ -4,94 +4,58 @@ declare(strict_types = 1);
 
 namespace App\Test\Integration\Security;
 
-use App\Admin\AppAdmin;
 use App\Admin\AppAdminRepository;
 use App\Admin\CurrentAppAdminGetter;
 use App\Security\TwoFactor\TotpClock;
-use App\Security\TwoFactor\TotpSecretEncryptor;
-use App\Security\TwoFactor\TotpService;
+use App\Security\TwoFactor\TwoFactorAuthentication;
 use App\Security\TwoFactor\TwoFactorAuthenticationFacade;
 use App\Security\TwoFactor\TwoFactorAuthenticationRepository;
 use App\Security\TwoFactor\TwoFactorConfig;
 use App\Security\TwoFactor\TwoFactorSetupSession;
 use App\Security\TwoFactor\UI\TwoFactorSettingsPresenter;
 use App\Security\TwoFactor\UI\TwoFactorSettingsTemplate;
-use App\Test\Integration\IntegrationTestCase;
-use App\UI\Extension\Vite\ViteAssetsFactory;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
-use Mistrfilda\Datetime\DatetimeFactory;
-use Mistrfilda\Datetime\Types\ImmutableDateTime;
 use Nette\Application\BadRequestException;
 use Nette\Application\IPresenterFactory;
 use Nette\Application\Request;
 use Nette\Application\Response;
 use Nette\Application\Responses\RedirectResponse;
 use Nette\Application\Responses\TextResponse;
-use Nette\Bootstrap\Configurator;
-use Nette\Http\IRequest;
-use Nette\Http\Request as HttpRequest;
-use Nette\Http\Session;
-use Nette\Http\SessionSection;
-use Nette\Http\UrlScript;
-use Nette\Security\Passwords;
 use OTPHP\TOTP;
-use Ramsey\Uuid\Uuid;
 
-class TwoFactorSettingsTest extends IntegrationTestCase
+class TwoFactorSettingsTest extends TwoFactorTestCase
 {
-
-	private AppAdmin $account;
-
-	private string $file;
-
-	private ImmutableDateTime $now;
-
-	private string $sessionId = 'initial';
-
-	protected function configureContainer(Configurator $configurator): void
-	{
-		$configurator->addConfig([
-			'session' => ['autoStart' => 'never'],
-			'parameters' => ['twoFactorAuthentication' => ['enabled' => true]],
-		]);
-	}
 
 	protected function setUp(): void
 	{
 		parent::setUp();
-		$file = tempnam(sys_get_temp_dir(), 'totp-test-');
-		self::assertIsString($file);
-		$this->file = $file;
-		file_put_contents($file, random_bytes(32));
-		$this->replaceService(TotpSecretEncryptor::class, new TotpSecretEncryptor($file));
-		$this->replaceService(Passwords::class, Passwords::bcrypt(4));
-		$this->replaceService(ViteAssetsFactory::class, self::createStub(ViteAssetsFactory::class));
-		$this->replaceService(
-			IRequest::class,
-			new HttpRequest(new UrlScript('https://localhost/'), headers: ['Sec-Fetch-Site' => 'same-origin']),
-		);
-
-		$this->now = new ImmutableDateTime('2027-01-02 12:00:00');
-		$clock = self::createStub(DatetimeFactory::class);
-		$clock->method('createNow')->willReturnCallback(fn (): ImmutableDateTime => $this->now);
-		$this->replaceService(DatetimeFactory::class, $clock);
-		$session = self::createStub(Session::class);
-		$session->method('getId')->willReturnCallback(fn (): string => $this->sessionId);
-		$session->method('getSection')->willReturnCallback(
-			static fn (string $name): SessionSection => new SessionSection($session, 'test.' . $name),
-		);
-		$this->replaceService(Session::class, $session);
-
-		$this->account = $this->createAccount();
 		$this->getService(CurrentAppAdminGetter::class)->setApiAppAdmin($this->account);
 	}
 
-	protected function tearDown(): void
+	public function testDevicesAreScopedToTheSignedInAccount(): void
 	{
-		$this->getService(TwoFactorSetupSession::class)->clear();
-		unlink($this->file);
-		parent::tearDown();
+		$other = new TwoFactorAuthentication($this->createAccount(), 'encrypted', $this->now, 0);
+		$other->rememberDevice(bin2hex(random_bytes(32)), $this->now, $this->now->modify('+1 day'), 'Firefox');
+		$mine = new TwoFactorAuthentication($this->account, 'encrypted', $this->now, 0);
+		$mine->rememberDevice(bin2hex(random_bytes(32)), $this->now, $this->now->modify('+1 day'), 'Safari');
+		$em = $this->getService(EntityManagerInterface::class);
+		$em->persist($mine);
+		$em->persist($other);
+		$em->flush();
+		$otherId = $other->activeDevices($this->now)[0]->getIdToString();
+		$page = $this->page();
+		self::assertCount(1, $page->trustedDevices);
+		self::assertSame('Safari', $page->trustedDevices[0]->name);
+		self::assertFalse(str_contains($page->renderToString(), $otherId));
+		$this->submitAndRedirect('forgetDeviceForm', ['deviceId' => $otherId]);
+		$this->reloadAccount();
+		self::assertCount(1, $this->page()->trustedDevices);
+		$other = $em->find(TwoFactorAuthentication::class, $other->getId());
+		self::assertNotNull($other);
+		self::assertCount(1, $other->activeDevices($this->now));
+		$this->now = $this->now->modify('+1 day');
+		self::assertSame([], $this->page()->trustedDevices);
 	}
 
 	public function testPairAndManageThroughTheAuthenticatedForms(): void
@@ -109,6 +73,11 @@ class TwoFactorSettingsTest extends IntegrationTestCase
 		$html = $pending->renderToString();
 		self::assertTrue(str_contains($html, 'data:image/svg+xml;base64,' . $pending->qrCode));
 		self::assertTrue(str_contains($html, 'autocomplete="one-time-code"'));
+		self::assertTrue(str_contains($html, 'inputmode="numeric"'));
+		self::assertTrue(str_contains($html, 'maxlength="6"'));
+		self::assertSame(1, substr_count($html, 'name="code"'));
+		self::assertSame(6, substr_count($html, 'slot === '));
+		self::assertFalse(str_contains($html, 'Použít záložní kód'));
 		self::assertNotSame($secret, $this->getService(TwoFactorSetupSession::class)->find($this->account));
 
 		$totp = TOTP::createFromSecret($secret, new TotpClock($this->getDatetimeFactory()));
@@ -130,6 +99,9 @@ class TwoFactorSettingsTest extends IntegrationTestCase
 		$html = $status->renderToString();
 		self::assertFalse(str_contains($html, $backup) || str_contains($html, $secret));
 		self::assertTrue(str_contains($html, 'Vypnout TOTP'));
+		self::assertSame(2, substr_count($html, 'autocomplete="one-time-code"'));
+		self::assertSame(2, substr_count($html, 'data-otp="totp"'));
+		self::assertSame(1, substr_count($html, 'Použít kód z aplikace'));
 
 		$password = ['password' => 'test-password'];
 		self::assertNotNull($this->page('disableForm', $password + ['code' => $code])->enabledAt);
@@ -141,7 +113,9 @@ class TwoFactorSettingsTest extends IntegrationTestCase
 		$this->assertStoredSecurely($secret, $newCodes[0]);
 		self::assertNotNull($this->page('disableForm', $password + ['code' => $backup])->enabledAt);
 		$failed = $this->page('disableForm', ['password' => 'incorrect', 'code' => $newCodes[0]]);
-		self::assertFalse(str_contains($failed->renderToString(), $newCodes[0]));
+		$html = $failed->renderToString();
+		self::assertFalse(str_contains($html, $newCodes[0]));
+		self::assertSame(1, substr_count($html, 'data-otp="recovery"'));
 		$this->submitAndRedirect('disableForm', $password + ['code' => $newCodes[0]]);
 		self::assertNull($this->page()->enabledAt);
 	}
@@ -204,23 +178,11 @@ class TwoFactorSettingsTest extends IntegrationTestCase
 
 	public function testFeatureCanBeDisabledWithoutKey(): void
 	{
-		$this->replaceService(TwoFactorConfig::class, new TwoFactorConfig(false, 5, 5, 5, 10));
+		$this->replaceService(TwoFactorConfig::class, new TwoFactorConfig(false, 5, 5, 5, 10, 7));
 		file_put_contents($this->file, '');
 		$this->expectException(BadRequestException::class);
 		$this->expectExceptionCode(404);
 		$this->page();
-	}
-
-	private function incorrectCode(string $secret): string
-	{
-		// At most two different codes can match the current and previous periods.
-		foreach (['000000', '111111', '222222'] as $candidate) {
-			if ($this->getService(TotpService::class)->verify($secret, $candidate) === null) {
-				return $candidate;
-			}
-		}
-
-		self::fail('Too many valid TOTP codes.');
 	}
 
 	private function assertStoredSecurely(string $secret, string $recoveryCode): void
@@ -237,24 +199,6 @@ class TwoFactorSettingsTest extends IntegrationTestCase
 		foreach ($hashes as $hash) {
 			self::assertNotSame($recoveryCode, $hash);
 		}
-	}
-
-	private function createAccount(): AppAdmin
-	{
-		$name = 'totp-' . Uuid::uuid4()->toString();
-		$user = new AppAdmin(
-			$name,
-			$name,
-			$name . '@example.org',
-			$this->getService(Passwords::class)->hash('test-password'),
-			$this->now,
-			false,
-			false,
-		);
-		$em = $this->getService(EntityManagerInterface::class);
-		$em->persist($user);
-		$em->flush();
-		return $user;
 	}
 
 	private function reloadAccount(): void
@@ -297,15 +241,6 @@ class TwoFactorSettingsTest extends IntegrationTestCase
 			['action' => 'default'],
 			$data,
 		));
-	}
-
-	/** @param class-string $type */
-	private function replaceService(string $type, object $service): void
-	{
-		foreach ($this->container->findByType($type) as $name) {
-			$this->container->removeService($name);
-			$this->container->addService($name, $service);
-		}
 	}
 
 }

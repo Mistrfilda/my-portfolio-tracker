@@ -1,0 +1,12 @@
+<?php
+
+declare(strict_types = 1);
+
+namespace App\Security\TwoFactor;
+
+use Nette\Security\AuthenticationException;
+
+final class TwoFactorRequired extends AuthenticationException
+{
+
+}

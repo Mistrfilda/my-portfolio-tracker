@@ -4,8 +4,10 @@ declare(strict_types = 1);
 
 namespace App\Admin;
 
+use Nette\Security\IIdentity;
 use Nette\Security\User;
 use Ramsey\Uuid\Uuid;
+use SensitiveParameter;
 
 class CurrentAppAdminGetter
 {
@@ -80,7 +82,7 @@ class CurrentAppAdminGetter
 		);
 	}
 
-	public function login(string $username, string $password): void
+	public function login(string|IIdentity $username, #[SensitiveParameter] string|null $password = null): void
 	{
 		$this->user->login($username, $password);
 		$this->user->setExpiration('12 hours');

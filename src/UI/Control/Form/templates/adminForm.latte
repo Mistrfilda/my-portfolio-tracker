@@ -65,6 +65,10 @@
                     {/if}
                 </div>
             </div>
+        {elseif $component instanceof App\UI\Control\Form\Input\OneTimeCodeInput}
+			<div x-data="oneTimeCode($el)" class="sm:border-t sm:border-gray-200 sm:pt-5">
+				{include './oneTimeCode.latte', component: $component, horizontal: true}
+			</div>
         {elseif $component instanceof Nette\Forms\Controls\TextInput}
             <div class="sm:grid sm:grid-cols-3 sm:gap-4 sm:items-start border-none sm:border-solid sm:border-t sm:border-gray-200 sm:pt-5">
                 <label for="{$component->getName()}" class="block text-base font-medium text-gray-700 sm:mt-px sm:pt-2">

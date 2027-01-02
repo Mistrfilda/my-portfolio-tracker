@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace App\Admin;
 
+use App\Security\TwoFactor\TwoFactorAuthenticationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Nette\Security\Passwords;
@@ -29,6 +30,7 @@ class AppAdminFacade
 		Passwords $passwords,
 		LoggerInterface $logger,
 		DatetimeFactory $datetimeFactory,
+		private TwoFactorAuthenticationRepository $twoFactorAuthentication,
 	)
 	{
 		$this->entityManager = $entityManager;
@@ -100,6 +102,10 @@ class AppAdminFacade
 			$sysAdmin,
 		);
 
+		if ($password !== null) {
+			$this->twoFactorAuthentication->findForAccount($appAdmin)?->forgetAllDevices();
+		}
+
 		$this->entityManager->flush();
 		$this->entityManager->refresh($appAdmin);
 
@@ -116,6 +122,7 @@ class AppAdminFacade
 			$this->passwords->hash($newPassword),
 			$this->datetimeFactory->createNow(),
 		);
+		$this->twoFactorAuthentication->findForAccount($appAdmin)?->forgetAllDevices();
 		$this->entityManager->flush();
 		$this->entityManager->refresh($appAdmin);
 	}

@@ -50,11 +50,11 @@ Sign in at [http://127.0.0.1:8080](http://127.0.0.1:8080). MariaDB listens on `1
 - **Background jobs** — Declare queues with `docker compose -f compose.dev.yaml exec php composer declare-queues`.
 - **Harvest** — Set `parameters.workMonthlyIncome.ownerUsername` to the account that should receive imports. The username must exist and defaults to `filip`.
 
-### Optional TOTP pairing
+### Optional TOTP for web sign-in
 
-**Pairing does not yet protect sign-in.** Users can register an authenticator and manage recovery codes. Web and OAuth sign-in, existing sessions and issued tokens are unchanged.
+After pairing, the web app requires a password and a fresh authenticator or recovery code. Other accounts continue to sign in with a password alone. OAuth sign-in, existing sessions and issued OAuth tokens are unchanged.
 
-`parameters.twoFactorAuthentication.enabled` in [config/config.neon](config/config.neon) controls the settings page. [config/config.dev.neon](config/config.dev.neon) disables it for local Docker development, where no key is required. To try it locally, temporarily enable it in the development config and use an isolated test account and a separate test key.
+`parameters.twoFactorAuthentication.enabled` in [config/config.neon](config/config.neon) controls both the settings page and web sign-in checks. Turning it off bypasses verification for all accounts and keeps existing pairings. [config/config.dev.neon](config/config.dev.neon) disables it for local Docker development, where no key is required. To try it locally, temporarily enable it in the development config and use an isolated test account and a separate test key.
 
 Install the Composer dependencies and run the database migrations as usual (`composer migm`). Before pairing the first account, provide a dedicated key file at `twoFactorAuthentication.encryptionKeyFile`. To create the default file **once** on persistent storage, run this from the application root as the PHP worker user.
 
@@ -68,7 +68,13 @@ Install the Composer dependencies and run the database migrations as usual (`com
 
 The file contains exactly 32 random bytes in binary form. Mount the same file read-only for every instance and back it up separately from the database. Keep it across deployments. Replacing it makes existing TOTP secrets unreadable.
 
-Use HTTPS outside localhost. Open **Zabezpečení** in the account menu and confirm your password. Use a TOTP app such as Bitwarden Authenticator, 1Password or LastPass Authenticator. Scan the QR code or enter the setup key manually, then enter the six-digit code within five minutes. Save the ten recovery codes when they appear. You can replace them with a password and a fresh authenticator code. If you lose your authenticator, use your password and one recovery code to disable pairing.
+Open **Zabezpečení** in the account menu and confirm your password. Use a TOTP app such as Bitwarden Authenticator, 1Password or LastPass Authenticator. Scan the QR code or enter the setup key manually, then enter the six-digit code within five minutes. Save the ten recovery codes when they appear. Each code works once. If you lose your authenticator, use one recovery code to sign in and a different one with your password to disable pairing.
+
+After password verification you have five minutes to complete sign-in. The default limit is five code attempts per account in five minutes, even if you start over. A code used for pairing or a previous sign-in cannot be reused.
+
+* **Remember this browser** is optional with an authenticator code. Set `parameters.twoFactorAuthentication.trustedDeviceDays` to change the default seven days or to `0` to disable it. You still need your password. Each successful remembered sign-in rotates the token and keeps the original expiration. Changing your password, using or replacing recovery codes, or disabling pairing invalidates remembered devices.
+* **Zabezpečení → Zapamatovaná zařízení** lists unexpired browser tokens for your account. The browser and system names are approximate. The app stores the label and last sign-in time without keeping the full User-Agent header or IP address. Select **Odebrat** to require a code at the next sign-in on that browser. Existing sessions stay signed in.
+* **HTTP and HTTPS** both support pairing, sign-in and remembered browsers. They use separate HttpOnly cookies for remembered devices. The HTTPS cookie also has the Secure flag. Use HTTPS for real accounts. Anyone who can observe the HTTP traffic can read the pairing secret, password, codes and cookies, even on a local network.
 
 ## macOS app
 

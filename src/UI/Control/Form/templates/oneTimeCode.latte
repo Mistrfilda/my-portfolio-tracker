@@ -1,0 +1,31 @@
+{parameters App\UI\Control\Form\Input\OneTimeCodeInput $component, bool $horizontal = false}
+{var $id = $component->getHtmlId()}
+
+<div n:class="$horizontal ? 'sm:grid sm:grid-cols-3 sm:items-start sm:gap-4'">
+	<label for="{$id}" n:class="'block font-medium text-gray-800', $horizontal ? 'text-base sm:pt-2' : 'text-sm'">
+		<span x-text="recovery ? 'Záložní kód' : 'Šestimístný kód z aplikace'">{$component->allowRecovery ? 'Ověřovací nebo záložní kód' : 'Šestimístný kód z aplikace'}</span>
+	</label>
+	<div n:class="'min-w-0 mt-2', $horizontal ? 'sm:col-span-2 sm:mt-0'">
+		<div class="one-time-code" x-bind:class="recovery ? '' : 'one-time-code--digits'">
+			<input n:name="$component" data-otp="{$component->isRecoveryAttempt() ? 'recovery' : 'totp'}"
+				class="form-control" dir="ltr" aria-describedby="{$id}-message" data-lfv-message-id="{$id}-message"
+				x-on:input="onInput()" x-on:paste="paste($event)" x-on:focus="selectSlot()"
+				x-on:click="selectSlot()" x-on:keyup="selectSlot()" x-on:selectionchange="selectSlot()">
+			<div class="one-time-code__slots" aria-hidden="true">
+				<span n:for="$i = 0; $i < 6; $i++" x-bind:class="slot === {$i} ? 'is-current' : ''"></span>
+			</div>
+		</div>
+		<span id="{$id}-message" role="alert"></span>
+		<p x-cloak x-show="pasteError" role="alert" class="mt-2 text-sm text-red-700">Vložte šest číslic z ověřovací aplikace.</p>
+		{if $component->allowRecovery}
+			<p id="{$id}-hint" x-cloak x-show="recovery" class="mt-2 text-sm text-gray-600">Zadejte celý záložní kód včetně pomlček.</p>
+			{* Keep blur validation from moving the button between pointerdown and click. *}
+			<button type="button" x-cloak x-on:pointerdown.prevent x-on:click="toggle()" aria-controls="{$id}"
+				class="mt-2 inline-flex items-center py-1 text-sm font-medium text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+				x-text="recovery ? 'Použít kód z aplikace' : 'Použít záložní kód'">
+				Použít záložní kód
+			</button>
+			<noscript><p class="mt-2 text-sm text-gray-600">Zadejte šest číslic z aplikace nebo záložní kód včetně pomlček.</p></noscript>
+		{/if}
+	</div>
+</div>

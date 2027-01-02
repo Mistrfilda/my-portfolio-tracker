@@ -5,10 +5,8 @@ declare(strict_types = 1);
 namespace App\Security\TwoFactor;
 
 use App\Admin\AppAdmin;
-use App\OAuth2\Http\OAuthRateLimiter;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
-use LogicException;
 use Mistrfilda\Datetime\DatetimeFactory;
 use Nette\Security\Passwords;
 use SensitiveParameter;
@@ -22,7 +20,8 @@ final readonly class TwoFactorAuthenticationFacade
 		private EntityManagerInterface $entityManager,
 		private TwoFactorSetupSession $setup,
 		private Passwords $passwords,
-		private OAuthRateLimiter $limiter,
+		private TwoFactorVerification $verification,
+		private TrustedDeviceCookie $devices,
 		private TotpSecretEncryptor $encryptor,
 		private TotpService $totp,
 		private DatetimeFactory $datetimeFactory,
@@ -30,9 +29,55 @@ final readonly class TwoFactorAuthenticationFacade
 	{
 	}
 
+	/** @return list<TrustedDeviceInfo> */
+	public function trustedDevices(AppAdmin $account, TwoFactorAuthentication $authentication): array
+	{
+		if (!$this->devices->isAvailable()) {
+			return [];
+		}
+
+		$devices = [];
+		foreach ($authentication->activeDevices($this->datetimeFactory->createNow()) as $device) {
+			$current = $this->devices->isCurrent($account, $device);
+			$devices[] = new TrustedDeviceInfo(
+				$device->getIdToString(),
+				$device->getDeviceName() ?? ($current ? $this->devices->deviceName() : 'Neznámý prohlížeč'),
+				$current,
+				$device->getLastUsedAt(),
+				$device->getExpiresAt(),
+			);
+		}
+
+		usort(
+			$devices,
+			static fn (TrustedDeviceInfo $a, TrustedDeviceInfo $b): int => $a->current === $b->current
+				? $b->expiresAt <=> $a->expiresAt
+				: $b->current <=> $a->current,
+		);
+		return $devices;
+	}
+
+	public function forgetDevice(AppAdmin $account, string $deviceId): bool
+	{
+		if (!$this->devices->isAvailable()) {
+			return false;
+		}
+
+		$device = $this->entityManager->wrapInTransaction(function () use ($account, $deviceId): TrustedDevice|null {
+			$this->entityManager->refresh($account, LockMode::PESSIMISTIC_WRITE);
+			return $this->repository->findForAccount($account)?->forgetDevice($deviceId);
+		});
+		if ($device === null) {
+			return false;
+		}
+
+		$this->devices->forgetIfCurrent($account, $device);
+		return true;
+	}
+
 	public function beginSetup(AppAdmin $account, #[SensitiveParameter] string $password): bool
 	{
-		$this->checkAttempts($account, 'begin');
+		$this->verification->checkAttempts($account, 'begin');
 		if (
 			!$this->passwords->verify($password, $account->getPassword())
 			|| $this->repository->findForAccount($account) !== null
@@ -59,7 +104,7 @@ final readonly class TwoFactorAuthenticationFacade
 	/** @return list<string>|null */
 	public function confirmSetup(AppAdmin $account, #[SensitiveParameter] string $code): array|null
 	{
-		$this->checkAttempts($account, 'confirm');
+		$this->verification->checkAttempts($account, 'confirm');
 		$codes = $this->entityManager->wrapInTransaction(function () use ($account, $code): array|null {
 			// Serialize changes even when this account has no two-factor row yet.
 			$this->entityManager->refresh($account, LockMode::PESSIMISTIC_WRITE);
@@ -93,7 +138,7 @@ final readonly class TwoFactorAuthenticationFacade
 		#[SensitiveParameter] string $code,
 	): array|null
 	{
-		$this->checkAttempts($account, 'change');
+		$this->verification->checkAttempts($account, 'change');
 		return $this->entityManager->wrapInTransaction(function () use ($account, $password, $code): array|null {
 			$authentication = $this->authenticateChange($account, $password, $code, false);
 			return $authentication?->replaceRecoveryCodes(
@@ -110,7 +155,7 @@ final readonly class TwoFactorAuthenticationFacade
 		#[SensitiveParameter] string $code,
 	): bool
 	{
-		$this->checkAttempts($account, 'change');
+		$this->verification->checkAttempts($account, 'change');
 		return $this->entityManager->wrapInTransaction(function () use ($account, $password, $code): bool {
 			$authentication = $this->authenticateChange($account, $password, $code, true);
 			if ($authentication === null) {
@@ -135,29 +180,11 @@ final readonly class TwoFactorAuthenticationFacade
 			return null;
 		}
 
-		if ($allowRecovery && preg_match('~^[0-9a-f]{4}(?:-[0-9a-f]{4}){4}$~iD', $code) === 1) {
-			$valid = $authentication->consumeRecoveryCode($code, $this->passwords, $this->datetimeFactory->createNow());
-			return $valid ? $authentication : null;
+		if ($allowRecovery && $this->verification->consumeRecoveryCode($authentication, $code)) {
+			return $authentication;
 		}
 
-		$secret = $this->encryptor->decrypt($authentication->getEncryptedSecret(), $account->getIdToString());
-		$step = $this->totp->verify($secret, $code);
-		return $step !== null && $authentication->acceptTimeStep($step) ? $authentication : null;
-	}
-
-	private function checkAttempts(AppAdmin $account, string $operation): void
-	{
-		if (!$this->config->enabled) {
-			throw new LogicException('Two-factor authentication is disabled.');
-		}
-
-		if (!$this->limiter->allow(
-			'totp:' . $operation . ':' . $account->getIdToString(),
-			$this->config->maxAttempts,
-			$this->config->attemptWindowMinutes * 60,
-		)) {
-			throw new TwoFactorAttemptsExceeded('Too many two-factor authentication attempts.');
-		}
+		return $this->verification->consumeTotp($account, $authentication, $code) ? $authentication : null;
 	}
 
 }
